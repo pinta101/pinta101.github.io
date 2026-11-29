@@ -10,11 +10,9 @@
   <meta name="apple-mobile-web-app-title" content="GeoPuntos" />
   <title>GeoPuntos GPS — Captura y KML</title>
 
-  <!-- Manifest e icono iOS configurados dinámicamente en PNG -->
   <link id="pwa-manifest" rel="manifest" />
   <link id="apple-icon" rel="apple-touch-icon" />
 
-  <!-- Leaflet CSS -->
   <link
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -33,7 +31,6 @@
       --accent: #2563eb;
       --accent-dark: #1d4ed8;
       --danger: #dc2626;
-      --danger-dark: #b91c1c;
       --success: #16a34a;
       --warning: #d97706;
       --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.22), 0 4px 10px -2px rgba(15, 23, 42, 0.1);
@@ -53,7 +50,7 @@
       height: 100dvh;
       overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg-dark);
+      background: #e2e8f0;
       color: var(--text-main);
     }
 
@@ -63,9 +60,9 @@
       width: 100%;
       height: 100dvh;
       z-index: 1;
+      background: #cbd5e1;
     }
 
-    /* Barra superior de estado GPS y menú */
     .top-bar {
       position: fixed;
       top: calc(10px + var(--safe-top));
@@ -141,7 +138,7 @@
       cursor: pointer;
       box-shadow: var(--shadow);
       position: relative;
-      transition: transform 0.12s ease, background 0.15s ease;
+      transition: transform 0.12s ease;
     }
 
     .icon-btn:active {
@@ -166,7 +163,6 @@
       border: 2px solid var(--bg-dark);
     }
 
-    /* Botones flotantes laterales sobre el mapa */
     .fab-stack-right {
       position: fixed;
       right: 14px;
@@ -203,7 +199,6 @@
       transform: scale(0.93);
     }
 
-    /* Barra inferior principal para guardar punto en ubicación actual */
     .bottom-action-bar {
       position: fixed;
       left: 14px;
@@ -231,14 +226,13 @@
       gap: 10px;
       box-shadow: 0 12px 28px -4px rgba(37, 99, 235, 0.5);
       cursor: pointer;
-      transition: transform 0.12s ease, filter 0.15s ease;
+      transition: transform 0.12s ease;
     }
 
     .btn-primary-gps:active {
       transform: scale(0.97);
     }
 
-    /* Selector de capa de Google Maps */
     .layer-popover {
       position: fixed;
       right: 70px;
@@ -279,12 +273,10 @@
       color: var(--accent);
     }
 
-    /* Overlay y Panel Inferior (Bottom Sheet) */
     .backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.52);
-      backdrop-filter: blur(2px);
+      background: rgba(15, 23, 42, 0.45);
       z-index: 800;
       display: none;
     }
@@ -294,9 +286,7 @@
     }
 
     .backdrop.picking-mode {
-      background: transparent;
-      backdrop-filter: none;
-      pointer-events: none;
+      display: none;
     }
 
     .bottom-sheet {
@@ -310,7 +300,7 @@
       border-top-right-radius: 24px;
       z-index: 900;
       transform: translateY(100%);
-      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), max-height 0.25s ease;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), max-height 0.22s ease;
       display: flex;
       flex-direction: column;
       box-shadow: 0 -10px 35px rgba(15, 23, 42, 0.25);
@@ -321,7 +311,6 @@
       transform: translateY(0);
     }
 
-    /* Modo compacto para ajustar ubicación del punto sobre el mapa visible */
     .bottom-sheet.picking-mode {
       max-height: 36dvh;
       border-radius: 22px 22px 0 0;
@@ -421,7 +410,6 @@
       font-family: inherit;
       color: var(--text-main);
       background: #fff;
-      transition: border-color 0.15s ease;
     }
 
     .input-control:focus, .textarea-control:focus {
@@ -452,15 +440,8 @@
       background: #fef2f2;
       border-color: var(--danger);
       color: var(--danger);
-      animation: pulse 1.2s infinite;
     }
 
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.6; }
-    }
-
-    /* Selector de colores / categorías */
     .color-row {
       display: flex;
       gap: 10px;
@@ -492,7 +473,6 @@
       display: inline-block;
     }
 
-    /* Coordenadas y acciones rápidas */
     .coords-box {
       background: var(--bg-muted);
       border-radius: 12px;
@@ -541,7 +521,6 @@
       flex-wrap: wrap;
     }
 
-    /* Fotografía adjunta */
     .photo-box {
       display: flex;
       flex-direction: column;
@@ -554,7 +533,7 @@
       border-radius: 14px;
       overflow: hidden;
       border: 1px solid var(--border);
-      background: #0f172a;
+      background: #1e293b;
     }
 
     .photo-preview-wrap.has-photo {
@@ -583,7 +562,6 @@
       cursor: pointer;
     }
 
-    /* Botones de formulario */
     .sheet-footer-btns {
       display: flex;
       gap: 10px;
@@ -627,7 +605,6 @@
       color: #fff;
     }
 
-    /* Lista de puntos */
     .points-list {
       display: flex;
       flex-direction: column;
@@ -643,11 +620,6 @@
       gap: 12px;
       background: #fff;
       cursor: pointer;
-      transition: background 0.12s ease;
-    }
-
-    .point-card:active {
-      background: var(--bg-muted);
     }
 
     .point-thumb {
@@ -695,7 +667,6 @@
       font-size: 14px;
     }
 
-    /* Grid de opciones de datos (Exportar / Importar / Borrar todo) */
     .data-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -724,7 +695,6 @@
       grid-column: 1 / -1;
     }
 
-    /* Visor de foto ampliada */
     .lightbox {
       position: fixed;
       inset: 0;
@@ -746,7 +716,6 @@
       border-radius: 12px;
     }
 
-    /* Toast de notificación */
     .toast {
       position: fixed;
       top: calc(64px + var(--safe-top));
@@ -773,7 +742,6 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    /* Marcador de ubicación actual del usuario */
     .user-location-dot {
       width: 16px;
       height: 16px;
@@ -783,7 +751,6 @@
       box-shadow: 0 0 10px rgba(37, 99, 235, 0.85);
     }
 
-    /* Marcador personalizado de punto guardado */
     .custom-pin {
       display: flex;
       align-items: center;
@@ -794,7 +761,6 @@
       transform: rotate(-45deg);
       border: 2.5px solid #ffffff;
       box-shadow: 0 3px 8px rgba(15, 23, 42, 0.45);
-      transition: transform 0.15s ease;
     }
 
     .custom-pin.moving-active {
@@ -809,7 +775,6 @@
       background: #ffffff;
     }
 
-    /* Ajuste controles Leaflet para no chocar con barra superior */
     .leaflet-top.leaflet-left {
       top: calc(58px + var(--safe-top));
       left: 4px;
@@ -819,10 +784,8 @@
 <body>
   <div id="map"></div>
 
-  <!-- Notificación flotante -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <!-- Barra superior -->
   <header class="top-bar">
     <div id="gpsPill" class="gps-pill" title="Estado del GPS">
       <span id="gpsDot" class="gps-dot"></span>
@@ -840,7 +803,6 @@
     </div>
   </header>
 
-  <!-- Selector de capas Google Maps -->
   <div id="layerPopover" class="layer-popover" role="menu">
     <button class="layer-option selected" data-layer="roadmap" type="button">
       <span>🗺️ Google Callejero</span>
@@ -856,7 +818,6 @@
     </button>
   </div>
 
-  <!-- Botones flotantes derechos -->
   <div class="fab-stack-right">
     <button id="layerBtn" class="fab-secondary" type="button" title="Cambiar capa de Google Maps" aria-label="Cambiar capa de mapa">
       🗂️
@@ -866,17 +827,14 @@
     </button>
   </div>
 
-  <!-- Botón principal inferior -->
   <div class="bottom-action-bar">
     <button id="saveCurrentPosBtn" class="btn-primary-gps" type="button">
       <span>➕ Guardar punto aquí</span>
     </button>
   </div>
 
-  <!-- Fondo oscuro para paneles -->
   <div id="backdrop" class="backdrop"></div>
 
-  <!-- Panel 1: Crear / Editar Punto -->
   <section id="pointSheet" class="bottom-sheet" aria-label="Ficha del punto">
     <div class="sheet-handle-wrap" data-close-sheet="pointSheet">
       <div class="sheet-handle"></div>
@@ -886,7 +844,6 @@
       <button class="close-btn" type="button" data-close-sheet="pointSheet" aria-label="Cerrar">✕</button>
     </div>
     <div class="sheet-body">
-      <!-- Bloque visible solo cuando está activo el modo de ajustar posición -->
       <div id="moveAdjustPanel" class="move-adjust-panel">
         <div style="font-size:13.5px; font-weight:700; color:#1e3a8a;">
           ↔️ Arrastra el marcador o toca en el mapa para ajustar su posición exacta
@@ -957,7 +914,6 @@
     </div>
   </section>
 
-  <!-- Panel 2: Listado de puntos guardados -->
   <section id="listSheet" class="bottom-sheet" aria-label="Puntos guardados">
     <div class="sheet-handle-wrap" data-close-sheet="listSheet">
       <div class="sheet-handle"></div>
@@ -972,7 +928,6 @@
     </div>
   </section>
 
-  <!-- Panel 3: Exportar, Importar y Borrar Todo -->
   <section id="dataSheet" class="bottom-sheet" aria-label="Gestión de datos">
     <div class="sheet-handle-wrap" data-close-sheet="dataSheet">
       <div class="sheet-handle"></div>
@@ -1005,7 +960,6 @@
         </button>
       </div>
 
-      <!-- Confirmación doble para borrar todos -->
       <div id="confirmClearBox" style="display:none; background:#fef2f2; border:1px solid #fecaca; border-radius:14px; padding:14px; flex-direction:column; gap:10px;">
         <div style="font-size:13.5px; font-weight:700; color:#991b1b;">
           ¿Seguro que deseas eliminar TODOS los puntos guardados? Esta acción no se puede deshacer.
@@ -1018,12 +972,10 @@
     </div>
   </section>
 
-  <!-- Visor de foto ampliada -->
   <div id="lightbox" class="lightbox" role="dialog" aria-label="Foto ampliada">
     <img id="lightboxImg" alt="Foto ampliada" />
   </div>
 
-  <!-- Leaflet JS -->
   <script
     src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
@@ -1043,7 +995,6 @@
         { id: "purple", label: "Morado", color: "#7c3aed", kmlColor: "ffed3a7c" }
       ];
 
-      // Generar iconos PNG reales mediante Canvas para máxima compatibilidad en iOS y Android
       function generatePngIcon(size) {
         const c = document.createElement("canvas");
         c.width = size;
@@ -1087,7 +1038,6 @@
 
       const icon192 = generatePngIcon(192);
       const icon512 = generatePngIcon(512);
-
       document.getElementById("apple-icon").href = icon512;
 
       const favicon = document.createElement("link");
@@ -1111,7 +1061,6 @@
       document.getElementById("pwa-manifest").href =
         "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifestObj));
 
-      // Estado de la aplicación
       let points = loadPoints();
       let currentUserPos = null;
       let followUser = true;
@@ -1124,7 +1073,6 @@
       let tempPreviewMarker = null;
       const leafletMarkers = new Map();
 
-      // Inicializar mapa Leaflet con capas de Google Maps
       const map = L.map("map", {
         center: [37.7717, -1.5008],
         zoom: 15,
@@ -1154,7 +1102,6 @@
       googleLayers[activeLayerKey].addTo(map);
       updateLayerUi();
 
-      // Marcador y círculo de precisión del usuario
       const userMarker = L.marker([0, 0], {
         icon: L.divIcon({
           className: "",
@@ -1175,7 +1122,6 @@
         interactive: false
       });
 
-      // Referencias DOM
       const gpsDot = document.getElementById("gpsDot");
       const gpsText = document.getElementById("gpsText");
       const pointsBadge = document.getElementById("pointsBadge");
@@ -1199,7 +1145,7 @@
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           const parsed = raw ? JSON.parse(raw) : [];
-          return Array.isArray(parsed) ? parsed : [];
+          return Array.isArray(parsed) ? parsed.filter((p) => p && typeof p.lat === "number" && typeof p.lng === "number") : [];
         } catch (err) {
           console.error("Error leyendo localStorage:", err);
           return [];
@@ -1210,9 +1156,11 @@
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(points));
           updateBadge();
+          return true;
         } catch (err) {
           console.error("Error guardando en localStorage:", err);
-          showToast("⚠️ Espacio local lleno (prueba quitar alguna foto)");
+          showToast("⚠️ Espacio local lleno: quita alguna foto o exporta a KML");
+          return false;
         }
       }
 
@@ -1294,7 +1242,6 @@
         backdrop.classList.add("picking-mode");
         movingCoordsPreview.textContent = `Lat: ${draftCoords.lat.toFixed(6)}, Lon: ${draftCoords.lng.toFixed(6)}`;
 
-        // Ocultar marcador persistido mientras se ajusta el borrador para no duplicar visuales
         if (activeEditingId && leafletMarkers.has(activeEditingId)) {
           map.removeLayer(leafletMarkers.get(activeEditingId));
         }
@@ -1340,40 +1287,45 @@
       }
 
       function renderAllMarkers() {
-        leafletMarkers.forEach((marker) => map.removeLayer(marker));
-        leafletMarkers.clear();
+        try {
+          leafletMarkers.forEach((marker) => map.removeLayer(marker));
+          leafletMarkers.clear();
 
-        points.forEach((pt) => {
-          const marker = L.marker([pt.lat, pt.lng], {
-            icon: createPointIcon(pt.color),
-            draggable: true,
-            title: pt.name
-          }).addTo(map);
+          points.forEach((pt) => {
+            if (!pt || typeof pt.lat !== "number" || typeof pt.lng !== "number") return;
+            const marker = L.marker([pt.lat, pt.lng], {
+              icon: createPointIcon(pt.color),
+              draggable: true,
+              title: pt.name || "Punto"
+            }).addTo(map);
 
-          marker.on("click", () => {
-            if (isMovingDraftPoint) return;
-            openPointSheetForEdit(pt.id);
+            marker.on("click", () => {
+              if (isMovingDraftPoint) return;
+              openPointSheetForEdit(pt.id);
+            });
+
+            marker.on("dragend", () => {
+              const newPos = marker.getLatLng();
+              const target = points.find((p) => p.id === pt.id);
+              if (!target) return;
+              target.lat = Number(newPos.lat.toFixed(7));
+              target.lng = Number(newPos.lng.toFixed(7));
+              target.updatedAt = new Date().toISOString();
+              savePoints();
+              showToast(`📍 "${target.name}" movido`);
+              if (activeEditingId === pt.id && draftCoords) {
+                draftCoords = { ...draftCoords, lat: target.lat, lng: target.lng };
+                updateCoordsUi(target.lat, target.lng, target.alt);
+              }
+            });
+
+            leafletMarkers.set(pt.id, marker);
           });
 
-          marker.on("dragend", () => {
-            const newPos = marker.getLatLng();
-            const target = points.find((p) => p.id === pt.id);
-            if (!target) return;
-            target.lat = Number(newPos.lat.toFixed(7));
-            target.lng = Number(newPos.lng.toFixed(7));
-            target.updatedAt = new Date().toISOString();
-            savePoints();
-            showToast(`📍 "${target.name}" movido`);
-            if (activeEditingId === pt.id) {
-              draftCoords = { ...draftCoords, lat: target.lat, lng: target.lng };
-              updateCoordsUi(target.lat, target.lng, target.alt);
-            }
-          });
-
-          leafletMarkers.set(pt.id, marker);
-        });
-
-        updateBadge();
+          updateBadge();
+        } catch (err) {
+          console.error("Error renderizando marcadores:", err);
+        }
       }
 
       if ("geolocation" in navigator) {
@@ -1439,7 +1391,6 @@
         }
       });
 
-      // Toque simple en el mapa cuando estamos en modo mover punto
       map.on("click", (e) => {
         if (!isMovingDraftPoint) return;
         applyDraftPosition(e.latlng.lat, e.latlng.lng, true);
@@ -1499,7 +1450,9 @@
           map.removeLayer(googleLayers[activeLayerKey]);
           googleLayers[key].addTo(map);
           activeLayerKey = key;
-          localStorage.setItem(LAYER_KEY, key);
+          try {
+            localStorage.setItem(LAYER_KEY, key);
+          } catch {}
           updateLayerUi();
           layerPopover.classList.remove("open");
         });
@@ -1640,7 +1593,7 @@
               updatedAt: new Date().toISOString()
             };
           }
-          showToast("✅ Punto actualizado");
+          if (savePoints()) showToast("✅ Punto actualizado");
         } else {
           const newPoint = {
             id: "pt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
@@ -1655,10 +1608,9 @@
             updatedAt: new Date().toISOString()
           };
           points.unshift(newPoint);
-          showToast("📍 Punto guardado");
+          if (savePoints()) showToast("📍 Punto guardado");
         }
 
-        savePoints();
         renderAllMarkers();
         closeAllSheets();
       });
@@ -1711,7 +1663,7 @@
         reader.onload = (ev) => {
           const img = new Image();
           img.onload = () => {
-            const maxW = 800;
+            const maxW = 600;
             let w = img.width;
             let h = img.height;
             if (w > maxW) {
@@ -1723,7 +1675,7 @@
             canvas.height = h;
             const ctx = canvas.getContext("2d");
             ctx.drawImage(img, 0, 0, w, h);
-            const compressed = canvas.toDataURL("image/jpeg", 0.7);
+            const compressed = canvas.toDataURL("image/jpeg", 0.55);
             setPhotoPreview(compressed);
           };
           img.src = ev.target.result;
@@ -1756,7 +1708,7 @@
 
       function stopVoiceRecognition() {
         if (recognition && isRecordingVoice) {
-          recognition.stop();
+          try { recognition.stop(); } catch {}
         }
         isRecordingVoice = false;
         voiceBtn.classList.remove("recording");
@@ -2149,6 +2101,7 @@
       }
 
       renderAllMarkers();
+      setTimeout(() => map.invalidateSize(), 200);
     })();
   </script>
 </body>
