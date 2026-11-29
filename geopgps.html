@@ -47,6 +47,7 @@
       margin: 0;
       padding: 0;
       width: 100%;
+      height: 100vh;
       height: 100dvh;
       overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -58,6 +59,7 @@
       position: fixed;
       inset: 0;
       width: 100%;
+      height: 100vh;
       height: 100dvh;
       z-index: 1;
       background: #cbd5e1;
@@ -81,8 +83,7 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: rgba(15, 23, 42, 0.9);
-      backdrop-filter: blur(10px);
+      background: rgba(15, 23, 42, 0.94);
       color: #fff;
       padding: 8px 14px;
       border-radius: 999px;
@@ -128,8 +129,7 @@
       height: 44px;
       border-radius: 50%;
       border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(15, 23, 42, 0.9);
-      backdrop-filter: blur(10px);
+      background: rgba(15, 23, 42, 0.94);
       color: #fff;
       display: inline-flex;
       align-items: center;
@@ -1004,18 +1004,6 @@
         ctx.fillStyle = "#0f172a";
         ctx.fillRect(0, 0, size, size);
 
-        const grad = ctx.createRadialGradient(size * 0.5, size * 0.45, size * 0.05, size * 0.5, size * 0.5, size * 0.55);
-        grad.addColorStop(0, "rgba(59, 130, 246, 0.35)");
-        grad.addColorStop(1, "rgba(15, 23, 42, 0)");
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, size, size);
-
-        ctx.strokeStyle = "rgba(96, 165, 250, 0.45)";
-        ctx.lineWidth = size * 0.03;
-        ctx.beginPath();
-        ctx.arc(size * 0.5, size * 0.54, size * 0.3, 0, Math.PI * 2);
-        ctx.stroke();
-
         const cx = size * 0.5;
         const topY = size * 0.2;
         const r = size * 0.21;
@@ -1050,13 +1038,9 @@
         name: "GeoPuntos GPS",
         short_name: "GeoPuntos",
         start_url: window.location.href,
-        display: "standalone",
-        background_color: "#0f172a",
-        theme_color: "#0f172a",
-        icons: [
-          { src: icon192, sizes: "192x192", type: "image/png", purpose: "any maskable" },
-          { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
-        ]
+        display: "minimal-ui",
+        background_color: "#e2e8f0",
+        theme_color: "#0f172a"
       };
       document.getElementById("pwa-manifest").href =
         "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifestObj));
@@ -2094,8 +2078,26 @@
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       }
 
+      function refreshMapLayout() {
+        try {
+          map.invalidateSize({ animate: false });
+        } catch {}
+      }
+
+      window.addEventListener("pageshow", () => {
+        setTimeout(refreshMapLayout, 150);
+        setTimeout(refreshMapLayout, 500);
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+          setTimeout(refreshMapLayout, 150);
+        }
+      });
+
       renderAllMarkers();
-      setTimeout(() => map.invalidateSize(), 200);
+      setTimeout(refreshMapLayout, 150);
+      setTimeout(refreshMapLayout, 600);
     })();
   </script>
 </body>
