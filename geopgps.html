@@ -1,0 +1,1987 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="GeoPuntos" />
+  <title>GeoPuntos GPS — Captura y KML</title>
+
+  <!-- Manifest e icono iOS configurados dinámicamente en PNG -->
+  <link id="pwa-manifest" rel="manifest" />
+  <link id="apple-icon" rel="apple-touch-icon" />
+
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --bg-surface: #ffffff;
+      --bg-muted: #f1f5f9;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-dark: #1d4ed8;
+      --danger: #dc2626;
+      --danger-dark: #b91c1c;
+      --success: #16a34a;
+      --warning: #d97706;
+      --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.22), 0 4px 10px -2px rgba(15, 23, 42, 0.1);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-main);
+    }
+
+    #map {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    /* Barra superior de estado GPS y menú */
+    .top-bar {
+      position: fixed;
+      top: calc(10px + var(--safe-top));
+      left: 12px;
+      right: 12px;
+      z-index: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .gps-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(10px);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      max-width: 72%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .gps-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--warning);
+      box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.25);
+    }
+    .gps-dot.good {
+      background: #22c55e;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.28);
+    }
+    .gps-dot.fair {
+      background: #f59e0b;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28);
+    }
+    .gps-dot.poor, .gps-dot.error {
+      background: #ef4444;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.28);
+    }
+
+    .top-actions {
+      pointer-events: auto;
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(10px);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      position: relative;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .badge-count {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--bg-dark);
+    }
+
+    /* Botones flotantes laterales sobre el mapa */
+    .fab-stack-right {
+      position: fixed;
+      right: 14px;
+      bottom: calc(104px + var(--safe-bottom));
+      z-index: 500;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .fab-secondary {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-main);
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .fab-secondary.active {
+      background: #eff6ff;
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .fab-secondary:active {
+      transform: scale(0.93);
+    }
+
+    /* Barra inferior principal para guardar punto en ubicación actual */
+    .bottom-action-bar {
+      position: fixed;
+      left: 14px;
+      right: 14px;
+      bottom: calc(14px + var(--safe-bottom));
+      z-index: 500;
+      display: flex;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .btn-primary-gps {
+      pointer-events: auto;
+      flex: 1;
+      min-height: 56px;
+      border: none;
+      border-radius: 18px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 12px 28px -4px rgba(37, 99, 235, 0.5);
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .btn-primary-gps:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary-gps:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    /* Selector de capa de Google Maps */
+    .layer-popover {
+      position: fixed;
+      right: 70px;
+      bottom: calc(104px + var(--safe-bottom));
+      z-index: 600;
+      background: var(--bg-surface);
+      border-radius: 16px;
+      padding: 8px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 175px;
+    }
+
+    .layer-popover.open {
+      display: flex;
+    }
+
+    .layer-option {
+      border: none;
+      background: transparent;
+      padding: 10px 12px;
+      border-radius: 10px;
+      text-align: left;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .layer-option.selected {
+      background: #eff6ff;
+      color: var(--accent);
+    }
+
+    /* Overlay y Panel Inferior (Bottom Sheet) */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(2px);
+      z-index: 800;
+      display: none;
+    }
+
+    .backdrop.open {
+      display: block;
+    }
+
+    .bottom-sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      max-height: 90dvh;
+      background: var(--bg-surface);
+      border-top-left-radius: 24px;
+      border-top-right-radius: 24px;
+      z-index: 900;
+      transform: translateY(100%);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 -10px 35px rgba(15, 23, 42, 0.25);
+      padding-bottom: var(--safe-bottom);
+    }
+
+    .bottom-sheet.open {
+      transform: translateY(0);
+    }
+
+    .sheet-handle-wrap {
+      padding: 10px 0 4px;
+      display: flex;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .sheet-handle {
+      width: 42px;
+      height: 5px;
+      border-radius: 999px;
+      background: #cbd5e1;
+    }
+
+    .sheet-header {
+      padding: 6px 18px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .sheet-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .close-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: var(--bg-muted);
+      color: var(--text-main);
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sheet-body {
+      padding: 16px 18px 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .input-control, .textarea-control {
+      width: 100%;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 15px;
+      font-family: inherit;
+      color: var(--text-main);
+      background: #fff;
+      transition: border-color 0.15s ease;
+    }
+
+    .input-control:focus, .textarea-control:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .textarea-control {
+      min-height: 88px;
+      resize: vertical;
+    }
+
+    .voice-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-muted);
+      color: var(--text-main);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .voice-btn.recording {
+      background: #fef2f2;
+      border-color: var(--danger);
+      color: var(--danger);
+      animation: pulse 1.2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+
+    /* Selector de colores / categorías */
+    .color-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .color-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .color-chip.selected {
+      border-color: var(--text-main);
+      background: var(--bg-muted);
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* Coordenadas y acciones rápidas */
+    .coords-box {
+      background: var(--bg-muted);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .coords-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--text-main);
+    }
+
+    .mini-link-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .quick-actions-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Fotografía adjunta */
+    .photo-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .photo-preview-wrap {
+      position: relative;
+      display: none;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #0f172a;
+    }
+
+    .photo-preview-wrap.has-photo {
+      display: block;
+    }
+
+    .photo-preview-wrap img {
+      width: 100%;
+      max-height: 220px;
+      object-fit: cover;
+      display: block;
+      cursor: pointer;
+    }
+
+    .remove-photo-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(15, 23, 42, 0.82);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Botones de formulario */
+    .sheet-footer-btns {
+      display: flex;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .btn {
+      min-height: 46px;
+      border-radius: 14px;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 16px;
+    }
+
+    .btn-save {
+      flex: 1;
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-delete {
+      background: #fef2f2;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+    }
+
+    .btn-outline {
+      background: #fff;
+      color: var(--text-main);
+      border: 1.5px solid var(--border);
+    }
+
+    .btn-danger-solid {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    /* Lista de puntos */
+    .points-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .point-card {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #fff;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .point-card:active {
+      background: var(--bg-muted);
+    }
+
+    .point-thumb {
+      width: 50px;
+      height: 50px;
+      border-radius: 10px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: var(--bg-muted);
+    }
+
+    .point-color-badge {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .point-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .point-name {
+      font-weight: 700;
+      font-size: 15px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .point-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    /* Grid de opciones de datos (Exportar / Importar / Borrar todo) */
+    .data-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .data-card-btn {
+      border: 1.5px solid var(--border);
+      background: #fff;
+      border-radius: 14px;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .data-card-btn.danger-card {
+      border-color: #fecaca;
+      background: #fef2f2;
+      color: var(--danger);
+      grid-column: 1 / -1;
+    }
+
+    /* Visor de foto ampliada */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.92);
+      z-index: 1200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox img {
+      max-width: 100%;
+      max-height: 88dvh;
+      border-radius: 12px;
+    }
+
+    /* Toast de notificación */
+    .toast {
+      position: fixed;
+      top: calc(64px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      background: rgba(15, 23, 42, 0.94);
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 1100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+      max-width: 90vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Marcador de ubicación actual del usuario */
+    .user-location-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #2563eb;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 10px rgba(37, 99, 235, 0.85);
+    }
+
+    /* Marcador personalizado de punto guardado */
+    .custom-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.45);
+    }
+
+    .custom-pin-inner {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ffffff;
+    }
+
+    /* Ajuste controles Leaflet para no chocar con barra superior */
+    .leaflet-top.leaflet-left {
+      top: calc(58px + var(--safe-top));
+      left: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <!-- Notificación flotante -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Barra superior -->
+  <header class="top-bar">
+    <div id="gpsPill" class="gps-pill" title="Estado del GPS">
+      <span id="gpsDot" class="gps-dot"></span>
+      <span id="gpsText">Iniciando GPS…</span>
+    </div>
+
+    <div class="top-actions">
+      <button id="openListBtn" class="icon-btn" type="button" title="Puntos guardados" aria-label="Puntos guardados">
+        📍
+        <span id="pointsBadge" class="badge-count">0</span>
+      </button>
+      <button id="openDataBtn" class="icon-btn" type="button" title="Exportar, importar o borrar" aria-label="Opciones de datos">
+        ⋮
+      </button>
+    </div>
+  </header>
+
+  <!-- Selector de capas Google Maps -->
+  <div id="layerPopover" class="layer-popover" role="menu">
+    <button class="layer-option selected" data-layer="roadmap" type="button">
+      <span>🗺️ Google Callejero</span>
+      <span>✓</span>
+    </button>
+    <button class="layer-option" data-layer="satellite" type="button">
+      <span>🛰️ Google Satélite</span>
+      <span></span>
+    </button>
+    <button class="layer-option" data-layer="hybrid" type="button">
+      <span>🌐 Google Híbrido</span>
+      <span></span>
+    </button>
+  </div>
+
+  <!-- Botones flotantes derechos -->
+  <div class="fab-stack-right">
+    <button id="layerBtn" class="fab-secondary" type="button" title="Cambiar capa de Google Maps" aria-label="Cambiar capa de mapa">
+      🗂️
+    </button>
+    <button id="followBtn" class="fab-secondary active" type="button" title="Seguir / Centrar en mi ubicación" aria-label="Centrar en mi ubicación">
+      🎯
+    </button>
+  </div>
+
+  <!-- Botón principal inferior -->
+  <div class="bottom-action-bar">
+    <button id="saveCurrentPosBtn" class="btn-primary-gps" type="button">
+      <span>➕ Guardar punto aquí</span>
+    </button>
+  </div>
+
+  <!-- Fondo oscuro para paneles -->
+  <div id="backdrop" class="backdrop"></div>
+
+  <!-- Panel 1: Crear / Editar Punto -->
+  <section id="pointSheet" class="bottom-sheet" aria-label="Ficha del punto">
+    <div class="sheet-handle-wrap" data-close-sheet="pointSheet">
+      <div class="sheet-handle"></div>
+    </div>
+    <div class="sheet-header">
+      <h2 id="pointSheetTitle" class="sheet-title">Nuevo punto</h2>
+      <button class="close-btn" type="button" data-close-sheet="pointSheet" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="field-group">
+        <label class="field-label" for="pointNameInput">Nombre del punto</label>
+        <input id="pointNameInput" class="input-control" type="text" placeholder="Ej. Arqueta principal, Acceso norte..." maxlength="120" />
+      </div>
+
+      <div class="field-group">
+        <div class="field-label">
+          <label for="pointDescInput">Descripción / Notas</label>
+          <button id="voiceBtn" class="voice-btn" type="button">🎤 Dictar</button>
+        </div>
+        <textarea id="pointDescInput" class="textarea-control" placeholder="Escribe o dicta observaciones..."></textarea>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Color / Categoría</span>
+        <div id="colorRow" class="color-row"></div>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Fotografía</span>
+        <div class="photo-box">
+          <div class="quick-actions-row">
+            <label class="mini-link-btn" style="cursor:pointer; padding: 8px 12px; font-size: 13px;">
+              📷 Hacer foto
+              <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden />
+            </label>
+            <label class="mini-link-btn" style="cursor:pointer; padding: 8px 12px; font-size: 13px;">
+              🖼️ Galería
+              <input id="galleryInput" type="file" accept="image/*" hidden />
+            </label>
+          </div>
+          <div id="photoPreviewWrap" class="photo-preview-wrap">
+            <img id="photoPreviewImg" alt="Vista previa del punto" />
+            <button id="removePhotoBtn" class="remove-photo-btn" type="button">✕ Quitar foto</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="coords-box">
+        <div class="coords-line">
+          <span id="coordsText">Lat: -, Lon: -</span>
+          <button id="copyCoordsBtn" class="mini-link-btn" type="button">📋 Copiar</button>
+        </div>
+        <div class="quick-actions-row">
+          <a id="gmapsRouteLink" class="mini-link-btn" href="#" target="_blank" rel="noopener">🧭 Cómo llegar</a>
+          <button id="sharePointBtn" class="mini-link-btn" type="button">📤 Compartir</button>
+        </div>
+      </div>
+
+      <div class="sheet-footer-btns">
+        <button id="deletePointBtn" class="btn btn-delete" type="button" style="display:none;">🗑️ Borrar</button>
+        <button id="savePointBtn" class="btn btn-save" type="button">💾 Guardar punto</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Panel 2: Listado de puntos guardados -->
+  <section id="listSheet" class="bottom-sheet" aria-label="Puntos guardados">
+    <div class="sheet-handle-wrap" data-close-sheet="listSheet">
+      <div class="sheet-handle"></div>
+    </div>
+    <div class="sheet-header">
+      <h2 class="sheet-title">Puntos guardados (<span id="listCountLabel">0</span>)</h2>
+      <button class="close-btn" type="button" data-close-sheet="listSheet" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="sheet-body">
+      <input id="searchPointsInput" class="input-control" type="search" placeholder="🔍 Buscar por nombre o descripción..." />
+      <div id="pointsListContainer" class="points-list"></div>
+    </div>
+  </section>
+
+  <!-- Panel 3: Exportar, Importar y Borrar Todo -->
+  <section id="dataSheet" class="bottom-sheet" aria-label="Gestión de datos">
+    <div class="sheet-handle-wrap" data-close-sheet="dataSheet">
+      <div class="sheet-handle"></div>
+    </div>
+    <div class="sheet-header">
+      <h2 class="sheet-title">Datos, KML y respaldo</h2>
+      <button class="close-btn" type="button" data-close-sheet="dataSheet" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="data-grid">
+        <button id="exportKmlBtn" class="data-card-btn" type="button">
+          <span style="font-size:22px;">🌍</span>
+          <span>Exportar KML</span>
+        </button>
+        <button id="exportCsvBtn" class="data-card-btn" type="button">
+          <span style="font-size:22px;">📊</span>
+          <span>Exportar CSV</span>
+        </button>
+        <button id="exportGeoJsonBtn" class="data-card-btn" type="button">
+          <span style="font-size:22px;">🧩</span>
+          <span>Exportar GeoJSON</span>
+        </button>
+        <label class="data-card-btn" style="cursor:pointer;">
+          <span style="font-size:22px;">📥</span>
+          <span>Importar KML/CSV</span>
+          <input id="importFileInput" type="file" accept=".kml,.csv,.txt,application/vnd.google-earth.kml+xml,text/csv" hidden />
+        </label>
+        <button id="clearAllBtn" class="data-card-btn danger-card" type="button">
+          <span>⚠️ Borrar todos los puntos</span>
+        </button>
+      </div>
+
+      <!-- Confirmación doble para borrar todos -->
+      <div id="confirmClearBox" style="display:none; background:#fef2f2; border:1px solid #fecaca; border-radius:14px; padding:14px; flex-direction:column; gap:10px;">
+        <div style="font-size:13.5px; font-weight:700; color:#991b1b;">
+          ¿Seguro que deseas eliminar TODOS los puntos guardados? Esta acción no se puede deshacer.
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button id="cancelClearBtn" class="btn btn-outline" style="flex:1; min-height:40px; font-size:13px;" type="button">Cancelar</button>
+          <button id="confirmClearBtn" class="btn btn-danger-solid" style="flex:1; min-height:40px; font-size:13px;" type="button">Sí, borrar todo</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Visor de foto ampliada -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-label="Foto ampliada">
+    <img id="lightboxImg" alt="Foto ampliada" />
+  </div>
+
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "geopuntos_gps_v1";
+      const LAYER_KEY = "geopuntos_google_layer_v1";
+
+      const CATEGORIES = [
+        { id: "red", label: "Rojo", color: "#ef4444", kmlColor: "ff4444ef" },
+        { id: "blue", label: "Azul", color: "#2563eb", kmlColor: "ffeb6325" },
+        { id: "green", label: "Verde", color: "#16a34a", kmlColor: "ff4aa316" },
+        { id: "amber", label: "Ámbar", color: "#d97706", kmlColor: "ff0677d9" },
+        { id: "purple", label: "Morado", color: "#7c3aed", kmlColor: "ffed3a7c" }
+      ];
+
+      // Generar iconos PNG reales mediante Canvas para máxima compatibilidad en iOS y Android
+      function generatePngIcon(size) {
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext("2d");
+
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, 0, size, size);
+
+        const grad = ctx.createRadialGradient(size * 0.5, size * 0.45, size * 0.05, size * 0.5, size * 0.5, size * 0.55);
+        grad.addColorStop(0, "rgba(59, 130, 246, 0.35)");
+        grad.addColorStop(1, "rgba(15, 23, 42, 0)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+
+        ctx.strokeStyle = "rgba(96, 165, 250, 0.45)";
+        ctx.lineWidth = size * 0.03;
+        ctx.beginPath();
+        ctx.arc(size * 0.5, size * 0.54, size * 0.3, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const cx = size * 0.5;
+        const topY = size * 0.2;
+        const r = size * 0.21;
+        const tipY = size * 0.78;
+
+        ctx.fillStyle = "#3b82f6";
+        ctx.beginPath();
+        ctx.arc(cx, topY + r, r, Math.PI * 0.85, Math.PI * 0.15, false);
+        ctx.lineTo(cx, tipY);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(cx, topY + r, r * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+
+        return c.toDataURL("image/png");
+      }
+
+      const icon192 = generatePngIcon(192);
+      const icon512 = generatePngIcon(512);
+
+      document.getElementById("apple-icon").href = icon512;
+
+      const favicon = document.createElement("link");
+      favicon.rel = "icon";
+      favicon.type = "image/png";
+      favicon.href = icon192;
+      document.head.appendChild(favicon);
+
+      const manifestObj = {
+        name: "GeoPuntos GPS",
+        short_name: "GeoPuntos",
+        start_url: window.location.href,
+        display: "standalone",
+        background_color: "#0f172a",
+        theme_color: "#0f172a",
+        icons: [
+          { src: icon192, sizes: "192x192", type: "image/png", purpose: "any maskable" },
+          { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
+        ]
+      };
+      document.getElementById("pwa-manifest").href =
+        "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifestObj));
+
+      // Estado de la aplicación
+      let points = loadPoints();
+      let currentUserPos = null;
+      let followUser = true;
+      let activeEditingId = null;
+      let draftCoords = null;
+      let draftPhoto = null;
+      let draftColor = CATEGORIES[0].id;
+      const leafletMarkers = new Map();
+
+      // Inicializar mapa Leaflet con capas de Google Maps
+      const map = L.map("map", {
+        center: [37.7717, -1.5008],
+        zoom: 15,
+        zoomControl: true
+      });
+
+      const googleLayers = {
+        roadmap: L.tileLayer("https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", {
+          subdomains: ["0", "1", "2", "3"],
+          maxZoom: 21,
+          attribution: "&copy; Google Maps"
+        }),
+        satellite: L.tileLayer("https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}", {
+          subdomains: ["0", "1", "2", "3"],
+          maxZoom: 21,
+          attribution: "&copy; Google Maps"
+        }),
+        hybrid: L.tileLayer("https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
+          subdomains: ["0", "1", "2", "3"],
+          maxZoom: 21,
+          attribution: "&copy; Google Maps"
+        })
+      };
+
+      const savedLayerKey = localStorage.getItem(LAYER_KEY) || "roadmap";
+      let activeLayerKey = googleLayers[savedLayerKey] ? savedLayerKey : "roadmap";
+      googleLayers[activeLayerKey].addTo(map);
+      updateLayerUi();
+
+      // Marcador y círculo de precisión del usuario
+      const userMarker = L.marker([0, 0], {
+        icon: L.divIcon({
+          className: "",
+          html: '<div class="user-location-dot"></div>',
+          iconSize: [16, 16],
+          iconAnchor: [8, 8]
+        }),
+        interactive: false,
+        zIndexOffset: 800
+      });
+
+      const userAccuracyCircle = L.circle([0, 0], {
+        radius: 0,
+        color: "#2563eb",
+        weight: 1.5,
+        fillColor: "#3b82f6",
+        fillOpacity: 0.14,
+        interactive: false
+      });
+
+      // Referencias DOM
+      const gpsDot = document.getElementById("gpsDot");
+      const gpsText = document.getElementById("gpsText");
+      const pointsBadge = document.getElementById("pointsBadge");
+      const followBtn = document.getElementById("followBtn");
+      const layerBtn = document.getElementById("layerBtn");
+      const layerPopover = document.getElementById("layerPopover");
+      const backdrop = document.getElementById("backdrop");
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const toast = document.getElementById("toast");
+        toast.textContent = msg;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+      }
+
+      function loadPoints() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+          console.error("Error leyendo localStorage:", err);
+          return [];
+        }
+      }
+
+      function savePoints() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(points));
+          updateBadge();
+        } catch (err) {
+          console.error("Error guardando en localStorage:", err);
+          showToast("⚠️ Espacio local lleno (prueba quitar alguna foto)");
+        }
+      }
+
+      function updateBadge() {
+        pointsBadge.textContent = String(points.length);
+        document.getElementById("listCountLabel").textContent = String(points.length);
+      }
+
+      function getCategory(id) {
+        return CATEGORIES.find((c) => c.id === id) || CATEGORIES[0];
+      }
+
+      const colorRow = document.getElementById("colorRow");
+      CATEGORIES.forEach((cat) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "color-chip";
+        btn.dataset.colorId = cat.id;
+        btn.innerHTML = `<span class="swatch" style="background:${cat.color}"></span><span>${cat.label}</span>`;
+        btn.addEventListener("click", () => {
+          draftColor = cat.id;
+          refreshColorChips();
+        });
+        colorRow.appendChild(btn);
+      });
+
+      function refreshColorChips() {
+        colorRow.querySelectorAll(".color-chip").forEach((el) => {
+          el.classList.toggle("selected", el.dataset.colorId === draftColor);
+        });
+      }
+
+      function createPointIcon(colorId) {
+        const cat = getCategory(colorId);
+        return L.divIcon({
+          className: "",
+          html: `<div class="custom-pin" style="background:${cat.color}"><div class="custom-pin-inner"></div></div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 28]
+        });
+      }
+
+      function renderAllMarkers() {
+        leafletMarkers.forEach((marker) => map.removeLayer(marker));
+        leafletMarkers.clear();
+
+        points.forEach((pt) => {
+          const marker = L.marker([pt.lat, pt.lng], {
+            icon: createPointIcon(pt.color),
+            draggable: true,
+            title: pt.name
+          }).addTo(map);
+
+          marker.on("click", () => {
+            openPointSheetForEdit(pt.id);
+          });
+
+          marker.on("dragend", () => {
+            const newPos = marker.getLatLng();
+            const target = points.find((p) => p.id === pt.id);
+            if (!target) return;
+            target.lat = Number(newPos.lat.toFixed(7));
+            target.lng = Number(newPos.lng.toFixed(7));
+            target.updatedAt = new Date().toISOString();
+            savePoints();
+            showToast(`📍 "${target.name}" movido`);
+            if (activeEditingId === pt.id) {
+              updateCoordsUi(target.lat, target.lng, target.alt);
+            }
+          });
+
+          leafletMarkers.set(pt.id, marker);
+        });
+
+        updateBadge();
+      }
+
+      if ("geolocation" in navigator) {
+        navigator.geolocation.watchPosition(
+          (pos) => {
+            const { latitude, longitude, altitude, accuracy } = pos.coords;
+            currentUserPos = {
+              lat: Number(latitude.toFixed(7)),
+              lng: Number(longitude.toFixed(7)),
+              alt: altitude !== null && !Number.isNaN(altitude) ? Number(altitude.toFixed(1)) : null,
+              accuracy: Math.round(accuracy || 0),
+              timestamp: pos.timestamp
+            };
+
+            const latLng = [currentUserPos.lat, currentUserPos.lng];
+            if (!map.hasLayer(userMarker)) userMarker.addTo(map);
+            if (!map.hasLayer(userAccuracyCircle)) userAccuracyCircle.addTo(map);
+
+            userMarker.setLatLng(latLng);
+            userAccuracyCircle.setLatLng(latLng).setRadius(currentUserPos.accuracy);
+
+            const acc = currentUserPos.accuracy;
+            gpsDot.className = "gps-dot";
+            if (acc <= 15) {
+              gpsDot.classList.add("good");
+            } else if (acc <= 40) {
+              gpsDot.classList.add("fair");
+            } else {
+              gpsDot.classList.add("poor");
+            }
+
+            const altStr = currentUserPos.alt !== null ? ` · Alt ${currentUserPos.alt}m` : "";
+            gpsText.textContent = `GPS ±${acc}m${altStr}`;
+
+            if (followUser) {
+              map.setView(latLng, Math.max(map.getZoom(), 16), { animate: true });
+            }
+          },
+          (err) => {
+            gpsDot.className = "gps-dot error";
+            const msgMap = {
+              1: "GPS: permiso denegado",
+              2: "GPS: señal no disponible",
+              3: "GPS: tiempo agotado"
+            };
+            gpsText.textContent = msgMap[err.code] || "GPS: error";
+          },
+          {
+            enableHighAccuracy: true,
+            maximumAge: 2000,
+            timeout: 15000
+          }
+        );
+      } else {
+        gpsDot.className = "gps-dot error";
+        gpsText.textContent = "Geolocalización no soportada";
+      }
+
+      map.on("dragstart", () => {
+        if (followUser) {
+          followUser = false;
+          followBtn.classList.remove("active");
+        }
+      });
+
+      map.on("contextmenu", (e) => {
+        L.DomEvent.preventDefault(e);
+        openPointSheetForNew(e.latlng.lat, e.latlng.lng, null);
+      });
+
+      let touchPressTimer = null;
+      map.getContainer().addEventListener(
+        "touchstart",
+        (e) => {
+          if (e.touches.length !== 1) return;
+          const touch = e.touches[0];
+          touchPressTimer = setTimeout(() => {
+            const rect = map.getContainer().getBoundingClientRect();
+            const pointPx = L.point(touch.clientX - rect.left, touch.clientY - rect.top);
+            const latlng = map.containerPointToLatLng(pointPx);
+            openPointSheetForNew(latlng.lat, latlng.lng, null);
+          }, 650);
+        },
+        { passive: true }
+      );
+
+      ["touchend", "touchmove", "touchcancel"].forEach((evName) => {
+        map.getContainer().addEventListener(evName, () => clearTimeout(touchPressTimer), { passive: true });
+      });
+
+      followBtn.addEventListener("click", () => {
+        if (!currentUserPos) {
+          showToast("Esperando señal GPS…");
+          return;
+        }
+        followUser = true;
+        followBtn.classList.add("active");
+        map.setView([currentUserPos.lat, currentUserPos.lng], Math.max(map.getZoom(), 17), { animate: true });
+      });
+
+      layerBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        layerPopover.classList.toggle("open");
+      });
+
+      document.querySelectorAll(".layer-option").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.layer;
+          if (!googleLayers[key] || key === activeLayerKey) {
+            layerPopover.classList.remove("open");
+            return;
+          }
+          map.removeLayer(googleLayers[activeLayerKey]);
+          googleLayers[key].addTo(map);
+          activeLayerKey = key;
+          localStorage.setItem(LAYER_KEY, key);
+          updateLayerUi();
+          layerPopover.classList.remove("open");
+        });
+      });
+
+      function updateLayerUi() {
+        document.querySelectorAll(".layer-option").forEach((btn) => {
+          const isSel = btn.dataset.layer === activeLayerKey;
+          btn.classList.toggle("selected", isSel);
+          btn.lastElementChild.textContent = isSel ? "✓" : "";
+        });
+      }
+
+      document.addEventListener("click", (e) => {
+        if (!layerPopover.contains(e.target) && e.target !== layerBtn) {
+          layerPopover.classList.remove("open");
+        }
+      });
+
+      document.getElementById("saveCurrentPosBtn").addEventListener("click", () => {
+        if (currentUserPos) {
+          openPointSheetForNew(currentUserPos.lat, currentUserPos.lng, currentUserPos.alt);
+        } else {
+          const c = map.getCenter();
+          showToast("Sin GPS aún: usando centro del mapa");
+          openPointSheetForNew(c.lat, c.lng, null);
+        }
+      });
+
+      function closeAllSheets() {
+        document.querySelectorAll(".bottom-sheet").forEach((s) => s.classList.remove("open"));
+        backdrop.classList.remove("open");
+        document.getElementById("confirmClearBox").style.display = "none";
+        stopVoiceRecognition();
+      }
+
+      function openSheet(sheetId) {
+        closeAllSheets();
+        backdrop.classList.add("open");
+        document.getElementById(sheetId).classList.add("open");
+      }
+
+      backdrop.addEventListener("click", closeAllSheets);
+      document.querySelectorAll("[data-close-sheet]").forEach((el) => {
+        el.addEventListener("click", closeAllSheets);
+      });
+
+      function defaultPointName() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        return `Punto ${points.length + 1} - ${hh}:${mm}`;
+      }
+
+      function updateCoordsUi(lat, lng, alt) {
+        const latFixed = Number(lat).toFixed(6);
+        const lngFixed = Number(lng).toFixed(6);
+        const altPart = alt !== null && alt !== undefined ? ` · Alt: ${alt}m` : "";
+        document.getElementById("coordsText").textContent = `Lat: ${latFixed}, Lon: ${lngFixed}${altPart}`;
+        document.getElementById("gmapsRouteLink").href = `https://maps.google.com/?q=${latFixed},${lngFixed}`;
+      }
+
+      function setPhotoPreview(dataUrl) {
+        draftPhoto = dataUrl || null;
+        const wrap = document.getElementById("photoPreviewWrap");
+        const img = document.getElementById("photoPreviewImg");
+        if (draftPhoto) {
+          img.src = draftPhoto;
+          wrap.classList.add("has-photo");
+        } else {
+          img.removeAttribute("src");
+          wrap.classList.remove("has-photo");
+        }
+      }
+
+      function openPointSheetForNew(lat, lng, alt) {
+        activeEditingId = null;
+        draftCoords = {
+          lat: Number(lat.toFixed(7)),
+          lng: Number(lng.toFixed(7)),
+          alt: alt !== null && alt !== undefined ? Number(alt) : null
+        };
+        draftColor = CATEGORIES[0].id;
+        refreshColorChips();
+        setPhotoPreview(null);
+
+        document.getElementById("pointSheetTitle").textContent = "Nuevo punto";
+        document.getElementById("pointNameInput").value = defaultPointName();
+        document.getElementById("pointDescInput").value = "";
+        document.getElementById("deletePointBtn").style.display = "none";
+        updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
+        openSheet("pointSheet");
+      }
+
+      function openPointSheetForEdit(id) {
+        const pt = points.find((p) => p.id === id);
+        if (!pt) return;
+        activeEditingId = pt.id;
+        draftCoords = { lat: pt.lat, lng: pt.lng, alt: pt.alt ?? null };
+        draftColor = pt.color || CATEGORIES[0].id;
+        refreshColorChips();
+        setPhotoPreview(pt.photo || null);
+
+        document.getElementById("pointSheetTitle").textContent = "Editar punto";
+        document.getElementById("pointNameInput").value = pt.name || "";
+        document.getElementById("pointDescInput").value = pt.description || "";
+        document.getElementById("deletePointBtn").style.display = "inline-flex";
+        updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
+        openSheet("pointSheet");
+      }
+
+      document.getElementById("savePointBtn").addEventListener("click", () => {
+        const nameVal = document.getElementById("pointNameInput").value.trim() || defaultPointName();
+        const descVal = document.getElementById("pointDescInput").value.trim();
+
+        if (activeEditingId) {
+          const idx = points.findIndex((p) => p.id === activeEditingId);
+          if (idx !== -1) {
+            points[idx] = {
+              ...points[idx],
+              name: nameVal,
+              description: descVal,
+              color: draftColor,
+              photo: draftPhoto,
+              updatedAt: new Date().toISOString()
+            };
+          }
+          showToast("✅ Punto actualizado");
+        } else {
+          const newPoint = {
+            id: "pt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+            name: nameVal,
+            description: descVal,
+            lat: draftCoords.lat,
+            lng: draftCoords.lng,
+            alt: draftCoords.alt,
+            color: draftColor,
+            photo: draftPhoto,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          };
+          points.unshift(newPoint);
+          showToast("📍 Punto guardado");
+        }
+
+        savePoints();
+        renderAllMarkers();
+        closeAllSheets();
+      });
+
+      document.getElementById("deletePointBtn").addEventListener("click", () => {
+        if (!activeEditingId) return;
+        points = points.filter((p) => p.id !== activeEditingId);
+        savePoints();
+        renderAllMarkers();
+        closeAllSheets();
+        showToast("🗑️ Punto eliminado");
+      });
+
+      document.getElementById("copyCoordsBtn").addEventListener("click", async () => {
+        if (!draftCoords) return;
+        const txt = `${draftCoords.lat}, ${draftCoords.lng}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          showToast("📋 Coordenadas copiadas");
+        } catch {
+          showToast(txt);
+        }
+      });
+
+      document.getElementById("sharePointBtn").addEventListener("click", async () => {
+        if (!draftCoords) return;
+        const name = document.getElementById("pointNameInput").value.trim() || "Punto GPS";
+        const desc = document.getElementById("pointDescInput").value.trim();
+        const url = `https://maps.google.com/?q=${draftCoords.lat},${draftCoords.lng}`;
+        const text = `${name}${desc ? " — " + desc : ""}\n${url}`;
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: name, text, url });
+          } catch {}
+        } else {
+          try {
+            await navigator.clipboard.writeText(text);
+            showToast("📋 Enlace copiado al portapapeles");
+          } catch {
+            showToast(url);
+          }
+        }
+      });
+
+      function handleImageFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 800;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxW) {
+              h = Math.round((h * maxW) / w);
+              w = maxW;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            const compressed = canvas.toDataURL("image/jpeg", 0.7);
+            setPhotoPreview(compressed);
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      document.getElementById("cameraInput").addEventListener("change", (e) => {
+        handleImageFile(e.target.files[0]);
+        e.target.value = "";
+      });
+      document.getElementById("galleryInput").addEventListener("change", (e) => {
+        handleImageFile(e.target.files[0]);
+        e.target.value = "";
+      });
+      document.getElementById("removePhotoBtn").addEventListener("click", () => setPhotoPreview(null));
+
+      const lightbox = document.getElementById("lightbox");
+      document.getElementById("photoPreviewImg").addEventListener("click", () => {
+        if (!draftPhoto) return;
+        document.getElementById("lightboxImg").src = draftPhoto;
+        lightbox.classList.add("open");
+      });
+      lightbox.addEventListener("click", () => lightbox.classList.remove("open"));
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const voiceBtn = document.getElementById("voiceBtn");
+      let recognition = null;
+      let isRecordingVoice = false;
+
+      function stopVoiceRecognition() {
+        if (recognition && isRecordingVoice) {
+          recognition.stop();
+        }
+        isRecordingVoice = false;
+        voiceBtn.classList.remove("recording");
+        voiceBtn.textContent = "🎤 Dictar";
+      }
+
+      if (!SpeechRecognition) {
+        voiceBtn.style.display = "none";
+      } else {
+        voiceBtn.addEventListener("click", () => {
+          if (isRecordingVoice) {
+            stopVoiceRecognition();
+            return;
+          }
+          recognition = new SpeechRecognition();
+          recognition.lang = "es-ES";
+          recognition.interimResults = false;
+          recognition.maxAlternatives = 1;
+
+          recognition.onstart = () => {
+            isRecordingVoice = true;
+            voiceBtn.classList.add("recording");
+            voiceBtn.textContent = "⏹️ Escuchando…";
+          };
+
+          recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            const ta = document.getElementById("pointDescInput");
+            ta.value = ta.value ? `${ta.value} ${transcript}` : transcript;
+          };
+
+          recognition.onerror = () => {
+            showToast("No se pudo capturar el dictado");
+            stopVoiceRecognition();
+          };
+
+          recognition.onend = () => {
+            stopVoiceRecognition();
+          };
+
+          recognition.start();
+        });
+      }
+
+      function haversineMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const toRad = (d) => (d * Math.PI) / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+        return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+      }
+
+      function formatDistance(meters) {
+        if (meters === null || meters === undefined) return "";
+        return meters >= 1000 ? `${(meters / 1000).toFixed(2)} km` : `${meters} m`;
+      }
+
+      function renderPointsList(filterText = "") {
+        const container = document.getElementById("pointsListContainer");
+        const q = filterText.trim().toLowerCase();
+        const filtered = points.filter((p) => {
+          if (!q) return true;
+          return (
+            (p.name || "").toLowerCase().includes(q) ||
+            (p.description || "").toLowerCase().includes(q)
+          );
+        });
+
+        container.innerHTML = "";
+        if (!filtered.length) {
+          container.innerHTML = `<div class="empty-state">${
+            points.length ? "Ningún punto coincide con la búsqueda." : "Aún no has guardado ningún punto."
+          }</div>`;
+          return;
+        }
+
+        filtered.forEach((pt) => {
+          const cat = getCategory(pt.color);
+          const dist = currentUserPos
+            ? formatDistance(haversineMeters(currentUserPos.lat, currentUserPos.lng, pt.lat, pt.lng))
+            : "";
+          const dateStr = pt.createdAt ? new Date(pt.createdAt).toLocaleDateString("es-ES") : "";
+
+          const card = document.createElement("div");
+          card.className = "point-card";
+          card.innerHTML = `
+            ${
+              pt.photo
+                ? `<img class="point-thumb" src="${pt.photo}" alt="" />`
+                : `<span class="point-color-badge" style="background:${cat.color}"></span>`
+            }
+            <div class="point-meta">
+              <div class="point-name">${escapeHtml(pt.name)}</div>
+              <div class="point-sub">${escapeHtml(pt.description || "Sin descripción")}</div>
+              <div class="point-sub">${[dateStr, dist].filter(Boolean).join(" · ")}</div>
+            </div>
+          `;
+          card.addEventListener("click", () => {
+            closeAllSheets();
+            followUser = false;
+            followBtn.classList.remove("active");
+            map.setView([pt.lat, pt.lng], Math.max(map.getZoom(), 17), { animate: true });
+            openPointSheetForEdit(pt.id);
+          });
+          container.appendChild(card);
+        });
+      }
+
+      document.getElementById("openListBtn").addEventListener("click", () => {
+        document.getElementById("searchPointsInput").value = "";
+        renderPointsList("");
+        openSheet("listSheet");
+      });
+
+      document.getElementById("searchPointsInput").addEventListener("input", (e) => {
+        renderPointsList(e.target.value);
+      });
+
+      document.getElementById("openDataBtn").addEventListener("click", () => {
+        document.getElementById("confirmClearBox").style.display = "none";
+        openSheet("dataSheet");
+      });
+
+      function downloadFile(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+
+      function escapeXml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&apos;");
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      document.getElementById("exportKmlBtn").addEventListener("click", () => {
+        if (!points.length) {
+          showToast("No hay puntos para exportar");
+          return;
+        }
+        const stylesXml = CATEGORIES.map(
+          (c) => `
+      <Style id="style_${c.id}">
+        <IconStyle>
+          <color>${c.kmlColor}</color>
+          <scale>1.1</scale>
+          <Icon><href>https://maps.google.com/mapfiles/kml/paddle/${c.id === "amber" ? "ylw" : c.id === "purple" ? "purple" : c.id}-circle.png</href></Icon>
+        </IconStyle>
+      </Style>`
+        ).join("");
+
+        const placemarksXml = points
+          .map((pt) => {
+            const altVal = pt.alt !== null && pt.alt !== undefined ? pt.alt : 0;
+            const descHtml = [
+              pt.description ? `<p>${escapeHtml(pt.description)}</p>` : "",
+              pt.createdAt ? `<p><small>Fecha: ${escapeHtml(new Date(pt.createdAt).toLocaleString("es-ES"))}</small></p>` : "",
+              pt.photo ? `<p><img src="${pt.photo}" style="max-width:320px;" /></p>` : ""
+            ]
+              .filter(Boolean)
+              .join("");
+
+            return `
+    <Placemark>
+      <name>${escapeXml(pt.name)}</name>
+      <styleUrl>#style_${escapeXml(pt.color || "red")}</styleUrl>
+      <description><![CDATA[${descHtml}]]></description>
+      <Point>
+        <coordinates>${pt.lng},${pt.lat},${altVal}</coordinates>
+      </Point>
+    </Placemark>`;
+          })
+          .join("");
+
+        const kml = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>GeoPuntos GPS</name>${stylesXml}${placemarksXml}
+  </Document>
+</kml>`;
+
+        downloadFile(`puntos_${todayStamp()}.kml`, kml, "application/vnd.google-earth.kml+xml;charset=utf-8");
+        showToast("🌍 KML exportado");
+      });
+
+      document.getElementById("exportCsvBtn").addEventListener("click", () => {
+        if (!points.length) {
+          showToast("No hay puntos para exportar");
+          return;
+        }
+        const csvEscape = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+        const header = ["nombre", "descripcion", "latitud", "longitud", "altitud", "categoria", "fecha"].join(";");
+        const rows = points.map((p) =>
+          [
+            csvEscape(p.name),
+            csvEscape(p.description),
+            p.lat,
+            p.lng,
+            p.alt ?? "",
+            csvEscape(p.color || "red"),
+            csvEscape(p.createdAt || "")
+          ].join(";")
+        );
+        downloadFile(`puntos_${todayStamp()}.csv`, "\uFEFF" + [header, ...rows].join("\n"), "text/csv;charset=utf-8");
+        showToast("📊 CSV exportado");
+      });
+
+      document.getElementById("exportGeoJsonBtn").addEventListener("click", () => {
+        if (!points.length) {
+          showToast("No hay puntos para exportar");
+          return;
+        }
+        const geojson = {
+          type: "FeatureCollection",
+          features: points.map((p) => ({
+            type: "Feature",
+            geometry: {
+              type: "Point",
+              coordinates: p.alt !== null && p.alt !== undefined ? [p.lng, p.lat, p.alt] : [p.lng, p.lat]
+            },
+            properties: {
+              id: p.id,
+              name: p.name,
+              description: p.description || "",
+              color: p.color || "red",
+              createdAt: p.createdAt || ""
+            }
+          }))
+        };
+        downloadFile(`puntos_${todayStamp()}.geojson`, JSON.stringify(geojson, null, 2), "application/geo+json;charset=utf-8");
+        showToast("🧩 GeoJSON exportado");
+      });
+
+      document.getElementById("importFileInput").addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        e.target.value = "";
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const text = String(ev.target.result || "");
+          const imported = file.name.toLowerCase().endsWith(".csv")
+            ? parseCsvPoints(text)
+            : parseKmlPoints(text);
+
+          if (!imported.length) {
+            showToast("No se encontraron puntos válidos en el archivo");
+            return;
+          }
+
+          points = [...imported, ...points];
+          savePoints();
+          renderAllMarkers();
+          closeAllSheets();
+          showToast(`📥 ${imported.length} punto(s) importado(s)`);
+        };
+        reader.readAsText(file);
+      });
+
+      function parseKmlPoints(xmlString) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(xmlString, "text/xml");
+        const placemarks = Array.from(doc.getElementsByTagName("Placemark"));
+        const res = [];
+
+        placemarks.forEach((pm) => {
+          const coordEl = pm.getElementsByTagName("coordinates")[0];
+          if (!coordEl) return;
+          const parts = coordEl.textContent.trim().split(/[\s,]+/).filter(Boolean);
+          if (parts.length < 2) return;
+          const lng = Number(parts[0]);
+          const lat = Number(parts[1]);
+          const alt = parts[2] !== undefined ? Number(parts[2]) : null;
+          if (Number.isNaN(lat) || Number.isNaN(lng)) return;
+
+          const nameEl = pm.getElementsByTagName("name")[0];
+          const descEl = pm.getElementsByTagName("description")[0];
+          const rawDesc = descEl ? descEl.textContent.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() : "";
+
+          res.push({
+            id: "pt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+            name: (nameEl && nameEl.textContent.trim()) || "Punto KML",
+            description: rawDesc,
+            lat: Number(lat.toFixed(7)),
+            lng: Number(lng.toFixed(7)),
+            alt: alt !== null && !Number.isNaN(alt) ? Number(alt.toFixed(1)) : null,
+            color: CATEGORIES[0].id,
+            photo: null,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          });
+        });
+
+        return res;
+      }
+
+      function parseCsvPoints(csvText) {
+        const lines = csvText.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
+        if (lines.length < 2) return [];
+        const sep = lines[0].includes(";") ? ";" : ",";
+        const res = [];
+
+        for (let i = 1; i < lines.length; i++) {
+          const cols = splitCsvLine(lines[i], sep);
+          if (cols.length < 4) continue;
+          const name = cols[0] || `Punto CSV ${i}`;
+          const description = cols[1] || "";
+          const lat = Number(String(cols[2]).replace(",", "."));
+          const lng = Number(String(cols[3]).replace(",", "."));
+          if (Number.isNaN(lat) || Number.isNaN(lng)) continue;
+
+          res.push({
+            id: "pt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+            name,
+            description,
+            lat: Number(lat.toFixed(7)),
+            lng: Number(lng.toFixed(7)),
+            alt: null,
+            color: CATEGORIES.some((c) => c.id === cols[5]) ? cols[5] : CATEGORIES[0].id,
+            photo: null,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          });
+        }
+        return res;
+      }
+
+      function splitCsvLine(line, sep) {
+        const result = [];
+        let cur = "";
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') {
+              cur += '"';
+              i++;
+            } else {
+              inQuotes = !inQuotes;
+            }
+          } else if (ch === sep && !inQuotes) {
+            result.push(cur.trim());
+            cur = "";
+          } else {
+            cur += ch;
+          }
+        }
+        result.push(cur.trim());
+        return result;
+      }
+
+      const confirmClearBox = document.getElementById("confirmClearBox");
+      document.getElementById("clearAllBtn").addEventListener("click", () => {
+        confirmClearBox.style.display = "flex";
+      });
+      document.getElementById("cancelClearBtn").addEventListener("click", () => {
+        confirmClearBox.style.display = "none";
+      });
+      document.getElementById("confirmClearBtn").addEventListener("click", () => {
+        points = [];
+        savePoints();
+        renderAllMarkers();
+        closeAllSheets();
+        showToast("Todos los puntos han sido borrados");
+      });
+
+      function todayStamp() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      }
+
+      renderAllMarkers();
+    })();
+  </script>
+</body>
+</html>
