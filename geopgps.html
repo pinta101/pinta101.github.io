@@ -1250,7 +1250,7 @@
           applyDraftPosition(p.lat, p.lng, true);
         });
 
-        map.setView([draftCoords.lat, draftCoords.lng], Math.max(map.getZoom(), 17), { animate: true });
+        map.setView([draftCoords.lat, draftCoords.lng], Math.max(map.getZoom(), 17), { animate: false });
         showToast("Arrastra el marcador o toca en el mapa");
       }
 
@@ -1339,7 +1339,7 @@
             gpsText.textContent = `GPS ±${acc}m${altStr}`;
 
             if (followUser && !isMovingDraftPoint) {
-              map.setView(latLng, Math.max(map.getZoom(), 16), { animate: true });
+              map.setView(latLng, Math.max(map.getZoom(), 16), { animate: false });
             }
           },
           (err) => {
@@ -1408,9 +1408,10 @@
           showToast("Esperando señal GPS…");
           return;
         }
+        refreshMapLayout();
         followUser = true;
         followBtn.classList.add("active");
-        map.setView([currentUserPos.lat, currentUserPos.lng], Math.max(map.getZoom(), 17), { animate: true });
+        map.setView([currentUserPos.lat, currentUserPos.lng], Math.max(map.getZoom(), 17), { animate: false });
       });
 
       layerBtn.addEventListener("click", (e) => {
@@ -1791,7 +1792,8 @@
             closeAllSheets();
             followUser = false;
             followBtn.classList.remove("active");
-            map.setView([pt.lat, pt.lng], Math.max(map.getZoom(), 17), { animate: true });
+            refreshMapLayout();
+            map.setView([pt.lat, pt.lng], Math.max(map.getZoom(), 17), { animate: false });
             openPointSheetForEdit(pt.id);
           });
           container.appendChild(card);
@@ -2223,6 +2225,17 @@
           map.invalidateSize({ animate: false });
         } catch {}
       }
+
+      window.addEventListener("resize", () => {
+        refreshMapLayout();
+        setTimeout(refreshMapLayout, 200);
+        setTimeout(refreshMapLayout, 500);
+      });
+
+      window.addEventListener("orientationchange", () => {
+        setTimeout(refreshMapLayout, 200);
+        setTimeout(refreshMapLayout, 550);
+      });
 
       window.addEventListener("pageshow", () => {
         setTimeout(refreshMapLayout, 150);
