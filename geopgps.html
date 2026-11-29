@@ -1252,6 +1252,9 @@
           draggable: true,
           zIndexOffset: 900
         }).addTo(map);
+        if (tempPreviewMarker.dragging) {
+          tempPreviewMarker.dragging.enable();
+        }
 
         tempPreviewMarker.on("drag", () => {
           const p = tempPreviewMarker.getLatLng();
@@ -1282,6 +1285,9 @@
 
         if (activeEditingId && leafletMarkers.has(activeEditingId)) {
           const m = leafletMarkers.get(activeEditingId);
+          if (m.dragging) {
+            m.dragging.disable();
+          }
           m.setLatLng([draftCoords.lat, draftCoords.lng]).addTo(map);
         }
       }
@@ -1295,28 +1301,16 @@
             if (!pt || typeof pt.lat !== "number" || typeof pt.lng !== "number") return;
             const marker = L.marker([pt.lat, pt.lng], {
               icon: createPointIcon(pt.color),
-              draggable: true,
+              draggable: false,
               title: pt.name || "Punto"
             }).addTo(map);
+            if (marker.dragging) {
+              marker.dragging.disable();
+            }
 
             marker.on("click", () => {
               if (isMovingDraftPoint) return;
               openPointSheetForEdit(pt.id);
-            });
-
-            marker.on("dragend", () => {
-              const newPos = marker.getLatLng();
-              const target = points.find((p) => p.id === pt.id);
-              if (!target) return;
-              target.lat = Number(newPos.lat.toFixed(7));
-              target.lng = Number(newPos.lng.toFixed(7));
-              target.updatedAt = new Date().toISOString();
-              savePoints();
-              showToast(`📍 "${target.name}" movido`);
-              if (activeEditingId === pt.id && draftCoords) {
-                draftCoords = { ...draftCoords, lat: target.lat, lng: target.lng };
-                updateCoordsUi(target.lat, target.lng, target.alt);
-              }
             });
 
             leafletMarkers.set(pt.id, marker);
