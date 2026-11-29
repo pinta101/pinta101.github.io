@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="GeoPuntos" />
-  <title>GeoPuntos GPS — Captura y KML</title>
+  <title>GeoPuntos GPS — Captura y KML/KMZ</title>
 
   <link id="pwa-manifest" rel="manifest" />
   <link id="apple-icon" rel="apple-touch-icon" />
@@ -688,6 +688,10 @@
       cursor: pointer;
     }
 
+    .data-card-btn.wide-card {
+      grid-column: 1 / -1;
+    }
+
     .data-card-btn.danger-card {
       border-color: #fecaca;
       background: #fef2f2;
@@ -933,7 +937,7 @@
       <div class="sheet-handle"></div>
     </div>
     <div class="sheet-header">
-      <h2 class="sheet-title">Datos, KML y respaldo</h2>
+      <h2 class="sheet-title">Datos, KML/KMZ y respaldo</h2>
       <button class="close-btn" type="button" data-close-sheet="dataSheet" aria-label="Cerrar">✕</button>
     </div>
     <div class="sheet-body">
@@ -942,18 +946,14 @@
           <span style="font-size:22px;">🌍</span>
           <span>Exportar KML</span>
         </button>
-        <button id="exportCsvBtn" class="data-card-btn" type="button">
-          <span style="font-size:22px;">📊</span>
-          <span>Exportar CSV</span>
+        <button id="exportKmzBtn" class="data-card-btn" type="button">
+          <span style="font-size:22px;">📦</span>
+          <span>Exportar KMZ</span>
         </button>
-        <button id="exportGeoJsonBtn" class="data-card-btn" type="button">
-          <span style="font-size:22px;">🧩</span>
-          <span>Exportar GeoJSON</span>
-        </button>
-        <label class="data-card-btn" style="cursor:pointer;">
+        <label class="data-card-btn wide-card" style="cursor:pointer;">
           <span style="font-size:22px;">📥</span>
-          <span>Importar KML/CSV</span>
-          <input id="importFileInput" type="file" accept=".kml,.csv,.txt,application/vnd.google-earth.kml+xml,text/csv" hidden />
+          <span>Importar KML / KMZ (con fotos)</span>
+          <input id="importFileInput" type="file" accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/zip" hidden />
         </label>
         <button id="clearAllBtn" class="data-card-btn danger-card" type="button">
           <span>⚠️ Borrar todos los puntos</span>
@@ -1143,7 +1143,7 @@
           return true;
         } catch (err) {
           console.error("Error guardando en localStorage:", err);
-          showToast("⚠️ Espacio local lleno: quita alguna foto o exporta a KML");
+          showToast("⚠️ Espacio local lleno: quita alguna foto o exporta a KML/KMZ");
           return false;
         }
       }
@@ -1814,7 +1814,7 @@
       });
 
       function downloadFile(filename, content, mimeType) {
-        const blob = new Blob([content], { type: mimeType });
+        const blob = content instanceof Blob ? content : new Blob([content], { type: mimeType });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -1842,11 +1842,7 @@
           .replace(/"/g, "&quot;");
       }
 
-      document.getElementById("exportKmlBtn").addEventListener("click", () => {
-        if (!points.length) {
-          showToast("No hay puntos para exportar");
-          return;
-        }
+      function buildKmlString(photoResolver) {
         const stylesXml = CATEGORIES.map(
           (c) => `
       <Style id="style_${c.id}">
@@ -1859,11 +1855,12 @@
         ).join("");
 
         const placemarksXml = points
-          .map((pt) => {
+          .map((pt, idx) => {
             const altVal = pt.alt !== null && pt.alt !== undefined ? pt.alt : 0;
+            const imgSrc = pt.photo ? (photoResolver ? photoResolver(pt.photo, idx) : pt.photo) : null;
             const descHtml = [
               pt.description ? `<p>${escapeHtml(pt.description)}</p>` : "",
-              pt.photo ? `<p><img src="${pt.photo}" style="max-width:320px;" /></p>` : ""
+              imgSrc ? `<p><img src="${escapeXml(imgSrc)}" style="max-width:320px;" /></p>` : ""
             ]
               .filter(Boolean)
               .join("");
@@ -1880,63 +1877,179 @@
           })
           .join("");
 
-        const kml = `<?xml version="1.0" encoding="UTF-8"?>
+        return `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
   <Document>
     <name>GeoPuntos GPS</name>${stylesXml}${placemarksXml}
   </Document>
 </kml>`;
+      }
 
+      const CRC_TABLE = (() => {
+        const t = new Uint32Array(256);
+        for (let n = 0; n < 256; n++) {
+          let c = n;
+          for (let k = 0; k < 8; k++) {
+            c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+          }
+          t[n] = c >>> 0;
+        }
+        return t;
+      })();
+
+      function crc32(bytes) {
+        let crc = 0xffffffff;
+        for (let i = 0; i < bytes.length; i++) {
+          crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+        }
+        return (crc ^ 0xffffffff) >>> 0;
+      }
+
+      function dataUrlToBytes(dataUrl) {
+        const parts = String(dataUrl || "").split(",");
+        if (parts.length < 2) return null;
+        const bin = atob(parts[1]);
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        return arr;
+      }
+
+      function buildZipBlob(entries) {
+        const encoder = new TextEncoder();
+        const localParts = [];
+        const centralParts = [];
+        let offset = 0;
+
+        for (const entry of entries) {
+          const nameBytes = encoder.encode(entry.name);
+          const dataBytes = entry.data instanceof Uint8Array ? entry.data : encoder.encode(entry.data);
+          const sum = crc32(dataBytes);
+
+          const localHeader = new Uint8Array(30 + nameBytes.length);
+          const lv = new DataView(localHeader.buffer);
+          lv.setUint32(0, 0x04034b50, true);
+          lv.setUint16(4, 20, true);
+          lv.setUint16(6, 0x0800, true);
+          lv.setUint16(8, 0, true);
+          lv.setUint16(10, 0, true);
+          lv.setUint16(12, 0, true);
+          lv.setUint32(14, sum, true);
+          lv.setUint32(18, dataBytes.length, true);
+          lv.setUint32(22, dataBytes.length, true);
+          lv.setUint16(26, nameBytes.length, true);
+          lv.setUint16(28, 0, true);
+          localHeader.set(nameBytes, 30);
+
+          localParts.push(localHeader, dataBytes);
+
+          const centralHeader = new Uint8Array(46 + nameBytes.length);
+          const cv = new DataView(centralHeader.buffer);
+          cv.setUint32(0, 0x02014b50, true);
+          cv.setUint16(4, 20, true);
+          cv.setUint16(6, 20, true);
+          cv.setUint16(8, 0x0800, true);
+          cv.setUint16(10, 0, true);
+          cv.setUint16(12, 0, true);
+          cv.setUint16(14, 0, true);
+          cv.setUint32(16, sum, true);
+          cv.setUint32(20, dataBytes.length, true);
+          cv.setUint32(24, dataBytes.length, true);
+          cv.setUint16(28, nameBytes.length, true);
+          cv.setUint16(30, 0, true);
+          cv.setUint16(32, 0, true);
+          cv.setUint16(34, 0, true);
+          cv.setUint16(36, 0, true);
+          cv.setUint32(38, 0, true);
+          cv.setUint32(42, offset, true);
+          centralHeader.set(nameBytes, 46);
+
+          centralParts.push(centralHeader);
+          offset += localHeader.length + dataBytes.length;
+        }
+
+        const centralSize = centralParts.reduce((acc, b) => acc + b.length, 0);
+        const eocd = new Uint8Array(22);
+        const ev = new DataView(eocd.buffer);
+        ev.setUint32(0, 0x06054b50, true);
+        ev.setUint16(4, 0, true);
+        ev.setUint16(6, 0, true);
+        ev.setUint16(8, entries.length, true);
+        ev.setUint16(10, entries.length, true);
+        ev.setUint32(12, centralSize, true);
+        ev.setUint32(16, offset, true);
+        ev.setUint16(20, 0, true);
+
+        return new Blob([...localParts, ...centralParts, eocd], { type: "application/vnd.google-earth.kmz" });
+      }
+
+      function extractZipEntries(arrayBuffer) {
+        const bytes = new Uint8Array(arrayBuffer);
+        const view = new DataView(arrayBuffer);
+        const decoder = new TextDecoder("utf-8");
+        const mapFiles = new Map();
+
+        let pos = 0;
+        while (pos + 30 <= bytes.length) {
+          const sig = view.getUint32(pos, true);
+          if (sig !== 0x04034b50) break;
+          const method = view.getUint16(pos + 8, true);
+          const compSize = view.getUint32(pos + 18, true);
+          const nameLen = view.getUint16(pos + 26, true);
+          const extraLen = view.getUint16(pos + 28, true);
+          const nameStart = pos + 30;
+          const nameEnd = nameStart + nameLen;
+          const dataStart = nameEnd + extraLen;
+          const dataEnd = dataStart + compSize;
+          if (dataEnd > bytes.length) break;
+
+          const rawName = decoder.decode(bytes.slice(nameStart, nameEnd)).replace(/^\.\//, "");
+          if (method === 0 && rawName && !rawName.endsWith("/")) {
+            mapFiles.set(rawName, bytes.slice(dataStart, dataEnd));
+          }
+          pos = dataEnd;
+        }
+
+        return mapFiles;
+      }
+
+      function mimeFromFilename(name) {
+        const lower = String(name || "").toLowerCase();
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".gif")) return "image/gif";
+        return "image/jpeg";
+      }
+
+      document.getElementById("exportKmlBtn").addEventListener("click", () => {
+        if (!points.length) {
+          showToast("No hay puntos para exportar");
+          return;
+        }
+        const kml = buildKmlString(null);
         downloadFile(`puntos_${todayStamp()}.kml`, kml, "application/vnd.google-earth.kml+xml;charset=utf-8");
-        showToast("🌍 KML exportado");
+        showToast("🌍 KML exportado con fotos");
       });
 
-      document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      document.getElementById("exportKmzBtn").addEventListener("click", () => {
         if (!points.length) {
           showToast("No hay puntos para exportar");
           return;
         }
-        const csvEscape = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
-        const header = ["nombre", "descripcion", "latitud", "longitud", "altitud", "categoria", "fecha"].join(";");
-        const rows = points.map((p) =>
-          [
-            csvEscape(p.name),
-            csvEscape(p.description),
-            p.lat,
-            p.lng,
-            p.alt ?? "",
-            csvEscape(p.color || "red"),
-            csvEscape(p.createdAt || "")
-          ].join(";")
-        );
-        downloadFile(`puntos_${todayStamp()}.csv`, "\uFEFF" + [header, ...rows].join("\n"), "text/csv;charset=utf-8");
-        showToast("📊 CSV exportado");
-      });
+        const zipEntries = [];
+        const kml = buildKmlString((photoDataUrl, idx) => {
+          const imgBytes = dataUrlToBytes(photoDataUrl);
+          if (!imgBytes) return photoDataUrl;
+          const mimeMatch = String(photoDataUrl).match(/^data:image\/([a-zA-Z0-9.+-]+);base64,/);
+          const ext = mimeMatch && mimeMatch[1].toLowerCase().includes("png") ? "png" : "jpg";
+          const relPath = `files/foto_${idx + 1}.${ext}`;
+          zipEntries.push({ name: relPath, data: imgBytes });
+          return relPath;
+        });
 
-      document.getElementById("exportGeoJsonBtn").addEventListener("click", () => {
-        if (!points.length) {
-          showToast("No hay puntos para exportar");
-          return;
-        }
-        const geojson = {
-          type: "FeatureCollection",
-          features: points.map((p) => ({
-            type: "Feature",
-            geometry: {
-              type: "Point",
-              coordinates: p.alt !== null && p.alt !== undefined ? [p.lng, p.lat, p.alt] : [p.lng, p.lat]
-            },
-            properties: {
-              id: p.id,
-              name: p.name,
-              description: p.description || "",
-              color: p.color || "red",
-              createdAt: p.createdAt || ""
-            }
-          }))
-        };
-        downloadFile(`puntos_${todayStamp()}.geojson`, JSON.stringify(geojson, null, 2), "application/geo+json;charset=utf-8");
-        showToast("🧩 GeoJSON exportado");
+        zipEntries.unshift({ name: "doc.kml", data: kml });
+        const kmzBlob = buildZipBlob(zipEntries);
+        downloadFile(`puntos_${todayStamp()}.kmz`, kmzBlob, "application/vnd.google-earth.kmz");
+        showToast("📦 KMZ exportado con fotos");
       });
 
       document.getElementById("importFileInput").addEventListener("change", (e) => {
@@ -1944,15 +2057,51 @@
         e.target.value = "";
         if (!file) return;
 
+        const isKmz = file.name.toLowerCase().endsWith(".kmz");
+
+        if (isKmz) {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            try {
+              const entriesMap = extractZipEntries(ev.target.result);
+              let kmlEntryKey = null;
+              for (const k of entriesMap.keys()) {
+                if (k.toLowerCase().endsWith(".kml")) {
+                  kmlEntryKey = k;
+                  break;
+                }
+              }
+              if (!kmlEntryKey) {
+                showToast("El archivo KMZ no contiene un KML válido");
+                return;
+              }
+              const kmlText = new TextDecoder("utf-8").decode(entriesMap.get(kmlEntryKey));
+              const imported = parseKmlPoints(kmlText, entriesMap);
+              if (!imported.length) {
+                showToast("No se encontraron puntos válidos en el KMZ");
+                return;
+              }
+              points = [...imported, ...points];
+              savePoints();
+              renderAllMarkers();
+              closeAllSheets();
+              showToast(`📥 ${imported.length} punto(s) importado(s) desde KMZ`);
+            } catch (err) {
+              console.error("Error importando KMZ:", err);
+              showToast("No se pudo leer el archivo KMZ");
+            }
+          };
+          reader.readAsArrayBuffer(file);
+          return;
+        }
+
         const reader = new FileReader();
         reader.onload = (ev) => {
           const text = String(ev.target.result || "");
-          const imported = file.name.toLowerCase().endsWith(".csv")
-            ? parseCsvPoints(text)
-            : parseKmlPoints(text);
+          const imported = parseKmlPoints(text, null);
 
           if (!imported.length) {
-            showToast("No se encontraron puntos válidos en el archivo");
+            showToast("No se encontraron puntos válidos en el KML");
             return;
           }
 
@@ -1960,12 +2109,34 @@
           savePoints();
           renderAllMarkers();
           closeAllSheets();
-          showToast(`📥 ${imported.length} punto(s) importado(s)`);
+          showToast(`📥 ${imported.length} punto(s) importado(s) desde KML`);
         };
         reader.readAsText(file);
       });
 
-      function parseKmlPoints(xmlString) {
+      function resolveZipPhoto(srcPath, zipMap) {
+        if (!srcPath || !zipMap) return null;
+        const clean = String(srcPath).replace(/^\.\//, "");
+        let bytes = zipMap.get(clean);
+        if (!bytes) {
+          const baseName = clean.split("/").pop();
+          for (const [k, v] of zipMap.entries()) {
+            if (k === clean || k.endsWith("/" + clean) || k.split("/").pop() === baseName) {
+              bytes = v;
+              break;
+            }
+          }
+        }
+        if (!bytes) return null;
+        let binary = "";
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return `data:${mimeFromFilename(clean)};base64,${btoa(binary)}`;
+      }
+
+      function parseKmlPoints(xmlString, zipMap) {
         const parser = new DOMParser();
         const doc = parser.parseFromString(xmlString, "text/xml");
         const placemarks = Array.from(doc.getElementsByTagName("Placemark"));
@@ -1983,13 +2154,32 @@
 
           const nameEl = pm.getElementsByTagName("name")[0];
           const descEl = pm.getElementsByTagName("description")[0];
-          const rawDesc = descEl
-            ? descEl.textContent
-                .replace(/<[^>]*>/g, " ")
-                .replace(/\s*Fecha:\s*[\d/:\s,.-]+$/i, "")
-                .replace(/\s+/g, " ")
-                .trim()
-            : "";
+          const descRawHtmlOrText = descEl ? descEl.textContent : "";
+
+          let extractedPhoto = null;
+          const imgMatch = descRawHtmlOrText.match(/<img[^>]+src=["']([^"']+)["']/i);
+          if (imgMatch && imgMatch[1]) {
+            const candidateSrc = imgMatch[1].trim();
+            if (/^data:image\//i.test(candidateSrc)) {
+              extractedPhoto = candidateSrc;
+            } else if (zipMap) {
+              extractedPhoto = resolveZipPhoto(candidateSrc, zipMap);
+            }
+          }
+
+          if (!extractedPhoto) {
+            const dataUriMatch = descRawHtmlOrText.match(/(data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+)/);
+            if (dataUriMatch && dataUriMatch[1]) {
+              extractedPhoto = dataUriMatch[1];
+            }
+          }
+
+          const rawDesc = descRawHtmlOrText
+            .replace(/<img[^>]*>/gi, " ")
+            .replace(/<[^>]*>/g, " ")
+            .replace(/\s*Fecha:\s*[\d/:\s,.-]+$/i, "")
+            .replace(/\s+/g, " ")
+            .trim();
 
           res.push({
             id: "pt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
@@ -1999,68 +2189,13 @@
             lng: Number(lng.toFixed(7)),
             alt: alt !== null && !Number.isNaN(alt) ? Number(alt.toFixed(1)) : null,
             color: CATEGORIES[0].id,
-            photo: null,
+            photo: extractedPhoto,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString()
           });
         });
 
         return res;
-      }
-
-      function parseCsvPoints(csvText) {
-        const lines = csvText.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
-        if (lines.length < 2) return [];
-        const sep = lines[0].includes(";") ? ";" : ",";
-        const res = [];
-
-        for (let i = 1; i < lines.length; i++) {
-          const cols = splitCsvLine(lines[i], sep);
-          if (cols.length < 4) continue;
-          const name = cols[0] || `Punto CSV ${i}`;
-          const description = cols[1] || "";
-          const lat = Number(String(cols[2]).replace(",", "."));
-          const lng = Number(String(cols[3]).replace(",", "."));
-          if (Number.isNaN(lat) || Number.isNaN(lng)) continue;
-
-          res.push({
-            id: "pt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-            name,
-            description,
-            lat: Number(lat.toFixed(7)),
-            lng: Number(lng.toFixed(7)),
-            alt: null,
-            color: CATEGORIES.some((c) => c.id === cols[5]) ? cols[5] : CATEGORIES[0].id,
-            photo: null,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-          });
-        }
-        return res;
-      }
-
-      function splitCsvLine(line, sep) {
-        const result = [];
-        let cur = "";
-        let inQuotes = false;
-        for (let i = 0; i < line.length; i++) {
-          const ch = line[i];
-          if (ch === '"') {
-            if (inQuotes && line[i + 1] === '"') {
-              cur += '"';
-              i++;
-            } else {
-              inQuotes = !inQuotes;
-            }
-          } else if (ch === sep && !inQuotes) {
-            result.push(cur.trim());
-            cur = "";
-          } else {
-            cur += ch;
-          }
-        }
-        result.push(cur.trim());
-        return result;
       }
 
       const confirmClearBox = document.getElementById("confirmClearBox");
