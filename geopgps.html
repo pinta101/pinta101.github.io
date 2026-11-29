@@ -1081,8 +1081,8 @@
         })
       };
 
-      const savedLayerKey = localStorage.getItem(LAYER_KEY) || "roadmap";
-      let activeLayerKey = googleLayers[savedLayerKey] ? savedLayerKey : "roadmap";
+      const savedLayerKey = localStorage.getItem(LAYER_KEY) || "satellite";
+      let activeLayerKey = googleLayers[savedLayerKey] ? savedLayerKey : "satellite";
       googleLayers[activeLayerKey].addTo(map);
       updateLayerUi();
 
