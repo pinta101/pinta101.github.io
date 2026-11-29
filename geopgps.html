@@ -804,13 +804,13 @@
   </header>
 
   <div id="layerPopover" class="layer-popover" role="menu">
-    <button class="layer-option selected" data-layer="roadmap" type="button">
+    <button class="layer-option" data-layer="roadmap" type="button">
       <span>🗺️ Google Callejero</span>
-      <span>✓</span>
-    </button>
-    <button class="layer-option" data-layer="satellite" type="button">
-      <span>🛰️ Google Satélite</span>
       <span></span>
+    </button>
+    <button class="layer-option selected" data-layer="satellite" type="button">
+      <span>🛰️ Google Satélite</span>
+      <span>✓</span>
     </button>
     <button class="layer-option" data-layer="hybrid" type="button">
       <span>🌐 Google Híbrido</span>
@@ -1863,7 +1863,6 @@
             const altVal = pt.alt !== null && pt.alt !== undefined ? pt.alt : 0;
             const descHtml = [
               pt.description ? `<p>${escapeHtml(pt.description)}</p>` : "",
-              pt.createdAt ? `<p><small>Fecha: ${escapeHtml(new Date(pt.createdAt).toLocaleString("es-ES"))}</small></p>` : "",
               pt.photo ? `<p><img src="${pt.photo}" style="max-width:320px;" /></p>` : ""
             ]
               .filter(Boolean)
@@ -1984,7 +1983,13 @@
 
           const nameEl = pm.getElementsByTagName("name")[0];
           const descEl = pm.getElementsByTagName("description")[0];
-          const rawDesc = descEl ? descEl.textContent.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() : "";
+          const rawDesc = descEl
+            ? descEl.textContent
+                .replace(/<[^>]*>/g, " ")
+                .replace(/\s*Fecha:\s*[\d/:\s,.-]+$/i, "")
+                .replace(/\s+/g, " ")
+                .trim()
+            : "";
 
           res.push({
             id: "pt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
