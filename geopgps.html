@@ -238,11 +238,6 @@
       transform: scale(0.97);
     }
 
-    .btn-primary-gps:disabled {
-      opacity: 0.65;
-      cursor: not-allowed;
-    }
-
     /* Selector de capa de Google Maps */
     .layer-popover {
       position: fixed;
@@ -298,6 +293,12 @@
       display: block;
     }
 
+    .backdrop.picking-mode {
+      background: transparent;
+      backdrop-filter: none;
+      pointer-events: none;
+    }
+
     .bottom-sheet {
       position: fixed;
       left: 0;
@@ -309,7 +310,7 @@
       border-top-right-radius: 24px;
       z-index: 900;
       transform: translateY(100%);
-      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), max-height 0.25s ease;
       display: flex;
       flex-direction: column;
       box-shadow: 0 -10px 35px rgba(15, 23, 42, 0.25);
@@ -318,6 +319,30 @@
 
     .bottom-sheet.open {
       transform: translateY(0);
+    }
+
+    /* Modo compacto para ajustar ubicación del punto sobre el mapa visible */
+    .bottom-sheet.picking-mode {
+      max-height: 36dvh;
+      border-radius: 22px 22px 0 0;
+    }
+
+    .bottom-sheet.picking-mode .sheet-body > :not(.move-adjust-panel) {
+      display: none;
+    }
+
+    .move-adjust-panel {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      background: #eff6ff;
+      border: 1.5px solid #93c5fd;
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .bottom-sheet.picking-mode .move-adjust-panel {
+      display: flex;
     }
 
     .sheet-handle-wrap {
@@ -476,7 +501,7 @@
       color: var(--text-muted);
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 8px;
     }
 
     .coords-line {
@@ -493,7 +518,7 @@
       background: #fff;
       color: var(--text-main);
       border-radius: 8px;
-      padding: 5px 9px;
+      padding: 6px 10px;
       font-size: 12px;
       font-weight: 600;
       font-family: inherit;
@@ -501,7 +526,13 @@
       text-decoration: none;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 5px;
+    }
+
+    .mini-link-btn.accent-btn {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: var(--accent-dark);
     }
 
     .quick-actions-row {
@@ -763,6 +794,12 @@
       transform: rotate(-45deg);
       border: 2.5px solid #ffffff;
       box-shadow: 0 3px 8px rgba(15, 23, 42, 0.45);
+      transition: transform 0.15s ease;
+    }
+
+    .custom-pin.moving-active {
+      transform: rotate(-45deg) scale(1.22);
+      box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.35), 0 6px 14px rgba(15, 23, 42, 0.55);
     }
 
     .custom-pin-inner {
@@ -849,6 +886,20 @@
       <button class="close-btn" type="button" data-close-sheet="pointSheet" aria-label="Cerrar">✕</button>
     </div>
     <div class="sheet-body">
+      <!-- Bloque visible solo cuando está activo el modo de ajustar posición -->
+      <div id="moveAdjustPanel" class="move-adjust-panel">
+        <div style="font-size:13.5px; font-weight:700; color:#1e3a8a;">
+          ↔️ Arrastra el marcador o toca en el mapa para ajustar su posición exacta
+        </div>
+        <div id="movingCoordsPreview" style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:12px; color:#0f172a;">
+          Lat: -, Lon: -
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button id="cancelMoveBtn" class="btn btn-outline" style="flex:1; min-height:40px; font-size:13px;" type="button">Cancelar</button>
+          <button id="confirmMoveBtn" class="btn btn-save" style="flex:1; min-height:40px; font-size:13px;" type="button">✓ Listo</button>
+        </div>
+      </div>
+
       <div class="field-group">
         <label class="field-label" for="pointNameInput">Nombre del punto</label>
         <input id="pointNameInput" class="input-control" type="text" placeholder="Ej. Arqueta principal, Acceso norte..." maxlength="120" />
@@ -893,6 +944,7 @@
           <button id="copyCoordsBtn" class="mini-link-btn" type="button">📋 Copiar</button>
         </div>
         <div class="quick-actions-row">
+          <button id="movePointModeBtn" class="mini-link-btn accent-btn" type="button">↔️ Mover punto en mapa</button>
           <a id="gmapsRouteLink" class="mini-link-btn" href="#" target="_blank" rel="noopener">🧭 Cómo llegar</a>
           <button id="sharePointBtn" class="mini-link-btn" type="button">📤 Compartir</button>
         </div>
@@ -1067,6 +1119,9 @@
       let draftCoords = null;
       let draftPhoto = null;
       let draftColor = CATEGORIES[0].id;
+      let isMovingDraftPoint = false;
+      let moveSnapshotCoords = null;
+      let tempPreviewMarker = null;
       const leafletMarkers = new Map();
 
       // Inicializar mapa Leaflet con capas de Google Maps
@@ -1128,6 +1183,8 @@
       const layerBtn = document.getElementById("layerBtn");
       const layerPopover = document.getElementById("layerPopover");
       const backdrop = document.getElementById("backdrop");
+      const pointSheet = document.getElementById("pointSheet");
+      const movingCoordsPreview = document.getElementById("movingCoordsPreview");
 
       let toastTimer = null;
       function showToast(msg) {
@@ -1178,6 +1235,9 @@
         btn.addEventListener("click", () => {
           draftColor = cat.id;
           refreshColorChips();
+          if (tempPreviewMarker) {
+            tempPreviewMarker.setIcon(createPointIcon(draftColor, true));
+          }
         });
         colorRow.appendChild(btn);
       });
@@ -1188,14 +1248,95 @@
         });
       }
 
-      function createPointIcon(colorId) {
+      function createPointIcon(colorId, highlighted = false) {
         const cat = getCategory(colorId);
         return L.divIcon({
           className: "",
-          html: `<div class="custom-pin" style="background:${cat.color}"><div class="custom-pin-inner"></div></div>`,
+          html: `<div class="custom-pin ${highlighted ? "moving-active" : ""}" style="background:${cat.color}"><div class="custom-pin-inner"></div></div>`,
           iconSize: [28, 28],
           iconAnchor: [14, 28]
         });
+      }
+
+      function removeTempPreviewMarker() {
+        if (tempPreviewMarker) {
+          map.removeLayer(tempPreviewMarker);
+          tempPreviewMarker = null;
+        }
+      }
+
+      function applyDraftPosition(lat, lng, showNotice = false) {
+        draftCoords = {
+          ...draftCoords,
+          lat: Number(lat.toFixed(7)),
+          lng: Number(lng.toFixed(7))
+        };
+        updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
+        if (movingCoordsPreview) {
+          movingCoordsPreview.textContent = `Lat: ${draftCoords.lat.toFixed(6)}, Lon: ${draftCoords.lng.toFixed(6)}`;
+        }
+        if (tempPreviewMarker) {
+          tempPreviewMarker.setLatLng([draftCoords.lat, draftCoords.lng]);
+        }
+        if (showNotice) {
+          showToast("📍 Posición actualizada");
+        }
+      }
+
+      function enterMovePointMode() {
+        if (!draftCoords) return;
+        isMovingDraftPoint = true;
+        moveSnapshotCoords = { ...draftCoords };
+        followUser = false;
+        followBtn.classList.remove("active");
+
+        pointSheet.classList.add("picking-mode");
+        backdrop.classList.add("picking-mode");
+        movingCoordsPreview.textContent = `Lat: ${draftCoords.lat.toFixed(6)}, Lon: ${draftCoords.lng.toFixed(6)}`;
+
+        // Ocultar marcador persistido mientras se ajusta el borrador para no duplicar visuales
+        if (activeEditingId && leafletMarkers.has(activeEditingId)) {
+          map.removeLayer(leafletMarkers.get(activeEditingId));
+        }
+
+        removeTempPreviewMarker();
+        tempPreviewMarker = L.marker([draftCoords.lat, draftCoords.lng], {
+          icon: createPointIcon(draftColor, true),
+          draggable: true,
+          zIndexOffset: 900
+        }).addTo(map);
+
+        tempPreviewMarker.on("drag", () => {
+          const p = tempPreviewMarker.getLatLng();
+          applyDraftPosition(p.lat, p.lng, false);
+        });
+
+        tempPreviewMarker.on("dragend", () => {
+          const p = tempPreviewMarker.getLatLng();
+          applyDraftPosition(p.lat, p.lng, true);
+        });
+
+        map.setView([draftCoords.lat, draftCoords.lng], Math.max(map.getZoom(), 17), { animate: true });
+        showToast("Arrastra el marcador o toca en el mapa");
+      }
+
+      function exitMovePointMode(keepChanges) {
+        if (!isMovingDraftPoint) return;
+        isMovingDraftPoint = false;
+        pointSheet.classList.remove("picking-mode");
+        backdrop.classList.remove("picking-mode");
+
+        if (!keepChanges && moveSnapshotCoords) {
+          draftCoords = { ...moveSnapshotCoords };
+          updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
+        }
+        moveSnapshotCoords = null;
+        removeTempPreviewMarker();
+
+        if (activeEditingId && leafletMarkers.has(activeEditingId)) {
+          const m = leafletMarkers.get(activeEditingId);
+          m.setLatLng([draftCoords.lat, draftCoords.lng]).addTo(map);
+        }
       }
 
       function renderAllMarkers() {
@@ -1210,6 +1351,7 @@
           }).addTo(map);
 
           marker.on("click", () => {
+            if (isMovingDraftPoint) return;
             openPointSheetForEdit(pt.id);
           });
 
@@ -1223,6 +1365,7 @@
             savePoints();
             showToast(`📍 "${target.name}" movido`);
             if (activeEditingId === pt.id) {
+              draftCoords = { ...draftCoords, lat: target.lat, lng: target.lng };
               updateCoordsUi(target.lat, target.lng, target.alt);
             }
           });
@@ -1265,7 +1408,7 @@
             const altStr = currentUserPos.alt !== null ? ` · Alt ${currentUserPos.alt}m` : "";
             gpsText.textContent = `GPS ±${acc}m${altStr}`;
 
-            if (followUser) {
+            if (followUser && !isMovingDraftPoint) {
               map.setView(latLng, Math.max(map.getZoom(), 16), { animate: true });
             }
           },
@@ -1296,8 +1439,18 @@
         }
       });
 
+      // Toque simple en el mapa cuando estamos en modo mover punto
+      map.on("click", (e) => {
+        if (!isMovingDraftPoint) return;
+        applyDraftPosition(e.latlng.lat, e.latlng.lng, true);
+      });
+
       map.on("contextmenu", (e) => {
         L.DomEvent.preventDefault(e);
+        if (isMovingDraftPoint) {
+          applyDraftPosition(e.latlng.lat, e.latlng.lng, true);
+          return;
+        }
         openPointSheetForNew(e.latlng.lat, e.latlng.lng, null);
       });
 
@@ -1305,7 +1458,7 @@
       map.getContainer().addEventListener(
         "touchstart",
         (e) => {
-          if (e.touches.length !== 1) return;
+          if (isMovingDraftPoint || e.touches.length !== 1) return;
           const touch = e.touches[0];
           touchPressTimer = setTimeout(() => {
             const rect = map.getContainer().getBoundingClientRect();
@@ -1377,8 +1530,9 @@
       });
 
       function closeAllSheets() {
+        exitMovePointMode(false);
         document.querySelectorAll(".bottom-sheet").forEach((s) => s.classList.remove("open"));
-        backdrop.classList.remove("open");
+        backdrop.classList.remove("open", "picking-mode");
         document.getElementById("confirmClearBox").style.display = "none";
         stopVoiceRecognition();
       }
@@ -1392,6 +1546,13 @@
       backdrop.addEventListener("click", closeAllSheets);
       document.querySelectorAll("[data-close-sheet]").forEach((el) => {
         el.addEventListener("click", closeAllSheets);
+      });
+
+      document.getElementById("movePointModeBtn").addEventListener("click", enterMovePointMode);
+      document.getElementById("cancelMoveBtn").addEventListener("click", () => exitMovePointMode(false));
+      document.getElementById("confirmMoveBtn").addEventListener("click", () => {
+        exitMovePointMode(true);
+        showToast("✓ Nueva ubicación lista para guardar");
       });
 
       function defaultPointName() {
@@ -1459,6 +1620,9 @@
       }
 
       document.getElementById("savePointBtn").addEventListener("click", () => {
+        if (isMovingDraftPoint) {
+          exitMovePointMode(true);
+        }
         const nameVal = document.getElementById("pointNameInput").value.trim() || defaultPointName();
         const descVal = document.getElementById("pointDescInput").value.trim();
 
@@ -1469,6 +1633,8 @@
               ...points[idx],
               name: nameVal,
               description: descVal,
+              lat: draftCoords.lat,
+              lng: draftCoords.lng,
               color: draftColor,
               photo: draftPhoto,
               updatedAt: new Date().toISOString()
@@ -1499,7 +1665,9 @@
 
       document.getElementById("deletePointBtn").addEventListener("click", () => {
         if (!activeEditingId) return;
-        points = points.filter((p) => p.id !== activeEditingId);
+        const idToRemove = activeEditingId;
+        activeEditingId = null;
+        points = points.filter((p) => p.id !== idToRemove);
         savePoints();
         renderAllMarkers();
         closeAllSheets();
