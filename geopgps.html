@@ -1403,15 +1403,59 @@
         map.getContainer().addEventListener(evName, () => clearTimeout(touchPressTimer), { passive: true });
       });
 
+      function requestFreshLocation() {
+        if (!("geolocation" in navigator)) return;
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const { latitude, longitude, altitude, accuracy } = pos.coords;
+            currentUserPos = {
+              lat: Number(latitude.toFixed(7)),
+              lng: Number(longitude.toFixed(7)),
+              alt: altitude !== null && !Number.isNaN(altitude) ? Number(altitude.toFixed(1)) : null,
+              accuracy: Math.round(accuracy || 0),
+              timestamp: pos.timestamp
+            };
+
+            const latLng = [currentUserPos.lat, currentUserPos.lng];
+            if (!map.hasLayer(userMarker)) userMarker.addTo(map);
+            if (!map.hasLayer(userAccuracyCircle)) userAccuracyCircle.addTo(map);
+
+            userMarker.setLatLng(latLng);
+            userAccuracyCircle.setLatLng(latLng).setRadius(currentUserPos.accuracy);
+
+            const acc = currentUserPos.accuracy;
+            gpsDot.className = "gps-dot";
+            if (acc <= 15) {
+              gpsDot.classList.add("good");
+            } else if (acc <= 40) {
+              gpsDot.classList.add("fair");
+            } else {
+              gpsDot.classList.add("poor");
+            }
+
+            const altStr = currentUserPos.alt !== null ? ` · Alt ${currentUserPos.alt}m` : "";
+            gpsText.textContent = `GPS ±${acc}m${altStr}`;
+
+            if (followUser && !isMovingDraftPoint) {
+              refreshMapLayout();
+              map.setView(latLng, Math.max(map.getZoom(), 17), { animate: false });
+            }
+          },
+          () => {},
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+        );
+      }
+
       followBtn.addEventListener("click", () => {
-        if (!currentUserPos) {
-          showToast("Esperando señal GPS…");
-          return;
-        }
         refreshMapLayout();
         followUser = true;
         followBtn.classList.add("active");
-        map.setView([currentUserPos.lat, currentUserPos.lng], Math.max(map.getZoom(), 17), { animate: false });
+        if (currentUserPos) {
+          map.setView([currentUserPos.lat, currentUserPos.lng], Math.max(map.getZoom(), 17), { animate: false });
+        } else {
+          showToast("Buscando ubicación GPS…");
+        }
+        requestFreshLocation();
       });
 
       layerBtn.addEventListener("click", (e) => {
