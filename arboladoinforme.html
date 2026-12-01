@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1a7a4a">
+<meta name="description" content="Genera informes PDF de fichas de arbolado a partir del paquete JSON de GeoPuntos.">
+<title>Informe PDF · GeoPuntos Arbolado</title>
+
+<!-- PWA Android / Chrome / Edge -->
+<link id="pwa-manifest" rel="manifest">
+
+<!-- PWA iOS (Safari) -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Informe Arbolado">
+<link id="apple-icon" rel="apple-touch-icon">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--tx:#1b2620;--mut:#667570;--ac:#1a7a4a;--bd:#d9e1dc;--hl:#fff3b0}
+@media (prefers-color-scheme:dark){:root{--bg:#121714;--card:#1b221e;--tx:#e6ece8;--mut:#93a39b;--ac:#4cc487;--bd:#2c3731;--hl:#4a4320}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px 16px}
+h1{font-size:22px;margin:0 0 4px}
+p.sub{color:var(--mut);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:18px;margin-bottom:16px}
+label.t{display:block;font-weight:600;margin-bottom:6px}
+input[type=file],select,input[type=text]{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:11px 18px;font:inherit;font-weight:600;cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.chk{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:14px}
+.msg{color:var(--mut);font-size:13px;margin-top:8px}
+.err{color:#d33}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:14px}
+dt{color:var(--mut)} dd{margin:0}
+
+/* --- Combobox con búsqueda --- */
+.combo{position:relative}
+.combo input{padding-right:34px}
+.combo .clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--mut);cursor:pointer;font-size:16px;padding:4px;line-height:1;display:none}
+.combo input:not(:placeholder-shown) ~ .clear{display:block}
+.combo-list{position:absolute;left:0;right:0;top:calc(100% + 4px);max-height:280px;overflow:auto;background:var(--card);border:1px solid var(--bd);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.12);z-index:20;display:none}
+.combo-list.open{display:block}
+.combo-list .opt{padding:9px 12px;cursor:pointer;font-size:14px;border-bottom:1px solid var(--bd);display:flex;justify-content:space-between;gap:8px}
+.combo-list .opt:last-child{border-bottom:0}
+.combo-list .opt:hover,.combo-list .opt.active{background:var(--bg)}
+.combo-list .opt .id{color:var(--mut);font-size:12px;white-space:nowrap}
+.combo-list .opt .noficha{color:#c47f00;font-size:12px}
+.combo-list mark{background:var(--hl);color:inherit;border-radius:2px;padding:0 1px}
+.combo-list .empty{padding:12px;color:var(--mut);font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <h1>Informe PDF por punto</h1>
+  <p class="sub">Adjunta el paquete JSON de GeoPuntos Arbolado, elige un punto y descarga su ficha en PDF.</p>
+
+  <div class="card">
+    <label class="t" for="file">1. Archivo JSON</label>
+    <input type="file" id="file" accept=".json,application/json">
+    <div class="msg" id="status"></div>
+  </div>
+
+  <div class="card" id="step2" hidden>
+    <label class="t" for="q">2. Elige el punto (escribe para buscar)</label>
+    <div class="combo" id="combo">
+      <input type="text" id="q" placeholder="Buscar por nombre o ID…" autocomplete="off" spellcheck="false">
+      <button class="clear" id="clear" type="button" title="Limpiar">✕</button>
+      <div class="combo-list" id="list" role="listbox"></div>
+    </div>
+    <div class="row">
+      <label class="chk"><input type="checkbox" id="omit"> Omitir campos vacíos</label>
+    </div>
+    <dl id="info" style="margin-top:14px"></dl>
+    <div class="row"><button id="gen">Generar PDF</button></div>
+  </div>
+</main>
+
+<script>
+/* ============================================================
+   PWA — Service Worker inline + Manifest + Icono folio + árbol
+   ============================================================ */
+(() => {
+  // --- 1. Service Worker inline (necesario para que Chrome ofrezca instalar) ---
+  if ("serviceWorker" in navigator) {
+    const swCode = `
+      self.addEventListener('install', e => self.skipWaiting());
+      self.addEventListener('activate', e => self.clients.claim());
+      self.addEventListener('fetch', e => {
+        e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+      });
+    `;
+    try {
+      const swBlob = new Blob([swCode], { type: "application/javascript" });
+      const swUrl = URL.createObjectURL(swBlob);
+      navigator.serviceWorker.register(swUrl).catch(err => {
+        console.warn("Service Worker no registrado:", err);
+      });
+    } catch (e) {
+      console.warn("No se pudo crear el SW:", e);
+    }
+  }
+
+  // --- 2. Generar icono: folio/informe con árbol pequeño ---
+  function generateIcon(size) {
+    const c = document.createElement("canvas");
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext("2d");
+
+    // Fondo degradado verde (coherente con la app)
+    const bgGrad = ctx.createLinearGradient(0, 0, size, size);
+    bgGrad.addColorStop(0, "#0f2a1c");
+    bgGrad.addColorStop(1, "#1a7a4a");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Halo suave
+    const halo = ctx.createRadialGradient(
+      size * 0.5, size * 0.4, size * 0.05,
+      size * 0.5, size * 0.5, size * 0.6
+    );
+    halo.addColorStop(0, "rgba(76, 196, 135, 0.35)");
+    halo.addColorStop(1, "rgba(15, 42, 28, 0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, size, size);
+
+    // --- Folio blanco ---
+    const pageW = size * 0.56;
+    const pageH = size * 0.70;
+    const pageX = (size - pageW) / 2;
+    const pageY = size * 0.15;
+    const corner = size * 0.04;
+
+    // Sombra
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.45)";
+    ctx.shadowBlur = size * 0.04;
+    ctx.shadowOffsetY = size * 0.015;
+
+    // Cuerpo del folio
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    if (ctx.roundRect) {
+      ctx.roundRect(pageX, pageY, pageW, pageH, corner);
+    } else {
+      ctx.rect(pageX, pageY, pageW, pageH);
+    }
+    ctx.fill();
+    ctx.restore();
+
+    // Esquina doblada
+    const fold = size * 0.10;
+    ctx.fillStyle = "#cbd5e1";
+    ctx.beginPath();
+    ctx.moveTo(pageX + pageW - fold, pageY);
+    ctx.lineTo(pageX + pageW, pageY + fold);
+    ctx.lineTo(pageX + pageW - fold, pageY + fold);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = Math.max(1, size * 0.004);
+    ctx.beginPath();
+    ctx.moveTo(pageX + pageW - fold, pageY);
+    ctx.lineTo(pageX + pageW - fold, pageY + fold);
+    ctx.lineTo(pageX + pageW, pageY + fold);
+    ctx.stroke();
+
+    // --- Cabecera verde (barra) ---
+    const pad = pageW * 0.1;
+    const innerX = pageX + pad;
+    const innerW = pageW - pad * 2;
+    const headerH = size * 0.045;
+    const headerY = pageY + pad;
+
+    ctx.fillStyle = "#1a7a4a";
+    ctx.beginPath();
+    if (ctx.roundRect) {
+      ctx.roundRect(innerX, headerY, innerW, headerH, size * 0.008);
+    } else {
+      ctx.rect(innerX, headerY, innerW, headerH);
+    }
+    ctx.fill();
+
+    // --- Líneas de texto ---
+    let lineY = headerY + headerH + size * 0.032;
+    const lineH = size * 0.013;
+    const lineGap = size * 0.026;
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillRect(innerX, lineY, innerW * 0.85, lineH);
+    lineY += lineGap;
+
+    ctx.fillStyle = "#cbd5e1";
+    const widths = [1.0, 0.92, 0.78, 0.95, 0.62];
+    for (let i = 0; i < widths.length; i++) {
+      ctx.fillRect(innerX, lineY, innerW * widths[i], lineH * 0.85);
+      lineY += lineGap;
+    }
+
+    // --- Árbol pequeño en la esquina inferior derecha del folio ---
+    const treeCx = pageX + pageW - pad * 1.1;
+    const treeBaseY = pageY + pageH - pad * 1.1;
+    const trunkW = size * 0.020;
+    const trunkH = size * 0.045;
+
+    // Tronco
+    ctx.fillStyle = "#92400e";
+    ctx.fillRect(treeCx - trunkW / 2, treeBaseY - trunkH, trunkW, trunkH);
+
+    // Copa (3 círculos)
+    ctx.fillStyle = "#15803d";
+    ctx.beginPath();
+    ctx.arc(treeCx - size * 0.030, treeBaseY - trunkH - size * 0.010, size * 0.028, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#166534";
+    ctx.beginPath();
+    ctx.arc(treeCx + size * 0.030, treeBaseY - trunkH - size * 0.015, size * 0.026, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#22c55e";
+    ctx.beginPath();
+    ctx.arc(treeCx, treeBaseY - trunkH - size * 0.045, size * 0.034, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Brillo de hoja
+    ctx.fillStyle = "rgba(187, 247, 208, 0.45)";
+    ctx.beginPath();
+    ctx.arc(treeCx - size * 0.010, treeBaseY - trunkH - size * 0.055, size * 0.012, 0, Math.PI * 2);
+    ctx.fill();
+
+    return c.toDataURL("image/png");
+  }
+
+  const icon192 = generateIcon(192);
+  const icon512 = generateIcon(512);
+
+  // Favicon + apple-touch-icon
+  const appleIcon = document.getElementById("apple-icon");
+  if (appleIcon) appleIcon.href = icon512;
+
+  const favicon = document.createElement("link");
+  favicon.rel = "icon";
+  favicon.type = "image/png";
+  favicon.href = icon192;
+  document.head.appendChild(favicon);
+
+  // --- 3. Manifest ---
+  const manifestObj = {
+    id: "/geopgps-arbolado-informe/",
+    name: "Informe Arbolado · GeoPuntos",
+    short_name: "Informe Árbol",
+    description: "Genera informes PDF de fichas de arbolado a partir del paquete JSON de GeoPuntos.",
+    start_url: window.location.href.split("#")[0],
+    scope: window.location.href.replace(/[^/]*$/, ""),
+    display: "standalone",
+    orientation: "portrait",
+    background_color: "#f3f6f4",
+    theme_color: "#1a7a4a",
+    lang: "es",
+    dir: "ltr",
+    icons: [
+      { src: icon192, sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: icon512, sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: icon512, sizes: "512x512", type: "image/png", purpose: "maskable" }
+    ]
+  };
+
+  const manifestLink = document.getElementById("pwa-manifest");
+  manifestLink.href =
+    "data:application/manifest+json;charset=utf-8," +
+    encodeURIComponent(JSON.stringify(manifestObj));
+})();
+
+/* ============================================================
+   Lógica del generador de informes (sin cambios funcionales)
+   ============================================================ */
+const $ = id => document.getElementById(id);
+
+const SECCIONES = {
+  identificacionUbicacion:       'Identificación y ubicación',
+  caracteristicasFisicasEstado:  'Características físicas y estado',
+  desordenesBioticosAbioticos:   'Desórdenes bióticos y abióticos',
+  biomecanicaEstatica:           'Biomecánica y estática',
+  evaluacionDianas:              'Evaluación de dianas',
+  valoracionTraq:                'Valoración TRAQ',
+  valoracionAlarp:               'Valoración ALARP',
+  dictamenActuacion:             'Dictamen y actuación'
+};
+
+const CAMPOS = {
+  direccionEjemplar:       'Dirección del ejemplar',
+  fechaInspeccion:         'Fecha de inspección',
+  codigoId:                'Código / ID',
+  coordenadasGps:          'Coordenadas GPS',
+  especie:                 'Especie',
+  edadCronologica:         'Edad cronológica',
+  faseONivel:              'Fase o nivel',
+  fotografiaEjemplarDataUrl:'Fotografía del ejemplar',
+  fotografiaEjemplarNombre:'Nombre de la fotografía',
+  altura:                  'Altura',
+  perimetroTronco:         'Perímetro del tronco',
+  diametroCopa:            'Diámetro de copa',
+  historialEntorno:        'Historial y entorno',
+  estadoFisiologico:       'Estado fisiológico',
+  vitalidad:               'Vitalidad',
+  vegetacion:              'Vegetación',
+  desordenesBioticosSintomas:'Desórdenes bióticos – Síntomas',
+  desordenesBioticosSignos:  'Desórdenes bióticos – Signos',
+  desordenesAbioticosSintomas:'Desórdenes abióticos – Síntomas',
+  desordenesAbioticosSignos: 'Desórdenes abióticos – Signos',
+  suelo:                   'Suelo',
+  cuelloRadicular:         'Cuello radicular',
+  tronco:                  'Tronco',
+  cruz:                    'Cruz',
+  copa:                    'Copa',
+  exposicionViento:        'Exposición al viento',
+  carga:                   'Carga',
+  palanca:                 'Palanca',
+  excentricidad:           'Excentricidad',
+  inclinacionTronco:       'Inclinación del tronco',
+  inclinacionGrados:       'Inclinación (grados)',
+  corregidaEnCopa:         'Corregida en copa',
+  cambiosDinamicaViento:   'Cambios en la dinámica del viento',
+  dianasFijas:             'Dianas fijas',
+  dianasMoviblesTexto:     'Dianas movibles (texto)',
+  dianasMoviblesTipo:      'Dianas movibles (tipo)',
+  nivelesPermanenciaHumana:'Niveles de permanencia humana',
+  frecuenciaPasoHumano:    'Frecuencia de paso humano',
+  frecuenciaPasoVehiculos: 'Frecuencia de paso de vehículos',
+  equipoEmpleado:          'Equipo empleado',
+  equipoOtro:              'Equipo (otro)',
+  probabilidadFallo:       'Probabilidad de fallo',
+  probabilidadImpacto:     'Probabilidad de impacto',
+  consecuenciasFallo:      'Consecuencias del fallo',
+  nivelRiesgoTraq:         'Nivel de riesgo (TRAQ)',
+  factorDiana:             'Factor diana',
+  factorTamano:            'Factor tamaño',
+  factorFallo:             'Factor fallo',
+  riesgoDanoAlarp:         'Riesgo de daño (ALARP)',
+  resultadoAlarp:          'Resultado ALARP',
+  nivelRiesgoGlobal:       'Nivel de riesgo global',
+  riesgoResidual:          'Riesgo residual',
+  actuacionPrescrita:      'Actuación prescrita',
+  prioridadEjecucion:      'Prioridad de ejecución',
+  proximaRevision:         'Próxima revisión',
+  observacionesEspecificaciones:'Observaciones / especificaciones'
+};
+
+const CAMPOS_FECHA = new Set(['fechaInspeccion','fechaRevision','proximaRevision']);
+const CAMPOS_BASE64 = new Set(['fotografiaEjemplarDataUrl']);
+const CAMPOS_NOMBRE_FOTO = new Set(['fotografiaEjemplarNombre']);
+
+const camel = k => CAMPOS[k] || SECCIONES[k] || k.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase());
+const isObj = v => v && typeof v==='object' && !Array.isArray(v);
+const vacio = v => v==null || (Array.isArray(v)&&v.length===0) || String(v).trim()==='';
+const fechaES = s => { if(!s) return ''; const d=new Date(s); if(isNaN(d)) return s;
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.split('-').reverse().join('/') : d.toLocaleDateString('es-ES'); };
+
+function formatValor(k, v){
+  if (CAMPOS_BASE64.has(k)) return '';
+  if (CAMPOS_NOMBRE_FOTO.has(k)) return '';
+  if (CAMPOS_FECHA.has(k))  return fechaES(v);
+  if (Array.isArray(v))     return v.length ? v.join(', ') : '';
+  if (isObj(v))             return Object.values(v).filter(x=>!vacio(x)).join(', ');
+  return v;
+}
+
+const normaliza = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+
+function precargarImagen(dataUrl){
+  return new Promise((resolve, reject) => {
+    if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return reject(new Error('DataURL no válido'));
+    const m = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+    if (!m) return reject(new Error('Formato base64 no reconocido'));
+    const format = m[1].includes('png') ? 'PNG' : 'JPEG';
+    const img = new Image();
+    img.onload = () => resolve({ dataUrl, format, w: img.naturalWidth, h: img.naturalHeight });
+    img.onerror = () => reject(new Error('No se pudo decodificar la imagen'));
+    img.src = dataUrl;
+  });
+}
+
+async function precargarFotosFicha(f){
+  const mapa = {};
+  if (!f) return mapa;
+  const pendientes = [];
+  for (const [secKey, secVal] of Object.entries(f)) {
+    if (!isObj(secVal)) continue;
+    for (const [k, v] of Object.entries(secVal)) {
+      if (!CAMPOS_BASE64.has(k)) continue;
+      if (!v) { mapa[`${secKey}.${k}`] = null; continue; }
+      pendientes.push(
+        precargarImagen(v)
+          .then(info => { mapa[`${secKey}.${k}`] = info; })
+          .catch(() => { mapa[`${secKey}.${k}`] = null; })
+      );
+    }
+  }
+  await Promise.all(pendientes);
+  return mapa;
+}
+
+let datos=null, lista=[];
+let seleccionado = null;
+let filtrados = [];
+let activo = -1;
+
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function renderLista(){
+  const q = normaliza($('q').value.trim());
+  const list = $('list');
+
+  if (!q) {
+    filtrados = lista.map((_,i)=>i);
+  } else {
+    filtrados = [];
+    for (let i=0; i<lista.length; i++){
+      const p = lista[i].punto;
+      const hay = normaliza(p.name).includes(q) || normaliza(p.puntoId).includes(q);
+      if (hay) filtrados.push(i);
+    }
+  }
+
+  if (activo >= filtrados.length) activo = filtrados.length - 1;
+  if (activo < -1) activo = -1;
+
+  if (!filtrados.length){
+    list.innerHTML = `<div class="empty">Sin resultados para “${esc($('q').value.trim())}”</div>`;
+    list.classList.add('open');
+    return;
+  }
+
+  const LIMITE = 200;
+  const visibles = filtrados.slice(0, LIMITE);
+
+  list.innerHTML = visibles.map((idx, pos) => {
+    const x = lista[idx];
+    const p = x.punto;
+    const nombre = p.name || p.puntoId;
+    const id = p.puntoId;
+    const htmlNombre = q ? resaltar(nombre, $('q').value.trim()) : esc(nombre);
+    const htmlId = q ? resaltar(id, $('q').value.trim()) : esc(id);
+    return `<div class="opt${pos===activo?' active':''}" data-idx="${idx}" role="option">
+      <span class="nom">${htmlNombre}${x.ficha?'':' <span class="noficha">(sin ficha)</span>'}</span>
+      <span class="id">${htmlId}</span>
+    </div>`;
+  }).join('') + (filtrados.length > LIMITE
+    ? `<div class="empty">Mostrando ${LIMITE} de ${filtrados.length}. Escribe más para afinar.</div>` : '');
+
+  list.classList.add('open');
+
+  if (activo >= 0 && activo < visibles.length) {
+    const el = list.querySelector('.opt.active');
+    if (el) el.scrollIntoView({block:'nearest'});
+  }
+}
+
+function resaltar(hay, needle){
+  const H = String(hay), N = String(needle);
+  if (!N) return esc(H);
+  const hN = normaliza(H), nN = normaliza(N);
+  const i = hN.indexOf(nN);
+  if (i < 0) return esc(H);
+  const before = esc(H.slice(0,i));
+  const match  = esc(H.slice(i, i+N.length));
+  const after  = esc(H.slice(i+N.length));
+  return `${before}<mark>${match}</mark>${after}`;
+}
+
+function seleccionar(idx){
+  seleccionado = idx;
+  const x = lista[idx];
+  if (!x) return;
+  const p = x.punto;
+  $('q').value = `${p.name || p.puntoId}  ·  ${p.puntoId}`;
+  $('list').classList.remove('open');
+  activo = -1;
+  info();
+}
+
+function info(){
+  const x = lista[seleccionado];
+  if(!x){ $('info').innerHTML=''; return; }
+  const p=x.punto, f=x.ficha;
+  let tot=0, lleno=0;
+  if(f) for(const s of Object.keys(SECCIONES)) if(isObj(f[s])) for(const [k,v] of Object.entries(f[s])){
+    if (CAMPOS_BASE64.has(k)) continue;
+    tot++; if(!vacio(v)) lleno++;
+  }
+  $('info').innerHTML = `<dt>ID</dt><dd>${esc(p.puntoId)}</dd>
+    <dt>Coordenadas</dt><dd>${p.lat}, ${p.lng}</dd>
+    <dt>Fecha de revisión</dt><dd>${f?esc(fechaES(f.fechaRevision)||'—'):'—'}</dd>
+    <dt>Campos rellenos</dt><dd>${f?`${lleno} de ${tot}`:'Sin ficha'}</dd>`;
+}
+
+function cargar(json){
+  try{
+    if(!Array.isArray(json.points)) throw new Error('El JSON no contiene la lista "points".');
+    const fichas = Array.isArray(json.fichas)?json.fichas:[];
+    datos=json;
+    lista = json.points.map(p=>({punto:p, ficha:fichas.find(f=>f.puntoId===p.puntoId)||null}));
+    lista.sort((a,b)=>(a.punto.createdAt||'').localeCompare(b.punto.createdAt||''));
+
+    seleccionado = null;
+    activo = -1;
+    $('q').value = '';
+    $('status').className='msg';
+    $('status').textContent=`${lista.length} puntos y ${fichas.length} fichas cargados.`;
+    $('step2').hidden=false;
+    $('info').innerHTML='';
+    renderLista();
+    $('list').classList.remove('open');
+  }catch(e){
+    $('status').className='msg err'; $('status').textContent=e.message; $('step2').hidden=true;
+  }
+}
+
+$('file').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{ try{ cargar(JSON.parse(r.result)); }catch(err){ $('status').className='msg err'; $('status').textContent='JSON no válido: '+err.message; } };
+  r.readAsText(f,'utf-8');
+});
+
+const q = $('q');
+q.addEventListener('input', () => {
+  activo = -1;
+  renderLista();
+});
+q.addEventListener('focus', () => {
+  renderLista();
+});
+q.addEventListener('keydown', (e) => {
+  const list = $('list');
+  if (!list.classList.contains('open') && (e.key==='ArrowDown' || e.key==='Enter')) {
+    renderLista();
+  }
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (!filtrados.length) return;
+    activo = Math.min(activo + 1, filtrados.length - 1);
+    renderLista();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (!filtrados.length) return;
+    activo = Math.max(activo - 1, 0);
+    renderLista();
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (activo >= 0 && filtrados[activo] != null) {
+      seleccionar(filtrados[activo]);
+    } else if (filtrados.length === 1) {
+      seleccionar(filtrados[0]);
+    }
+  } else if (e.key === 'Escape') {
+    list.classList.remove('open');
+    activo = -1;
+  }
+});
+
+document.addEventListener('click', (e) => {
+  if (!$('combo').contains(e.target)) $('list').classList.remove('open');
+});
+
+$('list').addEventListener('mousedown', (e) => {
+  const opt = e.target.closest('.opt');
+  if (!opt) return;
+  e.preventDefault();
+  const idx = Number(opt.dataset.idx);
+  if (!Number.isNaN(idx)) seleccionar(idx);
+});
+
+$('clear').addEventListener('click', () => {
+  $('q').value = '';
+  seleccionado = null;
+  activo = -1;
+  $('info').innerHTML = '';
+  renderLista();
+  $('q').focus();
+});
+
+// ---------- PDF ----------
+const limpia = s => String(s).replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2013\u2014]/g,'-').replace(/\u2026/g,'...').replace(/[^\x00-\xFF]/g,'?');
+
+function dibujarFoto(doc, foto, nombreArchivo, M, maxW, y, verde, nueva){
+  if (!foto) return y;
+  const MAX_W = 120, MAX_H = 90;
+  let w = MAX_W;
+  let h = w * (foto.h / foto.w);
+  if (h > MAX_H) { h = MAX_H; w = h * (foto.w / foto.h); }
+  if (y + h + 12 > 280) { nueva(); y = 18; }
+
+  doc.setFillColor(...verde); doc.rect(M, y-4.5, maxW, 7, 'F');
+  doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(255);
+  doc.text('Fotografía del ejemplar', M+2, y);
+  y += 9;
+
+  const x = M + (maxW - w) / 2;
+  try {
+    doc.addImage(foto.dataUrl, foto.format, x, y, w, h);
+  } catch(e){
+    doc.setFont('helvetica','italic'); doc.setFontSize(9.5); doc.setTextColor(160);
+    doc.text('(No se pudo incrustar la imagen)', M+2, y+5);
+  }
+  y += h + 3;
+
+  if (nombreArchivo && String(nombreArchivo).trim() !== '') {
+    doc.setFont('helvetica','italic'); doc.setFontSize(8.5); doc.setTextColor(120);
+    doc.text(limpia(nombreArchivo), M + maxW/2, y, { align: 'center' });
+    y += 4;
+  }
+  return y + 4;
+}
+
+async function generarPDF(x, omitir){
+  const {jsPDF}=window.jspdf, doc=new jsPDF({unit:'mm',format:'a4'});
+  const p=x.punto, f=x.ficha, W=210, M=16, maxW=W-2*M, LW=58, VX=M+LW+2;
+  const verde=[26,122,74]; let y=0;
+  const nueva=()=>{doc.addPage();y=18;};
+
+  const fotos = await precargarFotosFicha(f);
+
+  doc.setFillColor(...verde); doc.rect(0,0,W,34,'F');
+  doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(19);
+  doc.text(limpia(p.name||p.puntoId),M,16);
+  doc.setFont('helvetica','normal'); doc.setFontSize(9.5);
+  doc.text(limpia(`Ficha de arbolado  |  ${datos.app||''}`),M,24);
+  doc.text('Generado el '+new Date().toLocaleDateString('es-ES'),M,29.5);
+  y=44;
+
+  const url=`https://www.google.com/maps?q=${p.lat},${p.lng}`;
+  const meta=[
+    ['ID del punto',p.puntoId],
+    ['Coordenadas (lat, lng)',`${p.lat}, ${p.lng}`+(p.alt!=null?`  |  Alt. ${p.alt} m`:'')],
+    ['Fecha de revisión',f?fechaES(f.fechaRevision):'—'],
+    ['Punto creado',p.createdAt?new Date(p.createdAt).toLocaleString('es-ES'):'—'],
+    ['Última modificación',(f&&f.updatedAt)||p.updatedAt?new Date((f&&f.updatedAt)||p.updatedAt).toLocaleString('es-ES'):'—']
+  ];
+  doc.setFillColor(238,244,240); doc.roundedRect(M,y-5,maxW,meta.length*6+9,2,2,'F');
+  meta.forEach(([k,v])=>{
+    doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.setTextColor(60,75,68); doc.text(limpia(k),M+3,y);
+    doc.setFont('helvetica','normal'); doc.setTextColor(25,35,30); doc.text(limpia(String(v||'—')),VX,y); y+=6;
+  });
+  doc.setFontSize(9); doc.setTextColor(30,90,190); doc.textWithLink('Abrir ubicacion en Google Maps',M+3,y,{url}); y+=11;
+
+  if(!f){
+    doc.setFont('helvetica','italic'); doc.setFontSize(11); doc.setTextColor(120);
+    doc.text('Este punto no tiene ficha asociada.',M,y);
+  } else {
+    let alguna=false;
+    for(const [key,titulo] of Object.entries(SECCIONES)){
+      const s=f[key]; if(!isObj(s)) continue;
+      const filas=Object.entries(s)
+        .filter(([k])=>!CAMPOS_BASE64.has(k) && !CAMPOS_NOMBRE_FOTO.has(k))
+        .filter(([,v])=>!omitir||!vacio(v))
+        .map(([k,v])=>[k, formatValor(k,v)]);
+      const fotoInfo = fotos[`${key}.fotografiaEjemplarDataUrl`] || null;
+      const nombreArchivo = s.fotografiaEjemplarNombre || '';
+      if(!filas.length && !fotoInfo) continue;
+      alguna=true;
+      if(y>252) nueva();
+      doc.setFillColor(...verde); doc.rect(M,y-4.5,maxW,7,'F');
+      doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(255); doc.text(limpia(titulo),M+2,y);
+      y+=8;
+      filas.forEach(([k,v],i)=>{
+        const lines=doc.splitTextToSize(limpia(vacio(v)?'-':v),maxW-LW-4);
+        const h=Math.max(lines.length*4.6,4.6)+2.6;
+        if(y+h>280){ nueva(); }
+        if(i%2===0){ doc.setFillColor(246,249,247); doc.rect(M,y-4,maxW,h,'F'); }
+        doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.setTextColor(60,75,68);
+        doc.splitTextToSize(limpia(camel(k)),LW-2).forEach((l,j)=>doc.text(l,M+2,y+j*4.6));
+        doc.setFont('helvetica','normal'); doc.setTextColor(vacio(v)?160:25, vacio(v)?160:35, vacio(v)?160:30);
+        lines.forEach((l,j)=>doc.text(l,VX,y+j*4.6));
+        y+=h;
+      });
+      if (fotoInfo) { y += 2; y = dibujarFoto(doc, fotoInfo, nombreArchivo, M, maxW, y, verde, nueva); }
+      y+=5;
+    }
+    if(!isObj(f)||!alguna){ doc.setFont('helvetica','italic'); doc.setFontSize(11); doc.setTextColor(120); doc.text('La ficha no tiene campos rellenados.',M,y); y+=8; }
+    if(!vacio(f.fotosNotas)){
+      if(y>250) nueva();
+      doc.setFillColor(...verde); doc.rect(M,y-4.5,maxW,7,'F');
+      doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(255); doc.text('Fotos y notas',M+2,y); y+=8;
+      doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(25,35,30);
+      doc.splitTextToSize(limpia(f.fotosNotas),maxW-4).forEach(l=>{ if(y>280) nueva(); doc.text(l,M+2,y); y+=4.6; });
+    }
+  }
+
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(130);
+    doc.text(limpia(p.name||p.puntoId),M,290); doc.text(`Pagina ${i} de ${n}`,W-M,290,{align:'right'}); }
+
+  const nombre=(p.name||p.puntoId).replace(/[^\w\-]+/g,'_').replace(/^_+|_+$/g,'');
+  doc.save(`ficha_${nombre}.pdf`);
+}
+
+$('gen').onclick = async () => {
+  if (seleccionado == null) {
+    $('status').className = 'msg err';
+    $('status').textContent = 'Primero elige un punto de la lista.';
+    return;
+  }
+  const x = lista[seleccionado];
+  const btn = $('gen');
+  const txtOriginal = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Generando…';
+  try {
+    await generarPDF(x, $('omit').checked);
+  } catch (err) {
+    console.error(err);
+    $('status').className = 'msg err';
+    $('status').textContent = 'Error al generar el PDF: ' + (err.message || err);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = txtOriginal;
+  }
+};
+</script>
+</body>
+</html>
