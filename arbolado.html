@@ -294,7 +294,7 @@
       left: 0;
       right: 0;
       bottom: 0;
-      max-height: 90dvh;
+      max-height: 92dvh;
       background: var(--bg-surface);
       border-top-left-radius: 24px;
       border-top-right-radius: 24px;
@@ -379,7 +379,7 @@
     }
 
     .sheet-body {
-      padding: 16px 18px 22px;
+      padding: 16px 18px 24px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -389,19 +389,26 @@
     .field-group {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
     }
 
     .field-label {
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 700;
       color: var(--text-main);
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 6px;
     }
 
-    .input-control, .textarea-control {
+    .field-guide {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    .input-control, .textarea-control, .select-control {
       width: 100%;
       border: 1.5px solid var(--border);
       border-radius: 12px;
@@ -412,13 +419,13 @@
       background: #fff;
     }
 
-    .input-control:focus, .textarea-control:focus {
+    .input-control:focus, .textarea-control:focus, .select-control:focus {
       outline: none;
       border-color: var(--accent);
     }
 
     .textarea-control {
-      min-height: 88px;
+      min-height: 78px;
       resize: vertical;
     }
 
@@ -714,8 +721,8 @@
     }
 
     .ficha-arbolado-box {
-      border: 1.5px solid var(--border);
-      border-radius: 14px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 16px;
       background: #f8fafc;
       padding: 12px;
       display: flex;
@@ -727,8 +734,8 @@
       width: 100%;
       border: none;
       background: transparent;
-      padding: 0;
-      font-size: 13.5px;
+      padding: 2px 0;
+      font-size: 14px;
       font-weight: 700;
       color: var(--text-main);
       display: flex;
@@ -740,32 +747,110 @@
     .ficha-arbolado-content {
       display: none;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
     }
 
     .ficha-arbolado-content.open {
       display: flex;
     }
 
+    .ficha-block {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
     .ficha-sec-title {
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 800;
       color: var(--accent-dark);
       text-transform: uppercase;
       letter-spacing: 0.03em;
-      margin-top: 4px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #eff6ff;
     }
 
     .ficha-grid-2 {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 8px;
+      gap: 10px;
     }
 
-    .input-compact {
+    .ficha-span-2 {
+      grid-column: 1 / -1;
+    }
+
+    .input-compact, .select-compact, .textarea-compact {
       padding: 9px 10px;
       font-size: 13.5px;
       border-radius: 10px;
+    }
+
+    .textarea-compact {
+      min-height: 66px;
+      resize: vertical;
+    }
+
+    .multi-check-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .multi-check-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .multi-check-item input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .photo-preview-box {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 8px;
+    }
+
+    .photo-preview-box.has-photo {
+      display: flex;
+    }
+
+    .photo-preview-img {
+      width: 100%;
+      max-height: 180px;
+      object-fit: cover;
+      border-radius: 8px;
+    }
+
+    .photo-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--text-muted);
     }
 
     .review-alert-banner {
@@ -805,6 +890,18 @@
 
     .review-item-line {
       line-height: 1.38;
+    }
+
+    @media (max-width: 480px) {
+      .ficha-grid-2 {
+        grid-template-columns: 1fr;
+      }
+      .ficha-span-2 {
+        grid-column: auto;
+      }
+      .multi-check-grid {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
@@ -889,114 +986,550 @@
           <span>Nombre del punto</span>
           <span id="pointIdBadge" style="font-family: ui-monospace, monospace; font-size:11px; color:var(--text-muted);"></span>
         </label>
-        <input id="pointNameInput" class="input-control" type="text" placeholder="Ej. Arqueta principal, Acceso norte..." maxlength="120" />
+        <input id="pointNameInput" class="input-control" type="text" placeholder="Ej. Parque Municipal - Ejemplar 1" maxlength="120" />
       </div>
 
       <div class="field-group">
         <div class="field-label">
-          <label for="pointDescInput">Descripción / Notas</label>
+          <label for="pointDescInput">Descripción / Notas rápidas</label>
           <button id="voiceBtn" class="voice-btn" type="button">🎤 Dictar</button>
         </div>
-        <textarea id="pointDescInput" class="textarea-control" placeholder="Escribe o dicta observaciones..."></textarea>
+        <textarea id="pointDescInput" class="textarea-control" placeholder="Escribe o dicta observaciones rápidas..."></textarea>
       </div>
 
       <div class="field-group">
-        <span class="field-label">Color / Categoría</span>
+        <span class="field-label">Color / Categoría en mapa</span>
         <div id="colorRow" class="color-row"></div>
       </div>
 
       <div class="ficha-arbolado-box">
         <button id="toggleFichaArboladoBtn" class="ficha-arbolado-toggle" type="button">
-          <span>🌳 Ficha Arbolado (IndexedDB)</span>
-          <span id="fichaToggleIcon">▼</span>
+          <span>🌳 Ficha de inspección y evaluación de riesgo de arbolado</span>
+          <span id="fichaToggleIcon">▲</span>
         </button>
 
-        <div id="fichaArboladoContent" class="ficha-arbolado-content">
-          <div class="ficha-sec-title">Aviso de revisión (alerta en próximos 15 días)</div>
-          <div class="ficha-grid-2">
-            <div class="field-group">
-              <label class="field-label" for="f_fechaRevision">Fecha revisión</label>
-              <input id="f_fechaRevision" class="input-control input-compact" type="date" />
+        <div id="fichaArboladoContent" class="ficha-arbolado-content open">
+          <!-- 1. Datos de identificación y ubicación -->
+          <div class="ficha-block">
+            <div class="ficha-sec-title">1. Datos de identificación y ubicación</div>
+            <div class="ficha-grid-2">
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_direccionEjemplar">Dirección del ejemplar</label>
+                <input id="f_direccionEjemplar" class="input-control input-compact" type="text" placeholder="Calle, plaza, parque o paraje" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_fechaInspeccion">Fecha de inspección</label>
+                <input id="f_fechaInspeccion" class="input-control input-compact" type="date" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_codigoId">Código ID</label>
+                <input id="f_codigoId" class="input-control input-compact" type="text" placeholder="Ej. ARB-001" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_coordenadasGps">Coordenadas GPS</label>
+                <input id="f_coordenadasGps" class="input-control input-compact" type="text" placeholder="Lat, Lon" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_especie">Especie</label>
+                <input id="f_especie" class="input-control input-compact" type="text" placeholder="Nombre científico / común" />
+                <span class="field-guide">Nombre científico / común</span>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_edadCronologica">Edad cronológica</label>
+                <select id="f_edadCronologica" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Joven">Joven</option>
+                  <option value="Adulto">Adulto</option>
+                  <option value="Maduro">Maduro</option>
+                  <option value="Añoso">Añoso</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_faseONivel">Fase o Nivel</label>
+                <select id="f_faseONivel" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                </select>
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_fotografiaEjemplar">Fotografía del ejemplar</label>
+                <span class="field-guide">Vista general</span>
+                <input id="f_fotografiaEjemplar" class="input-control input-compact" type="file" accept="image/*" capture="environment" />
+                <div id="fotoPreviewBox" class="photo-preview-box">
+                  <img id="fotoPreviewImg" class="photo-preview-img" alt="Vista general del ejemplar" />
+                  <div class="photo-meta-row">
+                    <span id="fotoNombreLabel"></span>
+                    <button id="clearFotoBtn" class="mini-link-btn" type="button">✕ Quitar foto</button>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div class="field-group">
-              <label class="field-label" for="f_fecha">Fecha ficha</label>
-              <input id="f_fecha" class="input-control input-compact" type="text" placeholder="26/11/2026" />
+          </div>
+
+          <!-- 2. Características físicas y estado fisiológico -->
+          <div class="ficha-block">
+            <div class="ficha-sec-title">2. Características físicas y estado fisiológico</div>
+            <div class="ficha-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="f_altura">Altura</label>
+                <select id="f_altura" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="0-5 m">0-5 m</option>
+                  <option value="5-10 m">5-10 m</option>
+                  <option value="10-15 m">10-15 m</option>
+                  <option value="+15 m">+15 m</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_perimetroTronco">Perímetro del tronco</label>
+                <select id="f_perimetroTronco" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="< 50 cm">&lt; 50 cm</option>
+                  <option value="50 a 100 cm">50 a 100 cm</option>
+                  <option value="100 a 150 cm">100 a 150 cm</option>
+                  <option value="+150 cm">+150 cm</option>
+                </select>
+                <span class="field-guide">Medido a 1,30 m</span>
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_diametroCopa">Diámetro de copa</label>
+                <select id="f_diametroCopa" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="< 5 m">&lt; 5 m</option>
+                  <option value="5 a 10 m">5 a 10 m</option>
+                  <option value="10 a 15 m">10 a 15 m</option>
+                  <option value="15 a 20 m">15 a 20 m</option>
+                  <option value="+20 m">+20 m</option>
+                </select>
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_historialEntorno">Historial del entorno</label>
+                <textarea id="f_historialEntorno" class="textarea-control textarea-compact" placeholder="Obras, zanjas, podas previas"></textarea>
+                <span class="field-guide">Obras, zanjas, podas previas</span>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_estadoFisiologico">Estado fisiológico</label>
+                <select id="f_estadoFisiologico" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Normal">Normal</option>
+                  <option value="Alterado">Alterado</option>
+                  <option value="Moribundo">Moribundo</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_vitalidad">Vitalidad</label>
+                <select id="f_vitalidad" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Normal">Normal</option>
+                  <option value="Baja">Baja</option>
+                  <option value="Muy baja">Muy baja</option>
+                </select>
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_vegetacion">Vegetación</label>
+                <select id="f_vegetacion" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Normal">Normal</option>
+                  <option value="Baja">Baja</option>
+                  <option value="Muy baja">Muy baja</option>
+                </select>
+                <span class="field-guide">Densidad/color foliar</span>
+              </div>
             </div>
           </div>
 
-          <div class="ficha-sec-title">Datos generales</div>
-          <div class="ficha-grid-2">
-            <input id="f_codigoEspecie" class="input-control input-compact" type="text" placeholder="Código especie" />
-            <input id="f_especie" class="input-control input-compact" type="text" placeholder="Especie" />
-            <input id="f_actuacionGeneral" class="input-control input-compact" type="text" placeholder="Actuación (general)" style="grid-column: 1 / -1;" />
+          <!-- 3. Desórdenes bióticos y abióticos -->
+          <div class="ficha-block">
+            <div class="ficha-sec-title">3. Desórdenes bióticos y abióticos</div>
+            <div class="ficha-grid-2">
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_desordenesBioticosSintomas">Desórdenes bióticos: síntomas</label>
+                <textarea id="f_desordenesBioticosSintomas" class="textarea-control textarea-compact" placeholder="Plagas, enfermedades, hongos xilófagos"></textarea>
+                <span class="field-guide">Plagas, enfermedades, hongos xilófagos</span>
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_desordenesBioticosSignos">Desórdenes bióticos: signos</label>
+                <textarea id="f_desordenesBioticosSignos" class="textarea-control textarea-compact" placeholder="Plagas, enfermedades, hongos xilófagos"></textarea>
+                <span class="field-guide">Plagas, enfermedades, hongos xilófagos</span>
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_desordenesAbioticosSintomas">Desórdenes abióticos: síntomas</label>
+                <textarea id="f_desordenesAbioticosSintomas" class="textarea-control textarea-compact" placeholder="Estrés hídrico, compactación, heridas mecánicas, rayos"></textarea>
+                <span class="field-guide">Estrés hídrico, compactación, heridas mecánicas, rayos</span>
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_desordenesAbioticosSignos">Desórdenes abióticos: signos</label>
+                <textarea id="f_desordenesAbioticosSignos" class="textarea-control textarea-compact" placeholder="Estrés hídrico, compactación, heridas mecánicas, rayos"></textarea>
+                <span class="field-guide">Estrés hídrico, compactación, heridas mecánicas, rayos</span>
+              </div>
+            </div>
           </div>
 
-          <div class="ficha-sec-title">Características físicas</div>
-          <div class="ficha-grid-2">
-            <input id="f_categoria" class="input-control input-compact" type="text" placeholder="Categoría" />
-            <input id="f_altura" class="input-control input-compact" type="text" placeholder="Altura" />
-            <input id="f_perimetroTronco" class="input-control input-compact" type="text" placeholder="Perímetro tronco" />
-            <input id="f_diametroCopa" class="input-control input-compact" type="text" placeholder="Diámetro copa" />
-            <input id="f_historialEntorno" class="input-control input-compact" type="text" placeholder="Historial del entorno" />
-            <input id="f_estadoFisiologico" class="input-control input-compact" type="text" placeholder="Estado fisiológico" />
-            <input id="f_vitalidad" class="input-control input-compact" type="text" placeholder="Vitalidad" />
-            <input id="f_densidadCopa" class="input-control input-compact" type="text" placeholder="Densidad copa / fotosíntesis" />
+          <!-- 4. Biomecánica y estática -->
+          <div class="ficha-block">
+            <div class="ficha-sec-title">4. Biomecánica y estática</div>
+            <div class="ficha-grid-2">
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_suelo">Suelo</label>
+                <textarea id="f_suelo" class="textarea-control textarea-compact" placeholder="Grietas, levantamiento"></textarea>
+                <span class="field-guide">Grietas, levantamiento</span>
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_cuelloRadicular">Cuello radicular</label>
+                <textarea id="f_cuelloRadicular" class="textarea-control textarea-compact" placeholder="Pudriciones, estrangulamiento"></textarea>
+                <span class="field-guide">Pudriciones, estrangulamiento</span>
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_tronco">Tronco</label>
+                <textarea id="f_tronco" class="textarea-control textarea-compact" placeholder="Cavidades, fisuras, corteza incluida"></textarea>
+                <span class="field-guide">Cavidades, fisuras, corteza incluida</span>
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_cruz">Cruz</label>
+                <textarea id="f_cruz" class="textarea-control textarea-compact" placeholder="Horquillas en V, uniones débiles"></textarea>
+                <span class="field-guide">Horquillas en V, uniones débiles</span>
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_copa">Copa</label>
+                <textarea id="f_copa" class="textarea-control textarea-compact" placeholder="Ramas secas, descompensación"></textarea>
+                <span class="field-guide">Ramas secas, descompensación</span>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_exposicionViento">Exposición al viento</label>
+                <select id="f_exposicionViento" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Baja">Baja</option>
+                  <option value="Media">Media</option>
+                  <option value="Alta">Alta</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_carga">Carga</label>
+                <select id="f_carga" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Baja">Baja</option>
+                  <option value="Alta">Alta</option>
+                  <option value="Muy alta">Muy alta</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_palanca">Palanca</label>
+                <select id="f_palanca" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Baja">Baja</option>
+                  <option value="Alta">Alta</option>
+                  <option value="Muy alta">Muy alta</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_excentricidad">Excentricidad</label>
+                <select id="f_excentricidad" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Normal">Normal</option>
+                  <option value="Alta">Alta</option>
+                  <option value="Extrema">Extrema</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_inclinacionTronco">Inclinación del tronco</label>
+                <select id="f_inclinacionTronco" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="No">No</option>
+                  <option value="Sí">Sí</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_inclinacionGrados">Inclinación: grados</label>
+                <input id="f_inclinacionGrados" class="input-control input-compact" type="number" step="any" placeholder="0" />
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_corregidaEnCopa">¿Corregida en copa?</label>
+                <select id="f_corregidaEnCopa" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Sí">Sí</option>
+                  <option value="No">No</option>
+                </select>
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_cambiosDinamicaViento">Cambios en la dinámica del viento</label>
+                <textarea id="f_cambiosDinamicaViento" class="textarea-control textarea-compact" placeholder="Talas cercanas, nuevas edificaciones"></textarea>
+                <span class="field-guide">Talas cercanas, nuevas edificaciones</span>
+              </div>
+            </div>
           </div>
 
-          <div class="ficha-sec-title">Desórdenes bióticos y abióticos</div>
-          <div class="ficha-grid-2">
-            <input id="f_desordenesBioticos" class="input-control input-compact" type="text" placeholder="Desórdenes bióticos" />
-            <input id="f_desordenesAbioticos" class="input-control input-compact" type="text" placeholder="Desórdenes abióticos" />
+          <!-- 5. Evaluación de dianas (objetivos) -->
+          <div class="ficha-block">
+            <div class="ficha-sec-title">5. Evaluación de dianas (objetivos)</div>
+            <div class="ficha-grid-2">
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_dianasFijas">Dianas fijas</label>
+                <input id="f_dianasFijas" class="input-control input-compact" type="text" placeholder="Edificios, mobiliario, vehículos estacionados" />
+                <span class="field-guide">Edificios, mobiliario, vehículos estacionados</span>
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_dianasMoviblesTexto">Dianas movibles</label>
+                <input id="f_dianasMoviblesTexto" class="input-control input-compact" type="text" placeholder="Contenedores, terrazas, parques infantiles" />
+                <span class="field-guide">Contenedores, terrazas, parques infantiles</span>
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_dianasMovilesTipo">Dianas móviles</label>
+                <select id="f_dianasMovilesTipo" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Peatones">Peatones</option>
+                  <option value="Automóviles">Automóviles</option>
+                  <option value="Peatones y automóviles">Peatones y automóviles</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_nivelesPermanenciaHumana">Niveles de permanencia humana</label>
+                <select id="f_nivelesPermanenciaHumana" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Extraña">Extraña</option>
+                  <option value="Esporádica">Esporádica</option>
+                  <option value="Ocasional">Ocasional</option>
+                  <option value="Frecuente">Frecuente</option>
+                  <option value="Constante">Constante</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_frecuenciaPasoHumano">Frecuencia de paso humano</label>
+                <select id="f_frecuenciaPasoHumano" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Extraña">Extraña</option>
+                  <option value="Esporádica">Esporádica</option>
+                  <option value="Ocasional">Ocasional</option>
+                  <option value="Frecuente">Frecuente</option>
+                  <option value="Constante">Constante</option>
+                </select>
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_frecuenciaPasoVehiculos">Frecuencia de paso de vehículos</label>
+                <select id="f_frecuenciaPasoVehiculos" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Extraña">Extraña</option>
+                  <option value="Esporádica">Esporádica</option>
+                  <option value="Ocasional">Ocasional</option>
+                  <option value="Frecuente">Frecuente</option>
+                  <option value="Constante">Constante</option>
+                </select>
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <span class="field-label">Equipo empleado</span>
+                <div id="f_equipoEmpleadoGroup" class="multi-check-grid">
+                  <label class="multi-check-item"><input type="checkbox" value="Mazo de goma" /><span>Mazo de goma</span></label>
+                  <label class="multi-check-item"><input type="checkbox" value="Sonda o punzón" /><span>Sonda o punzón</span></label>
+                  <label class="multi-check-item"><input type="checkbox" value="Inclinómetro" /><span>Inclinómetro</span></label>
+                  <label class="multi-check-item"><input type="checkbox" value="Otro" /><span>Otro</span></label>
+                </div>
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_equipoOtro">Equipo: otro</label>
+                <input id="f_equipoOtro" class="input-control input-compact" type="text" placeholder="Especificar otro equipo empleado" />
+              </div>
+            </div>
           </div>
 
-          <div class="ficha-sec-title">Síntomas y signos</div>
-          <div class="ficha-grid-2">
-            <input id="f_sintomas" class="input-control input-compact" type="text" placeholder="Síntomas" />
-            <input id="f_signos" class="input-control input-compact" type="text" placeholder="Signos" />
+          <!-- 6. Valoración cualitativa (método TRAQ) -->
+          <div class="ficha-block">
+            <div class="ficha-sec-title">6. Valoración cualitativa (método TRAQ)</div>
+            <div class="ficha-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="f_probabilidadFallo">Probabilidad de fallo</label>
+                <select id="f_probabilidadFallo" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Improbable">Improbable</option>
+                  <option value="Posible">Posible</option>
+                  <option value="Probable">Probable</option>
+                  <option value="Inminente">Inminente</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_probabilidadImpacto">Probabilidad de impacto</label>
+                <select id="f_probabilidadImpacto" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Muy baja">Muy baja</option>
+                  <option value="Baja">Baja</option>
+                  <option value="Media">Media</option>
+                  <option value="Alta">Alta</option>
+                </select>
+                <span class="field-guide">Diana</span>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_consecuenciasFallo">Consecuencias del fallo</label>
+                <select id="f_consecuenciasFallo" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Insignificante">Insignificante</option>
+                  <option value="Menor">Menor</option>
+                  <option value="Significativa">Significativa</option>
+                  <option value="Severa">Severa</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_nivelRiesgoTraq">Nivel de riesgo TRAQ</label>
+                <select id="f_nivelRiesgoTraq" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Bajo">Bajo</option>
+                  <option value="Moderado">Moderado</option>
+                  <option value="Alto">Alto</option>
+                  <option value="Extremo">Extremo</option>
+                </select>
+              </div>
+            </div>
           </div>
 
-          <div class="ficha-sec-title">Biomecánica</div>
-          <div class="ficha-grid-2">
-            <input id="f_cuelloRadicular" class="input-control input-compact" type="text" placeholder="Cuello radicular" />
-            <input id="f_tronco" class="input-control input-compact" type="text" placeholder="Tronco" />
-            <input id="f_cruz" class="input-control input-compact" type="text" placeholder="Cruz" />
-            <input id="f_copa" class="input-control input-compact" type="text" placeholder="Copa" />
+          <!-- 7. Valoración cuantitativa (criterios ALARP) -->
+          <div class="ficha-block">
+            <div class="ficha-sec-title">7. Valoración cuantitativa (criterios ALARP)</div>
+            <div class="ficha-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="f_factorDiana">Factor diana</label>
+                <select id="f_factorDiana" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="3">3</option>
+                  <option value="30">30</option>
+                  <option value="300">300</option>
+                  <option value="3000">3.000</option>
+                </select>
+                <span class="field-guide">(numérica)</span>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_factorTamano">Factor tamaño</label>
+                <select id="f_factorTamano" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="1">1</option>
+                  <option value="4">4</option>
+                  <option value="25">25</option>
+                  <option value="450">450</option>
+                </select>
+                <span class="field-guide">(numérica)</span>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_factorFallo">Factor fallo</label>
+                <select id="f_factorFallo" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="3">3</option>
+                  <option value="30">30</option>
+                  <option value="300">300</option>
+                  <option value="3000">3.000</option>
+                </select>
+                <span class="field-guide">(numérica)</span>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_riesgoDanoAlarp">Riesgo de daño (ALARP)</label>
+                <input id="f_riesgoDanoAlarp" class="input-control input-compact" type="text" placeholder="Valor / cálculo ALARP" />
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_resultadoAlarp">Resultado ALARP</label>
+                <select id="f_resultadoAlarp" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="< 10.000">&lt; 10.000</option>
+                  <option value="> 10.000">&gt; 10.000</option>
+                </select>
+                <span class="field-guide">&lt; 10.000 = riesgo no tolerable. &gt; 10.000 = riesgo tolerable, aplica criterio de conservación</span>
+              </div>
+            </div>
           </div>
 
-          <div class="ficha-sec-title">Estática</div>
-          <div class="ficha-grid-2">
-            <input id="f_exposicionViento" class="input-control input-compact" type="text" placeholder="Exposición al viento" />
-            <input id="f_carga" class="input-control input-compact" type="text" placeholder="Carga" />
-            <input id="f_palanca" class="input-control input-compact" type="text" placeholder="Palanca" />
-            <input id="f_excentricidad" class="input-control input-compact" type="text" placeholder="Excentricidad" />
-            <input id="f_inclinacionGrados" class="input-control input-compact" type="text" placeholder="Inclinación - grados" />
-            <input id="f_dinamicaViento" class="input-control input-compact" type="text" placeholder="Dinámica del viento" />
-          </div>
+          <!-- 8. Dictamen y actuación -->
+          <div class="ficha-block">
+            <div class="ficha-sec-title">8. Dictamen y actuación</div>
+            <div class="ficha-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="f_nivelRiesgoGlobal">Nivel de riesgo global</label>
+                <select id="f_nivelRiesgoGlobal" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Bajo">Bajo</option>
+                  <option value="Moderado">Moderado</option>
+                  <option value="Alto">Alto</option>
+                  <option value="Extremo">Extremo</option>
+                </select>
+              </div>
 
-          <div class="ficha-sec-title">Diana</div>
-          <div class="ficha-grid-2">
-            <input id="f_dianasFijas" class="input-control input-compact" type="text" placeholder="Dianas fijas" />
-            <input id="f_dianasMoviles" class="input-control input-compact" type="text" placeholder="Dianas móviles" />
-            <input id="f_dianasMoviles2" class="input-control input-compact" type="text" placeholder="Dianas móviles (2)" />
-            <input id="f_nivelPermanenciaHumana" class="input-control input-compact" type="text" placeholder="Nivel permanencia humana" />
-            <input id="f_frecuenciaPasoHumano" class="input-control input-compact" type="text" placeholder="Frecuencia paso humano" />
-            <input id="f_frecuenciaPasoVehiculos" class="input-control input-compact" type="text" placeholder="Frecuencia paso vehículos" />
-          </div>
+              <div class="field-group">
+                <label class="field-label" for="f_riesgoResidual">Riesgo residual</label>
+                <select id="f_riesgoResidual" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Bajo">Bajo</option>
+                  <option value="Moderado">Moderado</option>
+                  <option value="Alto">Alto</option>
+                  <option value="Extremo">Extremo</option>
+                </select>
+                <span class="field-guide">Tras la actuación</span>
+              </div>
 
-          <div class="ficha-sec-title">Datos finales</div>
-          <div class="ficha-grid-2">
-            <input id="f_equipoEmpleado" class="input-control input-compact" type="text" placeholder="Equipo empleado" />
-            <input id="f_evaluacion" class="input-control input-compact" type="text" placeholder="Evaluación" />
-            <input id="f_valoracionRiesgo" class="input-control input-compact" type="text" placeholder="Valoración del riesgo" />
-            <input id="f_actuacionFinal" class="input-control input-compact" type="text" placeholder="Actuación (final)" />
-            <input id="f_prioridad" class="input-control input-compact" type="text" placeholder="Prioridad" />
-            <input id="f_control" class="input-control input-compact" type="text" placeholder="Control" />
-            <input id="f_observaciones" class="input-control input-compact" type="text" placeholder="Observaciones" />
-            <input id="f_especificaciones" class="input-control input-compact" type="text" placeholder="Especificaciones" />
-          </div>
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_actuacionPrescrita">Actuación prescrita</label>
+                <textarea id="f_actuacionPrescrita" class="textarea-control textarea-compact" placeholder="Ej.: poda de saneamiento, cableado, apeo, sin actuación"></textarea>
+                <span class="field-guide">Ej.: poda de saneamiento, cableado, apeo, sin actuación</span>
+              </div>
 
-          <div class="ficha-sec-title">Fotos (referencias / notas)</div>
-          <input id="f_fotosNotas" class="input-control input-compact" type="text" placeholder="Nombres o notas de fotos (ej. foto1.jpg, foto2.jpg)" />
+              <div class="field-group">
+                <label class="field-label" for="f_prioridadEjecucion">Prioridad de ejecución</label>
+                <select id="f_prioridadEjecucion" class="select-control select-compact">
+                  <option value="">— Seleccionar —</option>
+                  <option value="Baja">Baja</option>
+                  <option value="Media">Media</option>
+                  <option value="Alta">Alta</option>
+                  <option value="Muy alta">Muy alta</option>
+                  <option value="Inminente">Inminente</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_proximaRevision">Próxima revisión</label>
+                <input id="f_proximaRevision" class="input-control input-compact" type="date" />
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_observacionesEspecificaciones">Observaciones / especificaciones</label>
+                <textarea id="f_observacionesEspecificaciones" class="textarea-control textarea-compact" placeholder="Observaciones o especificaciones adicionales"></textarea>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1029,7 +1562,7 @@
     </div>
     <div class="sheet-body">
       <div id="reviewAlertBanner" class="review-alert-banner"></div>
-      <input id="searchPointsInput" class="input-control" type="search" placeholder="🔍 Buscar por nombre o descripción..." />
+      <input id="searchPointsInput" class="input-control" type="search" placeholder="🔍 Buscar por nombre, especie o código..." />
       <div id="pointsListContainer" class="points-list"></div>
     </div>
   </section>
@@ -1091,8 +1624,12 @@
       const SHAPES_STORAGE_KEY = "geopgps_arbolado_shapes_v1";
       const LAYER_KEY = "geopgps_arbolado_layer_v1";
       const IDB_NAME = "geopgps_arbolado_fichas_db";
-      const IDB_VERSION = 1;
+      const IDB_VERSION = 3;
       const IDB_STORE = "fichas_arbolado";
+      const IDB_POINTS_STORE = "puntos_arbolado";
+      const IDB_SHAPES_STORE = "geometrias_arbolado";
+      const IDB_STATE_STORE = "estado_arbolado";
+      const PACKAGE_DOC_KEY = "paquete_json_arbolado_v1";
 
       const CATEGORIES = [
         { id: "red", label: "Rojo", color: "#ef4444", kmlColor: "ff4444ef" },
@@ -1108,11 +1645,9 @@
         c.height = size;
         const ctx = c.getContext("2d");
 
-        // Fondo oscuro de app
         ctx.fillStyle = "#0f172a";
         ctx.fillRect(0, 0, size, size);
 
-        // Sutil anillo o halo de fondo
         const grad = ctx.createRadialGradient(
           size * 0.5, size * 0.44, size * 0.05,
           size * 0.5, size * 0.5, size * 0.52
@@ -1123,8 +1658,6 @@
         ctx.fillRect(0, 0, size, size);
 
         const cx = size * 0.5;
-
-        // Tronco del árbol
         const trunkW = size * 0.12;
         const trunkH = size * 0.24;
         const trunkX = cx - trunkW * 0.5;
@@ -1139,36 +1672,29 @@
         }
         ctx.fill();
 
-        // Pequeña sombra lateral en el tronco
         ctx.fillStyle = "#78350f";
         ctx.fillRect(cx, trunkY, trunkW * 0.5, trunkH);
 
-        // Copa frondosa del árbol (3 masas superpuestas en tonos verdes)
-        // Copa trasera izquierda
         ctx.fillStyle = "#15803d";
         ctx.beginPath();
         ctx.arc(cx - size * 0.17, size * 0.44, size * 0.17, 0, Math.PI * 2);
         ctx.fill();
 
-        // Copa trasera derecha
         ctx.fillStyle = "#166534";
         ctx.beginPath();
         ctx.arc(cx + size * 0.17, size * 0.45, size * 0.16, 0, Math.PI * 2);
         ctx.fill();
 
-        // Copa principal superior y central
         ctx.fillStyle = "#22c55e";
         ctx.beginPath();
         ctx.arc(cx, size * 0.34, size * 0.20, 0, Math.PI * 2);
         ctx.fill();
 
-        // Copa frontal inferior redondeada
         ctx.fillStyle = "#16a34a";
         ctx.beginPath();
         ctx.arc(cx, size * 0.47, size * 0.19, 0, Math.PI * 2);
         ctx.fill();
 
-        // Brillo suave en la parte superior de la copa
         ctx.fillStyle = "rgba(187, 247, 208, 0.32)";
         ctx.beginPath();
         ctx.arc(cx - size * 0.06, size * 0.27, size * 0.08, 0, Math.PI * 2);
@@ -1205,6 +1731,7 @@
       /* --- IndexedDB para fichas de arbolado vinculadas por puntoId --- */
       let idbInstance = null;
       const fichasCache = new Map();
+      let draftPhotoData = { dataUrl: "", name: "" };
 
       function openArboladoIdb() {
         return new Promise((resolve, reject) => {
@@ -1218,6 +1745,21 @@
             if (!db.objectStoreNames.contains(IDB_STORE)) {
               const store = db.createObjectStore(IDB_STORE, { keyPath: "puntoId" });
               store.createIndex("by_fechaRevision", "fechaRevision", { unique: false });
+            } else {
+              const store = ev.target.transaction.objectStore(IDB_STORE);
+              if (!store.indexNames.contains("by_fechaRevision")) {
+                store.createIndex("by_fechaRevision", "fechaRevision", { unique: false });
+              }
+            }
+            if (!db.objectStoreNames.contains(IDB_POINTS_STORE)) {
+              const pStore = db.createObjectStore(IDB_POINTS_STORE, { keyPath: "id" });
+              pStore.createIndex("by_puntoId", "puntoId", { unique: false });
+            }
+            if (!db.objectStoreNames.contains(IDB_SHAPES_STORE)) {
+              db.createObjectStore(IDB_SHAPES_STORE, { keyPath: "id" });
+            }
+            if (!db.objectStoreNames.contains(IDB_STATE_STORE)) {
+              db.createObjectStore(IDB_STATE_STORE, { keyPath: "key" });
             }
           };
           req.onsuccess = () => resolve(req.result);
@@ -1225,79 +1767,248 @@
         });
       }
 
+      function normalizeDateForInput(val) {
+        if (!val) return "";
+        const s = String(val).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+        const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (m) {
+          return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+        }
+        return "";
+      }
+
       function createEmptyFicha(puntoId, lat = null, lng = null, alt = null) {
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const coordsStr =
+          typeof lat === "number" && typeof lng === "number"
+            ? `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}`
+            : "";
         return {
+          schemaVersion: 3,
           puntoId,
           fechaRevision: "",
           coords: { lat, lng, alt },
-          datosGenerales: {
-            codigoEspecie: "",
+          identificacionUbicacion: {
+            direccionEjemplar: "",
+            fechaInspeccion: todayIso,
+            codigoId: puntoId || "",
+            coordenadasGps: coordsStr,
             especie: "",
-            fecha: "",
-            actuacion: ""
+            edadCronologica: "",
+            faseONivel: "",
+            fotografiaEjemplarDataUrl: "",
+            fotografiaEjemplarNombre: ""
           },
-          caracteristicasFisicas: {
-            categoria: "",
+          caracteristicasFisicasEstado: {
             altura: "",
             perimetroTronco: "",
             diametroCopa: "",
             historialEntorno: "",
             estadoFisiologico: "",
             vitalidad: "",
-            densidadCopaCapacidadFotosintetica: ""
+            vegetacion: ""
           },
           desordenesBioticosAbioticos: {
-            desordenesBioticos: "",
-            desordenesAbioticos: ""
+            desordenesBioticosSintomas: "",
+            desordenesBioticosSignos: "",
+            desordenesAbioticosSintomas: "",
+            desordenesAbioticosSignos: ""
           },
-          sintomasSignos: {
-            sintomas: "",
-            signos: ""
-          },
-          biomecanica: {
+          biomecanicaEstatica: {
+            suelo: "",
             cuelloRadicular: "",
             tronco: "",
             cruz: "",
-            copa: ""
-          },
-          estatica: {
+            copa: "",
             exposicionViento: "",
             carga: "",
             palanca: "",
             excentricidad: "",
+            inclinacionTronco: "",
             inclinacionGrados: "",
-            dinamicaViento: ""
+            corregidaEnCopa: "",
+            cambiosDinamicaViento: ""
           },
-          diana: {
+          evaluacionDianas: {
             dianasFijas: "",
-            dianasMoviles: "",
-            dianasMoviles2: "",
-            nivelPermanenciaHumana: "",
+            dianasMoviblesTexto: "",
+            dianasMoviblesTipo: "",
+            nivelesPermanenciaHumana: "",
             frecuenciaPasoHumano: "",
-            frecuenciaPasoVehiculos: ""
+            frecuenciaPasoVehiculos: "",
+            equipoEmpleado: [],
+            equipoOtro: ""
           },
-          datosFinales: {
-            equipoEmpleado: "",
-            evaluacion: "",
-            valoracionRiesgo: "",
-            actuacion: "",
-            prioridad: "",
-            control: "",
-            observaciones: "",
-            especificaciones: ""
+          valoracionTraq: {
+            probabilidadFallo: "",
+            probabilidadImpacto: "",
+            consecuenciasFallo: "",
+            nivelRiesgoTraq: ""
           },
-          fotosNotas: "",
+          valoracionAlarp: {
+            factorDiana: "",
+            factorTamano: "",
+            factorFallo: "",
+            riesgoDanoAlarp: "",
+            resultadoAlarp: ""
+          },
+          dictamenActuacion: {
+            nivelRiesgoGlobal: "",
+            riesgoResidual: "",
+            actuacionPrescrita: "",
+            prioridadEjecucion: "",
+            proximaRevision: "",
+            observacionesEspecificaciones: ""
+          },
           updatedAt: new Date().toISOString()
+        };
+      }
+
+      function migrateFichaToV3(raw, fallbackPuntoId = "", fallbackLat = null, fallbackLng = null, fallbackAlt = null) {
+        const base = createEmptyFicha(
+          (raw && raw.puntoId) || fallbackPuntoId,
+          raw?.coords?.lat ?? fallbackLat,
+          raw?.coords?.lng ?? fallbackLng,
+          raw?.coords?.alt ?? fallbackAlt
+        );
+        if (!raw || typeof raw !== "object") return base;
+
+        const idUb = raw.identificacionUbicacion || {};
+        const cfEst = raw.caracteristicasFisicasEstado || {};
+        const dbAb = raw.desordenesBioticosAbioticos || {};
+        const bioEst = raw.biomecanicaEstatica || {};
+        const dianas = raw.evaluacionDianas || {};
+        const traq = raw.valoracionTraq || {};
+        const alarp = raw.valoracionAlarp || {};
+        const dict = raw.dictamenActuacion || {};
+
+        const legacyRev = normalizeDateForInput(raw.fechaRevision);
+        const legacyProxima = normalizeDateForInput(dict.proximaRevision);
+        const legacyInspeccion =
+          normalizeDateForInput(idUb.fechaInspeccion) ||
+          normalizeDateForInput(raw.datosGenerales?.fecha) ||
+          base.identificacionUbicacion.fechaInspeccion;
+
+        const defaultCoordText =
+          typeof base.coords.lat === "number" && typeof base.coords.lng === "number"
+            ? `${Number(base.coords.lat).toFixed(6)}, ${Number(base.coords.lng).toFixed(6)}`
+            : "";
+
+        return {
+          schemaVersion: 3,
+          puntoId: raw.puntoId || fallbackPuntoId || base.puntoId,
+          fechaRevision: legacyProxima || legacyRev || "",
+          coords: {
+            lat: raw?.coords?.lat ?? fallbackLat,
+            lng: raw?.coords?.lng ?? fallbackLng,
+            alt: raw?.coords?.alt ?? fallbackAlt
+          },
+          identificacionUbicacion: {
+            direccionEjemplar: idUb.direccionEjemplar || raw.direccionEjemplar || "",
+            fechaInspeccion: legacyInspeccion,
+            codigoId: idUb.codigoId || raw.codigoId || raw.puntoId || fallbackPuntoId || "",
+            coordenadasGps: idUb.coordenadasGps || defaultCoordText,
+            especie: idUb.especie || raw.datosGenerales?.especie || "",
+            edadCronologica: idUb.edadCronologica || "",
+            faseONivel: idUb.faseONivel || "",
+            fotografiaEjemplarDataUrl: idUb.fotografiaEjemplarDataUrl || "",
+            fotografiaEjemplarNombre: idUb.fotografiaEjemplarNombre || raw.fotosNotas || ""
+          },
+          caracteristicasFisicasEstado: {
+            altura: cfEst.altura || raw.caracteristicasFisicas?.altura || "",
+            perimetroTronco: cfEst.perimetroTronco || raw.caracteristicasFisicas?.perimetroTronco || "",
+            diametroCopa: cfEst.diametroCopa || raw.caracteristicasFisicas?.diametroCopa || "",
+            historialEntorno: cfEst.historialEntorno || raw.caracteristicasFisicas?.historialEntorno || "",
+            estadoFisiologico: cfEst.estadoFisiologico || raw.caracteristicasFisicas?.estadoFisiologico || "",
+            vitalidad: cfEst.vitalidad || raw.caracteristicasFisicas?.vitalidad || "",
+            vegetacion: cfEst.vegetacion || raw.caracteristicasFisicas?.densidadCopaCapacidadFotosintetica || ""
+          },
+          desordenesBioticosAbioticos: {
+            desordenesBioticosSintomas:
+              dbAb.desordenesBioticosSintomas ||
+              raw.desordenesBioticosAbioticos?.desordenesBioticos ||
+              raw.sintomasSignos?.sintomas ||
+              "",
+            desordenesBioticosSignos:
+              dbAb.desordenesBioticosSignos ||
+              raw.sintomasSignos?.signos ||
+              "",
+            desordenesAbioticosSintomas:
+              dbAb.desordenesAbioticosSintomas ||
+              raw.desordenesBioticosAbioticos?.desordenesAbioticos ||
+              "",
+            desordenesAbioticosSignos: dbAb.desordenesAbioticosSignos || ""
+          },
+          biomecanicaEstatica: {
+            suelo: bioEst.suelo || raw.biomecanica?.suello || "",
+            cuelloRadicular: bioEst.cuelloRadicular || raw.biomecanica?.cuelloRadicular || "",
+            tronco: bioEst.tronco || raw.biomecanica?.tronco || "",
+            cruz: bioEst.cruz || raw.biomecanica?.cruz || "",
+            copa: bioEst.copa || raw.biomecanica?.copa || "",
+            exposicionViento: bioEst.exposicionViento || raw.estatica?.exposicionViento || "",
+            carga: bioEst.carga || raw.estatica?.carga || "",
+            palanca: bioEst.palanca || raw.estatica?.palanca || "",
+            excentricidad: bioEst.excentricidad || raw.estatica?.excentricidad || "",
+            inclinacionTronco: bioEst.inclinacionTronco || "",
+            inclinacionGrados: bioEst.inclinacionGrados || raw.estatica?.inclinacionGrados || "",
+            corregidaEnCopa: bioEst.corregidaEnCopa || "",
+            cambiosDinamicaViento: bioEst.cambiosDinamicaViento || raw.estatica?.dinamicaViento || ""
+          },
+          evaluacionDianas: {
+            dianasFijas: dianas.dianasFijas || raw.diana?.dianasFijas || "",
+            dianasMoviblesTexto: dianas.dianasMoviblesTexto || raw.diana?.dianasMoviles || "",
+            dianasMoviblesTipo: dianas.dianasMoviblesTipo || raw.diana?.dianasMoviles2 || "",
+            nivelesPermanenciaHumana: dianas.nivelesPermanenciaHumana || raw.diana?.nivelPermanenciaHumana || "",
+            frecuenciaPasoHumano: dianas.frecuenciaPasoHumano || raw.diana?.frecuenciaPasoHumano || "",
+            frecuenciaPasoVehiculos: dianas.frecuenciaPasoVehiculos || raw.diana?.frecuenciaPasoVehiculos || "",
+            equipoEmpleado: Array.isArray(dianas.equipoEmpleado)
+              ? dianas.equipoEmpleado
+              : raw.datosFinales?.equipoEmpleado
+              ? String(raw.datosFinales.equipoEmpleado).split(",").map((s) => s.trim()).filter(Boolean)
+              : [],
+            equipoOtro: dianas.equipoOtro || ""
+          },
+          valoracionTraq: {
+            probabilidadFallo: traq.probabilidadFallo || "",
+            probabilidadImpacto: traq.probabilidadImpacto || "",
+            consecuenciasFallo: traq.consecuenciasFallo || "",
+            nivelRiesgoTraq: traq.nivelRiesgoTraq || ""
+          },
+          valoracionAlarp: {
+            factorDiana: alarp.factorDiana || "",
+            factorTamano: alarp.factorTamano || "",
+            factorFallo: alarp.factorFallo || "",
+            riesgoDanoAlarp: alarp.riesgoDanoAlarp || "",
+            resultadoAlarp: alarp.resultadoAlarp || ""
+          },
+          dictamenActuacion: {
+            nivelRiesgoGlobal: dict.nivelRiesgoGlobal || raw.datosFinales?.valoracionRiesgo || "",
+            riesgoResidual: dict.riesgoResidual || "",
+            actuacionPrescrita:
+              dict.actuacionPrescrita ||
+              raw.datosFinales?.actuacion ||
+              raw.datosGenerales?.actuacion ||
+              "",
+            prioridadEjecucion: dict.prioridadEjecucion || raw.datosFinales?.prioridad || "",
+            proximaRevision: legacyProxima || legacyRev || "",
+            observacionesEspecificaciones:
+              dict.observacionesEspecificaciones ||
+              [raw.datosFinales?.observaciones, raw.datosFinales?.especificaciones].filter(Boolean).join(" — ") ||
+              ""
+          },
+          updatedAt: raw.updatedAt || new Date().toISOString()
         };
       }
 
       async function putFichaToIdb(ficha) {
         if (!ficha || !ficha.puntoId) return;
-        fichasCache.set(ficha.puntoId, ficha);
+        const normalized = migrateFichaToV3(ficha, ficha.puntoId);
+        fichasCache.set(normalized.puntoId, normalized);
         if (!idbInstance) return;
         await new Promise((resolve, reject) => {
           const tx = idbInstance.transaction(IDB_STORE, "readwrite");
-          tx.objectStore(IDB_STORE).put(ficha);
+          tx.objectStore(IDB_STORE).put(normalized);
           tx.oncomplete = resolve;
           tx.onerror = () => reject(tx.error);
         });
@@ -1335,131 +2046,426 @@
           req.onerror = () => reject(req.error);
         });
         fichasCache.clear();
+        const migratedList = [];
         list.forEach((item) => {
-          if (item && item.puntoId) fichasCache.set(item.puntoId, item);
+          if (item && item.puntoId) {
+            const mig = migrateFichaToV3(item, item.puntoId);
+            fichasCache.set(mig.puntoId, mig);
+            migratedList.push(mig);
+          }
         });
-        return list;
+        return migratedList;
       }
 
-      function fillFichaInputs(ficha) {
-        const f = ficha || createEmptyFicha("");
-        document.getElementById("f_fechaRevision").value = f.fechaRevision || "";
-        document.getElementById("f_fecha").value = f.datosGenerales?.fecha || "";
-        document.getElementById("f_codigoEspecie").value = f.datosGenerales?.codigoEspecie || "";
-        document.getElementById("f_especie").value = f.datosGenerales?.especie || "";
-        document.getElementById("f_actuacionGeneral").value = f.datosGenerales?.actuacion || "";
+      function buildFullPackageJsonObject() {
+        return {
+          app: "GeoPuntos Arbolado",
+          version: 3,
+          exportedAt: new Date().toISOString(),
+          kml: buildKmlString(),
+          points,
+          shapes: importedShapes,
+          fichas: Array.from(fichasCache.values())
+        };
+      }
 
-        document.getElementById("f_categoria").value = f.caracteristicasFisicas?.categoria || "";
-        document.getElementById("f_altura").value = f.caracteristicasFisicas?.altura || "";
-        document.getElementById("f_perimetroTronco").value = f.caracteristicasFisicas?.perimetroTronco || "";
-        document.getElementById("f_diametroCopa").value = f.caracteristicasFisicas?.diametroCopa || "";
-        document.getElementById("f_historialEntorno").value = f.caracteristicasFisicas?.historialEntorno || "";
-        document.getElementById("f_estadoFisiologico").value = f.caracteristicasFisicas?.estadoFisiologico || "";
-        document.getElementById("f_vitalidad").value = f.caracteristicasFisicas?.vitalidad || "";
-        document.getElementById("f_densidadCopa").value = f.caracteristicasFisicas?.densidadCopaCapacidadFotosintetica || "";
+      async function persistFullPackageJsonToIdb() {
+        if (!idbInstance) return;
+        const pkg = buildFullPackageJsonObject();
+        await new Promise((resolve, reject) => {
+          const tx = idbInstance.transaction(IDB_STATE_STORE, "readwrite");
+          tx.objectStore(IDB_STATE_STORE).put({
+            key: PACKAGE_DOC_KEY,
+            updatedAt: pkg.exportedAt,
+            data: pkg
+          });
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      }
 
-        document.getElementById("f_desordenesBioticos").value = f.desordenesBioticosAbioticos?.desordenesBioticos || "";
-        document.getElementById("f_desordenesAbioticos").value = f.desordenesBioticosAbioticos?.desordenesAbioticos || "";
+      async function syncPointsToIdb(pointsArr) {
+        if (!idbInstance) return;
+        await new Promise((resolve, reject) => {
+          const tx = idbInstance.transaction(IDB_POINTS_STORE, "readwrite");
+          const store = tx.objectStore(IDB_POINTS_STORE);
+          store.clear();
+          for (const pt of pointsArr) {
+            if (pt && pt.id && typeof pt.lat === "number" && typeof pt.lng === "number") {
+              store.put(pt);
+            }
+          }
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      }
 
-        document.getElementById("f_sintomas").value = f.sintomasSignos?.sintomas || "";
-        document.getElementById("f_signos").value = f.sintomasSignos?.signos || "";
+      async function syncShapesToIdb(shapesArr) {
+        if (!idbInstance) return;
+        await new Promise((resolve, reject) => {
+          const tx = idbInstance.transaction(IDB_SHAPES_STORE, "readwrite");
+          const store = tx.objectStore(IDB_SHAPES_STORE);
+          store.clear();
+          for (const shp of shapesArr) {
+            if (shp && shp.id) {
+              store.put(shp);
+            }
+          }
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      }
 
-        document.getElementById("f_cuelloRadicular").value = f.biomecanica?.cuelloRadicular || "";
-        document.getElementById("f_tronco").value = f.biomecanica?.tronco || "";
-        document.getElementById("f_cruz").value = f.biomecanica?.cruz || "";
-        document.getElementById("f_copa").value = f.biomecanica?.copa || "";
+      async function getPackageDocFromIdb() {
+        if (!idbInstance) return null;
+        return new Promise((resolve, reject) => {
+          const tx = idbInstance.transaction(IDB_STATE_STORE, "readonly");
+          const req = tx.objectStore(IDB_STATE_STORE).get(PACKAGE_DOC_KEY);
+          req.onsuccess = () => resolve(req.result ? req.result.data : null);
+          req.onerror = () => reject(req.error);
+        });
+      }
 
-        document.getElementById("f_exposicionViento").value = f.estatica?.exposicionViento || "";
-        document.getElementById("f_carga").value = f.estatica?.carga || "";
-        document.getElementById("f_palanca").value = f.estatica?.palanca || "";
-        document.getElementById("f_excentricidad").value = f.estatica?.excentricidad || "";
-        document.getElementById("f_inclinacionGrados").value = f.estatica?.inclinacionGrados || "";
-        document.getElementById("f_dinamicaViento").value = f.estatica?.dinamicaViento || "";
+      async function getPointsFromIdb() {
+        if (!idbInstance) return [];
+        return new Promise((resolve, reject) => {
+          const tx = idbInstance.transaction(IDB_POINTS_STORE, "readonly");
+          const req = tx.objectStore(IDB_POINTS_STORE).getAll();
+          req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+          req.onerror = () => reject(req.error);
+        });
+      }
 
-        document.getElementById("f_dianasFijas").value = f.diana?.dianasFijas || "";
-        document.getElementById("f_dianasMoviles").value = f.diana?.dianasMoviles || "";
-        document.getElementById("f_dianasMoviles2").value = f.diana?.dianasMoviles2 || "";
-        document.getElementById("f_nivelPermanenciaHumana").value = f.diana?.nivelPermanenciaHumana || "";
-        document.getElementById("f_frecuenciaPasoHumano").value = f.diana?.frecuenciaPasoHumano || "";
-        document.getElementById("f_frecuenciaPasoVehiculos").value = f.diana?.frecuenciaPasoVehiculos || "";
+      async function getShapesFromIdb() {
+        if (!idbInstance) return [];
+        return new Promise((resolve, reject) => {
+          const tx = idbInstance.transaction(IDB_SHAPES_STORE, "readonly");
+          const req = tx.objectStore(IDB_SHAPES_STORE).getAll();
+          req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+          req.onerror = () => reject(req.error);
+        });
+      }
 
-        document.getElementById("f_equipoEmpleado").value = f.datosFinales?.equipoEmpleado || "";
-        document.getElementById("f_evaluacion").value = f.datosFinales?.evaluacion || "";
-        document.getElementById("f_valoracionRiesgo").value = f.datosFinales?.valoracionRiesgo || "";
-        document.getElementById("f_actuacionFinal").value = f.datosFinales?.actuacion || "";
-        document.getElementById("f_prioridad").value = f.datosFinales?.prioridad || "";
-        document.getElementById("f_control").value = f.datosFinales?.control || "";
-        document.getElementById("f_observaciones").value = f.datosFinales?.observaciones || "";
-        document.getElementById("f_especificaciones").value = f.datosFinales?.especificaciones || "";
+      async function hydrateAllFromIdb() {
+        const pkg = await getPackageDocFromIdb();
+        let idbPoints = await getPointsFromIdb();
+        let idbShapes = await getShapesFromIdb();
+        const idbFichas = await loadAllFichasFromIdb();
 
-        document.getElementById("f_fotosNotas").value = f.fotosNotas || "";
+        if (!idbPoints.length && pkg && Array.isArray(pkg.points) && pkg.points.length) {
+          idbPoints = pkg.points;
+        }
+        if (!idbPoints.length && idbFichas.length) {
+          idbPoints = idbFichas
+            .filter((f) => f && f.coords && typeof f.coords.lat === "number" && typeof f.coords.lng === "number")
+            .map((f, idx) => ({
+              id: "pt_idb_" + f.puntoId + "_" + idx,
+              puntoId: f.puntoId,
+              name: f.identificacionUbicacion?.especie || f.identificacionUbicacion?.codigoId || f.puntoId,
+              description: f.dictamenActuacion?.observacionesEspecificaciones || "",
+              lat: f.coords.lat,
+              lng: f.coords.lng,
+              alt: f.coords.alt ?? null,
+              color: CATEGORIES[0].id,
+              createdAt: f.updatedAt || new Date().toISOString(),
+              updatedAt: f.updatedAt || new Date().toISOString()
+            }));
+        }
+
+        if (!idbShapes.length && pkg && Array.isArray(pkg.shapes) && pkg.shapes.length) {
+          idbShapes = pkg.shapes;
+        }
+
+        if (!idbPoints.length && !pkg) {
+          const lsPoints = loadPoints();
+          if (lsPoints.length) {
+            idbPoints = lsPoints;
+            await syncPointsToIdb(idbPoints);
+          }
+        }
+        if (!idbShapes.length && !pkg) {
+          const lsShapes = loadShapes();
+          if (lsShapes.length) {
+            idbShapes = lsShapes;
+            await syncShapesToIdb(idbShapes);
+          }
+        }
+
+        points = idbPoints
+          .filter((p) => p && typeof p.lat === "number" && typeof p.lng === "number")
+          .map(ensurePointHasStableId);
+
+        importedShapes = idbShapes.filter(
+          (s) => s && (s.type === "LineString" || s.type === "Polygon") && Array.isArray(s.coords)
+        );
+
+        for (const f of fichasCache.values()) {
+          await putFichaToIdb(f);
+        }
+
+        await syncPointsToIdb(points);
+        await syncShapesToIdb(importedShapes);
+        await persistFullPackageJsonToIdb();
+      }
+
+      function updatePhotoPreviewUi(dataUrl, fileName) {
+        const box = document.getElementById("fotoPreviewBox");
+        const img = document.getElementById("fotoPreviewImg");
+        const label = document.getElementById("fotoNombreLabel");
+        if (dataUrl) {
+          img.src = dataUrl;
+          label.textContent = fileName || "Fotografía guardada";
+          box.classList.add("has-photo");
+        } else {
+          img.removeAttribute("src");
+          label.textContent = "";
+          box.classList.remove("has-photo");
+        }
+      }
+
+      function setEquipoCheckboxes(valuesArr) {
+        const setVals = new Set(Array.isArray(valuesArr) ? valuesArr : []);
+        document.querySelectorAll("#f_equipoEmpleadoGroup input[type='checkbox']").forEach((cb) => {
+          cb.checked = setVals.has(cb.value);
+        });
+      }
+
+      function getEquipoCheckboxes() {
+        return Array.from(document.querySelectorAll("#f_equipoEmpleadoGroup input[type='checkbox']:checked")).map(
+          (cb) => cb.value
+        );
+      }
+
+      function fillFichaInputs(ficha, fallbackLat = null, fallbackLng = null) {
+        const f = migrateFichaToV3(ficha, ficha?.puntoId || "", fallbackLat, fallbackLng);
+        const idUb = f.identificacionUbicacion;
+        const cfEst = f.caracteristicasFisicasEstado;
+        const dbAb = f.desordenesBioticosAbioticos;
+        const bioEst = f.biomecanicaEstatica;
+        const dianas = f.evaluacionDianas;
+        const traq = f.valoracionTraq;
+        const alarp = f.valoracionAlarp;
+        const dict = f.dictamenActuacion;
+
+        // 1. Identificación y ubicación
+        document.getElementById("f_direccionEjemplar").value = idUb.direccionEjemplar || "";
+        document.getElementById("f_fechaInspeccion").value = normalizeDateForInput(idUb.fechaInspeccion) || "";
+        document.getElementById("f_codigoId").value = idUb.codigoId || f.puntoId || "";
+        const coordFallback =
+          typeof fallbackLat === "number" && typeof fallbackLng === "number"
+            ? `${Number(fallbackLat).toFixed(6)}, ${Number(fallbackLng).toFixed(6)}`
+            : "";
+        document.getElementById("f_coordenadasGps").value = idUb.coordenadasGps || coordFallback;
+        document.getElementById("f_especie").value = idUb.especie || "";
+        document.getElementById("f_edadCronologica").value = idUb.edadCronologica || "";
+        document.getElementById("f_faseONivel").value = idUb.faseONivel || "";
+        document.getElementById("f_fotografiaEjemplar").value = "";
+        draftPhotoData = {
+          dataUrl: idUb.fotografiaEjemplarDataUrl || "",
+          name: idUb.fotografiaEjemplarNombre || ""
+        };
+        updatePhotoPreviewUi(draftPhotoData.dataUrl, draftPhotoData.name);
+
+        // 2. Características físicas y estado fisiológico
+        document.getElementById("f_altura").value = cfEst.altura || "";
+        document.getElementById("f_perimetroTronco").value = cfEst.perimetroTronco || "";
+        document.getElementById("f_diametroCopa").value = cfEst.diametroCopa || "";
+        document.getElementById("f_historialEntorno").value = cfEst.historialEntorno || "";
+        document.getElementById("f_estadoFisiologico").value = cfEst.estadoFisiologico || "";
+        document.getElementById("f_vitalidad").value = cfEst.vitalidad || "";
+        document.getElementById("f_vegetacion").value = cfEst.vegetacion || "";
+
+        // 3. Desórdenes bióticos y abióticos
+        document.getElementById("f_desordenesBioticosSintomas").value = dbAb.desordenesBioticosSintomas || "";
+        document.getElementById("f_desordenesBioticosSignos").value = dbAb.desordenesBioticosSignos || "";
+        document.getElementById("f_desordenesAbioticosSintomas").value = dbAb.desordenesAbioticosSintomas || "";
+        document.getElementById("f_desordenesAbioticosSignos").value = dbAb.desordenesAbioticosSignos || "";
+
+        // 4. Biomecánica y estática
+        document.getElementById("f_suelo").value = bioEst.suelo || "";
+        document.getElementById("f_cuelloRadicular").value = bioEst.cuelloRadicular || "";
+        document.getElementById("f_tronco").value = bioEst.tronco || "";
+        document.getElementById("f_cruz").value = bioEst.cruz || "";
+        document.getElementById("f_copa").value = bioEst.copa || "";
+        document.getElementById("f_exposicionViento").value = bioEst.exposicionViento || "";
+        document.getElementById("f_carga").value = bioEst.carga || "";
+        document.getElementById("f_palanca").value = bioEst.palanca || "";
+        document.getElementById("f_excentricidad").value = bioEst.excentricidad || "";
+        document.getElementById("f_inclinacionTronco").value = bioEst.inclinacionTronco || "";
+        document.getElementById("f_inclinacionGrados").value = bioEst.inclinacionGrados ?? "";
+        document.getElementById("f_corregidaEnCopa").value = bioEst.corregidaEnCopa || "";
+        document.getElementById("f_cambiosDinamicaViento").value = bioEst.cambiosDinamicaViento || "";
+
+        // 5. Evaluación de dianas (objetivos)
+        document.getElementById("f_dianasFijas").value = dianas.dianasFijas || "";
+        document.getElementById("f_dianasMoviblesTexto").value = dianas.dianasMoviblesTexto || "";
+        const elMoviblesTipo = document.getElementById("f_dianasMoviblesTipo");
+        if (elMoviblesTipo) elMoviblesTipo.value = dianas.dianasMoviblesTipo || "";
+        document.getElementById("f_nivelesPermanenciaHumana").value = dianas.nivelesPermanenciaHumana || "";
+        document.getElementById("f_frecuenciaPasoHumano").value = dianas.frecuenciaPasoHumano || "";
+        document.getElementById("f_frecuenciaPasoVehiculos").value = dianas.frecuenciaPasoVehiculos || "";
+        setEquipoCheckboxes(dianas.equipoEmpleado);
+        document.getElementById("f_equipoOtro").value = dianas.equipoOtro || "";
+
+        // 6. Valoración cualitativa (método TRAQ)
+        document.getElementById("f_probabilidadFallo").value = traq.probabilidadFallo || "";
+        document.getElementById("f_probabilidadImpacto").value = traq.probabilidadImpacto || "";
+        document.getElementById("f_consecuenciasFallo").value = traq.consecuenciasFallo || "";
+        document.getElementById("f_nivelRiesgoTraq").value = traq.nivelRiesgoTraq || "";
+
+        // 7. Valoración cuantitativa (criterios ALARP)
+        document.getElementById("f_factorDiana").value = alarp.factorDiana || "";
+        document.getElementById("f_factorTamano").value = alarp.factorTamano || "";
+        document.getElementById("f_factorFallo").value = alarp.factorFallo || "";
+        document.getElementById("f_riesgoDanoAlarp").value = alarp.riesgoDanoAlarp || "";
+        document.getElementById("f_resultadoAlarp").value = alarp.resultadoAlarp || "";
+
+        // 8. Dictamen y actuación
+        document.getElementById("f_nivelRiesgoGlobal").value = dict.nivelRiesgoGlobal || "";
+        document.getElementById("f_riesgoResidual").value = dict.riesgoResidual || "";
+        document.getElementById("f_actuacionPrescrita").value = dict.actuacionPrescrita || "";
+        document.getElementById("f_prioridadEjecucion").value = dict.prioridadEjecucion || "";
+        document.getElementById("f_proximaRevision").value =
+          normalizeDateForInput(dict.proximaRevision) || normalizeDateForInput(f.fechaRevision) || "";
+        document.getElementById("f_observacionesEspecificaciones").value = dict.observacionesEspecificaciones || "";
       }
 
       function readFichaFromInputs(puntoId, lat, lng, alt) {
+        const proximaRevVal = document.getElementById("f_proximaRevision").value.trim();
+        const coordsInputVal = document.getElementById("f_coordenadasGps").value.trim();
+        const defaultCoordsVal =
+          typeof lat === "number" && typeof lng === "number"
+            ? `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}`
+            : "";
+
         return {
+          schemaVersion: 3,
           puntoId,
-          fechaRevision: document.getElementById("f_fechaRevision").value.trim(),
+          fechaRevision: proximaRevVal,
           coords: { lat, lng, alt },
-          datosGenerales: {
-            codigoEspecie: document.getElementById("f_codigoEspecie").value.trim(),
+          identificacionUbicacion: {
+            direccionEjemplar: document.getElementById("f_direccionEjemplar").value.trim(),
+            fechaInspeccion: document.getElementById("f_fechaInspeccion").value.trim(),
+            codigoId: document.getElementById("f_codigoId").value.trim(),
+            coordenadasGps: coordsInputVal || defaultCoordsVal,
             especie: document.getElementById("f_especie").value.trim(),
-            fecha: document.getElementById("f_fecha").value.trim(),
-            actuacion: document.getElementById("f_actuacionGeneral").value.trim()
+            edadCronologica: document.getElementById("f_edadCronologica").value,
+            faseONivel: document.getElementById("f_faseONivel").value,
+            fotografiaEjemplarDataUrl: draftPhotoData.dataUrl || "",
+            fotografiaEjemplarNombre: draftPhotoData.name || ""
           },
-          caracteristicasFisicas: {
-            categoria: document.getElementById("f_categoria").value.trim(),
-            altura: document.getElementById("f_altura").value.trim(),
-            perimetroTronco: document.getElementById("f_perimetroTronco").value.trim(),
-            diametroCopa: document.getElementById("f_diametroCopa").value.trim(),
+          caracteristicasFisicasEstado: {
+            altura: document.getElementById("f_altura").value,
+            perimetroTronco: document.getElementById("f_perimetroTronco").value,
+            diametroCopa: document.getElementById("f_diametroCopa").value,
             historialEntorno: document.getElementById("f_historialEntorno").value.trim(),
-            estadoFisiologico: document.getElementById("f_estadoFisiologico").value.trim(),
-            vitalidad: document.getElementById("f_vitalidad").value.trim(),
-            densidadCopaCapacidadFotosintetica: document.getElementById("f_densidadCopa").value.trim()
+            estadoFisiologico: document.getElementById("f_estadoFisiologico").value,
+            vitalidad: document.getElementById("f_vitalidad").value,
+            vegetacion: document.getElementById("f_vegetacion").value
           },
           desordenesBioticosAbioticos: {
-            desordenesBioticos: document.getElementById("f_desordenesBioticos").value.trim(),
-            desordenesAbioticos: document.getElementById("f_desordenesAbioticos").value.trim()
+            desordenesBioticosSintomas: document.getElementById("f_desordenesBioticosSintomas").value.trim(),
+            desordenesBioticosSignos: document.getElementById("f_desordenesBioticosSignos").value.trim(),
+            desordenesAbioticosSintomas: document.getElementById("f_desordenesAbioticosSintomas").value.trim(),
+            desordenesAbioticosSignos: document.getElementById("f_desordenesAbioticosSignos").value.trim()
           },
-          sintomasSignos: {
-            sintomas: document.getElementById("f_sintomas").value.trim(),
-            signos: document.getElementById("f_signos").value.trim()
-          },
-          biomecanica: {
+          biomecanicaEstatica: {
+            suelo: document.getElementById("f_suelo").value.trim(),
             cuelloRadicular: document.getElementById("f_cuelloRadicular").value.trim(),
             tronco: document.getElementById("f_tronco").value.trim(),
             cruz: document.getElementById("f_cruz").value.trim(),
-            copa: document.getElementById("f_copa").value.trim()
-          },
-          estatica: {
-            exposicionViento: document.getElementById("f_exposicionViento").value.trim(),
-            carga: document.getElementById("f_carga").value.trim(),
-            palanca: document.getElementById("f_palanca").value.trim(),
-            excentricidad: document.getElementById("f_excentricidad").value.trim(),
+            copa: document.getElementById("f_copa").value.trim(),
+            exposicionViento: document.getElementById("f_exposicionViento").value,
+            carga: document.getElementById("f_carga").value,
+            palanca: document.getElementById("f_palanca").value,
+            excentricidad: document.getElementById("f_excentricidad").value,
+            inclinacionTronco: document.getElementById("f_inclinacionTronco").value,
             inclinacionGrados: document.getElementById("f_inclinacionGrados").value.trim(),
-            dinamicaViento: document.getElementById("f_dinamicaViento").value.trim()
+            corregidaEnCopa: document.getElementById("f_corregidaEnCopa").value,
+            cambiosDinamicaViento: document.getElementById("f_cambiosDinamicaViento").value.trim()
           },
-          diana: {
+          evaluacionDianas: {
             dianasFijas: document.getElementById("f_dianasFijas").value.trim(),
-            dianasMoviles: document.getElementById("f_dianasMoviles").value.trim(),
-            dianasMoviles2: document.getElementById("f_dianasMoviles2").value.trim(),
-            nivelPermanenciaHumana: document.getElementById("f_nivelPermanenciaHumana").value.trim(),
-            frecuenciaPasoHumano: document.getElementById("f_frecuenciaPasoHumano").value.trim(),
-            frecuenciaPasoVehiculos: document.getElementById("f_frecuenciaPasoVehiculos").value.trim()
+            dianasMoviblesTexto: document.getElementById("f_dianasMoviblesTexto").value.trim(),
+            dianasMoviblesTipo: document.getElementById("f_dianasMoviblesTipo")?.value || "",
+            nivelesPermanenciaHumana: document.getElementById("f_nivelesPermanenciaHumana").value,
+            frecuenciaPasoHumano: document.getElementById("f_frecuenciaPasoHumano").value,
+            frecuenciaPasoVehiculos: document.getElementById("f_frecuenciaPasoVehiculos").value,
+            equipoEmpleado: getEquipoCheckboxes(),
+            equipoOtro: document.getElementById("f_equipoOtro").value.trim()
           },
-          datosFinales: {
-            equipoEmpleado: document.getElementById("f_equipoEmpleado").value.trim(),
-            evaluacion: document.getElementById("f_evaluacion").value.trim(),
-            valoracionRiesgo: document.getElementById("f_valoracionRiesgo").value.trim(),
-            actuacion: document.getElementById("f_actuacionFinal").value.trim(),
-            prioridad: document.getElementById("f_prioridad").value.trim(),
-            control: document.getElementById("f_control").value.trim(),
-            observaciones: document.getElementById("f_observaciones").value.trim(),
-            especificaciones: document.getElementById("f_especificaciones").value.trim()
+          valoracionTraq: {
+            probabilidadFallo: document.getElementById("f_probabilidadFallo").value,
+            probabilidadImpacto: document.getElementById("f_probabilidadImpacto").value,
+            consecuenciasFallo: document.getElementById("f_consecuenciasFallo").value,
+            nivelRiesgoTraq: document.getElementById("f_nivelRiesgoTraq").value
           },
-          fotosNotas: document.getElementById("f_fotosNotas").value.trim(),
+          valoracionAlarp: {
+            factorDiana: document.getElementById("f_factorDiana").value,
+            factorTamano: document.getElementById("f_factorTamano").value,
+            factorFallo: document.getElementById("f_factorFallo").value,
+            riesgoDanoAlarp: document.getElementById("f_riesgoDanoAlarp").value.trim(),
+            resultadoAlarp: document.getElementById("f_resultadoAlarp").value
+          },
+          dictamenActuacion: {
+            nivelRiesgoGlobal: document.getElementById("f_nivelRiesgoGlobal").value,
+            riesgoResidual: document.getElementById("f_riesgoResidual").value,
+            actuacionPrescrita: document.getElementById("f_actuacionPrescrita").value.trim(),
+            prioridadEjecucion: document.getElementById("f_prioridadEjecucion").value,
+            proximaRevision: proximaRevVal,
+            observacionesEspecificaciones: document.getElementById("f_observacionesEspecificaciones").value.trim()
+          },
           updatedAt: new Date().toISOString()
         };
       }
+
+      document.getElementById("f_fotografiaEjemplar").addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const rawUrl = String(ev.target.result || "");
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 320;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            draftPhotoData = {
+              dataUrl: canvas.toDataURL("image/jpeg", 0.55),
+              name: file.name
+            };
+            updatePhotoPreviewUi(draftPhotoData.dataUrl, draftPhotoData.name);
+            showToast("📷 Fotografía cargada");
+          };
+          img.onerror = () => {
+            draftPhotoData = { dataUrl: rawUrl, name: file.name };
+            updatePhotoPreviewUi(draftPhotoData.dataUrl, draftPhotoData.name);
+          };
+          img.src = rawUrl;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById("clearFotoBtn").addEventListener("click", () => {
+        draftPhotoData = { dataUrl: "", name: "" };
+        document.getElementById("f_fotografiaEjemplar").value = "";
+        updatePhotoPreviewUi("", "");
+        showToast("Fotografía quitada");
+      });
 
       document.getElementById("toggleFichaArboladoBtn").addEventListener("click", () => {
         const content = document.getElementById("fichaArboladoContent");
@@ -1468,7 +2474,7 @@
         icon.textContent = isOpen ? "▲" : "▼";
       });
 
-      /* --- Alerta de revisión en los últimos 7 días al abrir la app --- */
+      /* --- Alerta de revisión en los últimos 15 días y caducadas --- */
       function diffDaysFromToday(dateStr) {
         if (!dateStr) return null;
         const m = String(dateStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -1492,20 +2498,26 @@
         return String(dateStr).trim();
       }
 
+      function getFichaReviewDate(ficha) {
+        if (!ficha) return "";
+        return ficha.dictamenActuacion?.proximaRevision || ficha.fechaRevision || "";
+      }
+
       function checkUpcomingReviewAlerts() {
         const upcoming = [];
         const overdue = [];
 
         for (const ficha of fichasCache.values()) {
-          if (!ficha || !ficha.fechaRevision) continue;
-          const days = diffDaysFromToday(ficha.fechaRevision);
+          const revDate = getFichaReviewDate(ficha);
+          if (!ficha || !revDate) continue;
+          const days = diffDaysFromToday(revDate);
           if (days === null) continue;
 
           const pt = points.find((p) => p.puntoId === ficha.puntoId || p.id === ficha.puntoId);
           const item = {
             puntoId: ficha.puntoId,
-            name: (pt && pt.name) || ficha.puntoId,
-            dateFormatted: formatReviewDateEs(ficha.fechaRevision),
+            name: (pt && pt.name) || ficha.identificacionUbicacion?.codigoId || ficha.puntoId,
+            dateFormatted: formatReviewDateEs(revDate),
             days
           };
 
@@ -1525,7 +2537,6 @@
           banner.innerHTML = "";
           return;
         }
-
         const sections = [];
 
         if (upcoming.length) {
@@ -1545,7 +2556,7 @@
 
         if (overdue.length) {
           const ovHtml = overdue
-.map((o) => {
+            .map((o) => {
               const caducadaTexto =
                 o.overdueDays === 1 ? "caducada hace 1 día" : `caducada hace ${o.overdueDays} días`;
               return `<div class="review-item-line">• <strong>${escapeHtml(o.name)}</strong> (${escapeHtml(o.puntoId)}) — Fecha: <strong>${escapeHtml(o.dateFormatted)}</strong> (${caducadaTexto} sin revisar)</div>`;
@@ -1709,13 +2720,17 @@
       function savePoints() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(points));
-          updateBadge();
-          return true;
         } catch (err) {
-          console.error("Error guardando en localStorage:", err);
-          showToast("⚠️ Espacio local lleno: exporta a KML o borra puntos");
-          return false;
+          console.warn("Aviso localStorage al guardar puntos:", err);
         }
+        updateBadge();
+        if (idbInstance) {
+          Promise.all([syncPointsToIdb(points), persistFullPackageJsonToIdb()]).catch((err) => {
+            console.error("Error guardando puntos en IndexedDB:", err);
+            showToast("⚠️ Error guardando en IndexedDB");
+          });
+        }
+        return true;
       }
 
       function loadShapes() {
@@ -1734,12 +2749,15 @@
       function saveShapes() {
         try {
           localStorage.setItem(SHAPES_STORAGE_KEY, JSON.stringify(importedShapes));
-          return true;
         } catch (err) {
-          console.error("Error guardando geometrías KML:", err);
-          showToast("⚠️ Espacio local lleno al guardar rutas/polígonos");
-          return false;
+          console.warn("Aviso localStorage al guardar geometrías:", err);
         }
+        if (idbInstance) {
+          Promise.all([syncShapesToIdb(importedShapes), persistFullPackageJsonToIdb()]).catch((err) => {
+            console.error("Error guardando geometrías en IndexedDB:", err);
+          });
+        }
+        return true;
       }
 
       function updateBadge() {
@@ -1798,6 +2816,10 @@
           lng: Number(lng.toFixed(7))
         };
         updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
+        const gpsField = document.getElementById("f_coordenadasGps");
+        if (gpsField) {
+          gpsField.value = `${draftCoords.lat.toFixed(6)}, ${draftCoords.lng.toFixed(6)}`;
+        }
         if (movingCoordsPreview) {
           movingCoordsPreview.textContent = `Lat: ${draftCoords.lat.toFixed(6)}, Lon: ${draftCoords.lng.toFixed(6)}`;
         }
@@ -1857,6 +2879,10 @@
         if (!keepChanges && moveSnapshotCoords) {
           draftCoords = { ...moveSnapshotCoords };
           updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
+          const gpsField = document.getElementById("f_coordenadasGps");
+          if (gpsField) {
+            gpsField.value = `${draftCoords.lat.toFixed(6)}, ${draftCoords.lng.toFixed(6)}`;
+          }
         }
         moveSnapshotCoords = null;
         removeTempPreviewMarker();
@@ -2193,7 +3219,11 @@
         document.getElementById("pointNameInput").value = defaultPointName();
         document.getElementById("pointDescInput").value = "";
         document.getElementById("deletePointBtn").style.display = "none";
-        fillFichaInputs(createEmptyFicha(activePuntoId, draftCoords.lat, draftCoords.lng, draftCoords.alt));
+        fillFichaInputs(
+          createEmptyFicha(activePuntoId, draftCoords.lat, draftCoords.lng, draftCoords.alt),
+          draftCoords.lat,
+          draftCoords.lng
+        );
         updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
         openSheet("pointSheet");
       }
@@ -2217,7 +3247,7 @@
         const existingFicha =
           fichasCache.get(activePuntoId) ||
           createEmptyFicha(activePuntoId, draftCoords.lat, draftCoords.lng, draftCoords.alt);
-        fillFichaInputs(existingFicha);
+        fillFichaInputs(existingFicha, draftCoords.lat, draftCoords.lng);
 
         updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
         openSheet("pointSheet");
@@ -2305,7 +3335,8 @@
         const name = document.getElementById("pointNameInput").value.trim() || "Punto GPS";
         const desc = document.getElementById("pointDescInput").value.trim();
         const url = `https://maps.google.com/?q=${draftCoords.lat},${draftCoords.lng}`;
-        const text = `${name}${desc ? " — " + desc : ""}\n${url}`;
+        const text = `${name}${desc ? " — " + desc : ""}
+${url}`;
         if (navigator.share) {
           try {
             await navigator.share({ title: name, text, url });
@@ -2394,12 +3425,16 @@
         const filtered = points.filter((p) => {
           if (!q) return true;
           const ficha = fichasCache.get(p.puntoId);
-          const especie = ficha?.datosGenerales?.especie || "";
+          const especie = ficha?.identificacionUbicacion?.especie || "";
+          const codigoId = ficha?.identificacionUbicacion?.codigoId || "";
+          const direccion = ficha?.identificacionUbicacion?.direccionEjemplar || "";
           return (
             (p.name || "").toLowerCase().includes(q) ||
             (p.description || "").toLowerCase().includes(q) ||
             (p.puntoId || "").toLowerCase().includes(q) ||
-            especie.toLowerCase().includes(q)
+            especie.toLowerCase().includes(q) ||
+            codigoId.toLowerCase().includes(q) ||
+            direccion.toLowerCase().includes(q)
           );
         });
 
@@ -2419,7 +3454,9 @@
             : "";
           const dateStr = pt.createdAt ? new Date(pt.createdAt).toLocaleDateString("es-ES") : "";
           const ficha = fichasCache.get(pt.puntoId);
-          const revInfo = ficha?.fechaRevision ? `Rev: ${ficha.fechaRevision}` : "";
+          const revDate = getFichaReviewDate(ficha);
+          const revInfo = revDate ? `Rev: ${formatReviewDateEs(revDate)}` : "";
+          const riesgoInfo = ficha?.dictamenActuacion?.nivelRiesgoGlobal || ficha?.valoracionTraq?.nivelRiesgoTraq || "";
 
           const card = document.createElement("div");
           card.className = "point-card";
@@ -2427,8 +3464,8 @@
             <span class="point-color-badge" style="background:${cat.color}"></span>
             <div class="point-meta">
               <div class="point-name">${escapeHtml(pt.name)} <span style="font-size:11px; color:var(--text-muted); font-weight:600;">[${escapeHtml(pt.puntoId)}]</span></div>
-              <div class="point-sub">${escapeHtml(pt.description || ficha?.datosGenerales?.especie || "Sin descripción")}</div>
-              <div class="point-sub">${[dateStr, revInfo, dist].filter(Boolean).join(" · ")}</div>
+              <div class="point-sub">${escapeHtml(ficha?.identificacionUbicacion?.especie || pt.description || "Sin descripción")}</div>
+              <div class="point-sub">${[dateStr, revInfo, riesgoInfo, dist].filter(Boolean).join(" · ")}</div>
             </div>
           `;
           card.addEventListener("click", () => {
@@ -2547,7 +3584,8 @@
             if (!coordStr) return "";
             const descClean = String(pt.description || "").trim();
             const descXml = descClean
-              ? `\n      <description><![CDATA[${escapeHtml(descClean)}]]></description>`
+              ? `
+      <description><![CDATA[${escapeHtml(descClean)}]]></description>`
               : "";
 
             return `
@@ -2570,7 +3608,8 @@
             if (!Array.isArray(shape.coords) || shape.coords.length < 2) return "";
             const descClean = String(shape.description || "").trim();
             const descXml = descClean
-              ? `\n      <description><![CDATA[${escapeHtml(descClean)}]]></description>`
+              ? `
+      <description><![CDATA[${escapeHtml(descClean)}]]></description>`
               : "";
 
             if (shape.type === "Polygon" && shape.coords.length >= 3) {
@@ -2635,7 +3674,7 @@
         }
         const bundle = {
           app: "GeoPuntos Arbolado",
-          version: 1,
+          version: 3,
           exportedAt: new Date().toISOString(),
           kml: buildKmlString(),
           points,
@@ -2661,39 +3700,165 @@
             const raw = String(ev.target.result || "");
             const data = JSON.parse(raw);
 
-            if (typeof data.kml === "string" && data.kml.trim()) {
-              applyImportedKmlText(data.kml);
-            } else if (Array.isArray(data.points)) {
-              let added = 0;
-              for (const rawPt of data.points) {
-                if (!rawPt || typeof rawPt.lat !== "number" || typeof rawPt.lng !== "number") continue;
-                const pid = rawPt.puntoId || getNextPuntoId();
-                if (!isDuplicatePoint(rawPt.lat, rawPt.lng, pid, points)) {
-                  points.unshift({
-                    ...rawPt,
-                    id: rawPt.id || "pt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-                    puntoId: pid
-                  });
-                  added += 1;
+            const getMaxUsedPtNumber = (extraIds = []) => {
+              let maxNum = 0;
+              const allIds = [
+                ...points.map((p) => p && p.puntoId),
+                ...Array.from(fichasCache.keys()),
+                ...extraIds
+              ];
+              for (const rawId of allIds) {
+                if (!rawId) continue;
+                const m = String(rawId).trim().match(/^pt_(\d+)$/i);
+                if (m) {
+                  const n = parseInt(m[1], 10);
+                  if (n > maxNum) maxNum = n;
                 }
               }
-              if (added) {
-                savePoints();
-                renderAllMarkers();
+              return maxNum;
+            };
+
+            const idMap = new Map();
+            const assignedNewIds = [];
+            let nextPtSeq = getMaxUsedPtNumber() + 1;
+
+            const allocateNextPtId = () => {
+              while (true) {
+                const candidate = `pt_${String(nextPtSeq).padStart(3, "0")}`;
+                nextPtSeq += 1;
+                const usedInCurrent = points.some((p) => p && p.puntoId === candidate);
+                const usedInCache = fichasCache.has(candidate);
+                const usedInBatch = assignedNewIds.includes(candidate);
+                if (!usedInCurrent && !usedInCache && !usedInBatch) {
+                  assignedNewIds.push(candidate);
+                  return candidate;
+                }
+              }
+            };
+
+            const resolveMappedPuntoId = (oldPid) => {
+              if (!oldPid) return allocateNextPtId();
+              if (idMap.has(oldPid)) return idMap.get(oldPid);
+
+              const existsInPoints = points.some((p) => p && p.puntoId === oldPid);
+              const existsInCache = fichasCache.has(oldPid);
+              if (!existsInPoints && !existsInCache) {
+                idMap.set(oldPid, oldPid);
+                assignedNewIds.push(oldPid);
+                return oldPid;
+              }
+
+              const newPid = allocateNextPtId();
+              idMap.set(oldPid, newPid);
+              return newPid;
+            };
+
+            const incomingPoints = Array.isArray(data.points) ? data.points : [];
+            const incomingFichas = Array.isArray(data.fichas) ? data.fichas : [];
+
+            const normalizedIncomingPoints = [];
+            const omittedOriginalPids = new Set();
+            let added = 0;
+            let omittedByCoords = 0;
+            const coordEps = 1e-5;
+
+            const existsSameCoords = (lat, lng, list) =>
+              list.some(
+                (existing) =>
+                  Math.abs(existing.lat - lat) <= coordEps &&
+                  Math.abs(existing.lng - lng) <= coordEps
+              );
+
+            for (const rawPt of incomingPoints) {
+              if (!rawPt || typeof rawPt.lat !== "number" || typeof rawPt.lng !== "number") continue;
+              const rawPid = String(rawPt.puntoId || "").trim();
+
+              if (existsSameCoords(rawPt.lat, rawPt.lng, [...points, ...normalizedIncomingPoints])) {
+                omittedByCoords += 1;
+                if (rawPid) omittedOriginalPids.add(rawPid);
+                continue;
+              }
+
+              const resolvedPid = resolveMappedPuntoId(rawPid || null);
+              const normalizedPt = {
+                ...rawPt,
+                id: "pt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+                puntoId: resolvedPid,
+                color: rawPt.color || CATEGORIES[0].id
+              };
+              normalizedIncomingPoints.push(normalizedPt);
+              points.unshift(normalizedPt);
+              added += 1;
+            }
+
+            for (const ficha of incomingFichas) {
+              if (!ficha || !ficha.puntoId) continue;
+              const rawFpid = String(ficha.puntoId).trim();
+              if (omittedOriginalPids.has(rawFpid)) continue;
+              if (
+                ficha.coords &&
+                typeof ficha.coords.lat === "number" &&
+                typeof ficha.coords.lng === "number" &&
+                !idMap.has(rawFpid) &&
+                existsSameCoords(ficha.coords.lat, ficha.coords.lng, points)
+              ) {
+                continue;
+              }
+              const resolvedFpid = resolveMappedPuntoId(rawFpid);
+              const matchedPt = normalizedIncomingPoints.find((p) => p.puntoId === resolvedFpid);
+              const updatedFicha = migrateFichaToV3(
+                {
+                  ...ficha,
+                  puntoId: resolvedFpid,
+                  coords: matchedPt
+                    ? { lat: matchedPt.lat, lng: matchedPt.lng, alt: matchedPt.alt ?? null }
+                    : ficha.coords || { lat: null, lng: null, alt: null },
+                  updatedAt: new Date().toISOString()
+                },
+                resolvedFpid,
+                matchedPt ? matchedPt.lat : ficha.coords?.lat ?? null,
+                matchedPt ? matchedPt.lng : ficha.coords?.lng ?? null,
+                matchedPt ? matchedPt.alt ?? null : ficha.coords?.alt ?? null
+              );
+              await putFichaToIdb(updatedFicha);
+            }
+
+            for (const pt of normalizedIncomingPoints) {
+              if (!fichasCache.has(pt.puntoId)) {
+                const emptyFicha = createEmptyFicha(pt.puntoId, pt.lat, pt.lng, pt.alt ?? null);
+                await putFichaToIdb(emptyFicha);
               }
             }
 
-            if (Array.isArray(data.fichas)) {
-              for (const ficha of data.fichas) {
-                if (ficha && ficha.puntoId) {
-                  await putFichaToIdb(ficha);
-                }
-              }
+            if (added) {
+              savePoints();
+              renderAllMarkers();
             }
+
+            if (Array.isArray(data.shapes) && data.shapes.length) {
+              const validShapes = data.shapes.filter(
+                (s) => s && (s.type === "LineString" || s.type === "Polygon") && Array.isArray(s.coords)
+              );
+              if (validShapes.length) {
+                importedShapes = [...validShapes, ...importedShapes];
+                saveShapes();
+                renderImportedShapes();
+              }
+            } else if (typeof data.kml === "string" && data.kml.trim()) {
+              applyImportedKmlText(data.kml);
+            }
+
+            await syncPointsToIdb(points);
+            await syncShapesToIdb(importedShapes);
+            await persistFullPackageJsonToIdb();
+            renderAllMarkers();
+            renderImportedShapes();
 
             closeAllSheets();
             checkUpcomingReviewAlerts();
-            showToast("📂 Paquete importado");
+            const summaryParts = [`${added} punto(s) nuevo(s)`];
+            if (omittedByCoords) summaryParts.push(`${omittedByCoords} repetido(s) omitido(s)`);
+            showToast(`📂 Paquete importado: ${summaryParts.join(", ")}`);
           } catch (err) {
             console.error("Error importando paquete:", err);
             showToast("⚠️ No se pudo leer el paquete JSON");
@@ -2881,7 +4046,21 @@
             const pt = parseCoordinateTuple(firstToken);
             if (!pt) return;
 
-            const puntoId = explicitPuntoId || getNextPuntoId();
+            const existingIds = [
+              ...points.map((p) => p.puntoId),
+              ...Array.from(fichasCache.keys()),
+              ...importedPoints.map((p) => p.puntoId)
+            ];
+            let maxExistingNum = 0;
+            for (const rawId of existingIds) {
+              if (!rawId) continue;
+              const m = String(rawId).trim().match(/^pt_(\d+)$/i);
+              if (m) {
+                const n = parseInt(m[1], 10);
+                if (n > maxExistingNum) maxExistingNum = n;
+              }
+            }
+            const puntoId = `pt_${String(maxExistingNum + 1).padStart(3, "0")}`;
 
             importedPoints.push({
               id: "pt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
@@ -2961,7 +4140,7 @@
       (async () => {
         try {
           idbInstance = await openArboladoIdb();
-          await loadAllFichasFromIdb();
+          await hydrateAllFromIdb();
         } catch (err) {
           console.error("Error iniciando IndexedDB:", err);
         }
