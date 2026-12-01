@@ -1,0 +1,2912 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="GeoPuntos Arbolado" />
+  <title>GeoPuntos Arbolado — Captura y KML</title>
+
+  <link id="pwa-manifest" rel="manifest" />
+  <link id="apple-icon" rel="apple-touch-icon" />
+
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --bg-surface: #ffffff;
+      --bg-muted: #f1f5f9;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-dark: #1d4ed8;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --warning: #d97706;
+      --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.22), 0 4px 10px -2px rgba(15, 23, 42, 0.1);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #e2e8f0;
+      color: var(--text-main);
+    }
+
+    #map {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      z-index: 1;
+      background: #cbd5e1;
+    }
+
+    .top-bar {
+      position: fixed;
+      top: calc(10px + var(--safe-top));
+      left: 12px;
+      right: 12px;
+      z-index: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .gps-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.94);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      max-width: 72%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .gps-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--warning);
+      box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.25);
+    }
+    .gps-dot.good {
+      background: #22c55e;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.28);
+    }
+    .gps-dot.fair {
+      background: #f59e0b;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28);
+    }
+    .gps-dot.poor, .gps-dot.error {
+      background: #ef4444;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.28);
+    }
+
+    .top-actions {
+      pointer-events: auto;
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(15, 23, 42, 0.94);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      position: relative;
+      transition: transform 0.12s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .badge-count {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--bg-dark);
+    }
+
+    .fab-stack-right {
+      position: fixed;
+      right: 14px;
+      bottom: calc(104px + var(--safe-bottom));
+      z-index: 500;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .fab-secondary {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-main);
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .fab-secondary.active {
+      background: #eff6ff;
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .fab-secondary:active {
+      transform: scale(0.93);
+    }
+
+    .bottom-action-bar {
+      position: fixed;
+      left: 14px;
+      right: 14px;
+      bottom: calc(14px + var(--safe-bottom));
+      z-index: 500;
+      display: flex;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .btn-primary-gps {
+      pointer-events: auto;
+      flex: 1;
+      min-height: 56px;
+      border: none;
+      border-radius: 18px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 12px 28px -4px rgba(37, 99, 235, 0.5);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .btn-primary-gps:active {
+      transform: scale(0.97);
+    }
+
+    .layer-popover {
+      position: fixed;
+      right: 70px;
+      bottom: calc(104px + var(--safe-bottom));
+      z-index: 600;
+      background: var(--bg-surface);
+      border-radius: 16px;
+      padding: 8px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 175px;
+    }
+
+    .layer-popover.open {
+      display: flex;
+    }
+
+    .layer-option {
+      border: none;
+      background: transparent;
+      padding: 10px 12px;
+      border-radius: 10px;
+      text-align: left;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .layer-option.selected {
+      background: #eff6ff;
+      color: var(--accent);
+    }
+
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      z-index: 800;
+      display: none;
+    }
+
+    .backdrop.open {
+      display: block;
+    }
+
+    .backdrop.picking-mode {
+      display: none;
+    }
+
+    .bottom-sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      max-height: 90dvh;
+      background: var(--bg-surface);
+      border-top-left-radius: 24px;
+      border-top-right-radius: 24px;
+      z-index: 900;
+      transform: translateY(100%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), max-height 0.22s ease;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 -10px 35px rgba(15, 23, 42, 0.25);
+      padding-bottom: var(--safe-bottom);
+    }
+
+    .bottom-sheet.open {
+      transform: translateY(0);
+    }
+
+    .bottom-sheet.picking-mode {
+      max-height: 36dvh;
+      border-radius: 22px 22px 0 0;
+    }
+
+    .bottom-sheet.picking-mode .sheet-body > :not(.move-adjust-panel) {
+      display: none;
+    }
+
+    .move-adjust-panel {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      background: #eff6ff;
+      border: 1.5px solid #93c5fd;
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .bottom-sheet.picking-mode .move-adjust-panel {
+      display: flex;
+    }
+
+    .sheet-handle-wrap {
+      padding: 10px 0 4px;
+      display: flex;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .sheet-handle {
+      width: 42px;
+      height: 5px;
+      border-radius: 999px;
+      background: #cbd5e1;
+    }
+
+    .sheet-header {
+      padding: 6px 18px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .sheet-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .close-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: var(--bg-muted);
+      color: var(--text-main);
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sheet-body {
+      padding: 16px 18px 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .input-control, .textarea-control {
+      width: 100%;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 15px;
+      font-family: inherit;
+      color: var(--text-main);
+      background: #fff;
+    }
+
+    .input-control:focus, .textarea-control:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .textarea-control {
+      min-height: 88px;
+      resize: vertical;
+    }
+
+    .voice-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-muted);
+      color: var(--text-main);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .voice-btn.recording {
+      background: #fef2f2;
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .color-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .color-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .color-chip.selected {
+      border-color: var(--text-main);
+      background: var(--bg-muted);
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .coords-box {
+      background: var(--bg-muted);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .coords-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--text-main);
+    }
+
+    .mini-link-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .mini-link-btn.accent-btn {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: var(--accent-dark);
+    }
+
+    .quick-actions-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sheet-footer-btns {
+      display: flex;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .btn {
+      min-height: 46px;
+      border-radius: 14px;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 16px;
+    }
+
+    .btn-save {
+      flex: 1;
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-delete {
+      background: #fef2f2;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+    }
+
+    .btn-outline {
+      background: #fff;
+      color: var(--text-main);
+      border: 1.5px solid var(--border);
+    }
+
+    .btn-danger-solid {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .points-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .point-card {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .point-color-badge {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .point-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .point-name {
+      font-weight: 700;
+      font-size: 15px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .point-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .data-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .data-card-btn {
+      border: 1.5px solid var(--border);
+      background: #fff;
+      border-radius: 14px;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .data-card-btn.wide-card {
+      grid-column: 1 / -1;
+    }
+
+    .data-card-btn.danger-card {
+      border-color: #fecaca;
+      background: #fef2f2;
+      color: var(--danger);
+      grid-column: 1 / -1;
+    }
+
+    .toast {
+      position: fixed;
+      top: calc(64px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      background: rgba(15, 23, 42, 0.94);
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 1100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+      max-width: 90vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .user-location-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #2563eb;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 10px rgba(37, 99, 235, 0.85);
+    }
+
+    .custom-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.45);
+    }
+
+    .custom-pin.moving-active {
+      transform: rotate(-45deg) scale(1.22);
+      box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.35), 0 6px 14px rgba(15, 23, 42, 0.55);
+    }
+
+    .custom-pin-inner {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ffffff;
+    }
+
+    .leaflet-top.leaflet-left {
+      top: calc(58px + var(--safe-top));
+      left: 4px;
+    }
+
+    .ficha-arbolado-box {
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      background: #f8fafc;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ficha-arbolado-toggle {
+      width: 100%;
+      border: none;
+      background: transparent;
+      padding: 0;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    .ficha-arbolado-content {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ficha-arbolado-content.open {
+      display: flex;
+    }
+
+    .ficha-sec-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent-dark);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-top: 4px;
+    }
+
+    .ficha-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .input-compact {
+      padding: 9px 10px;
+      font-size: 13.5px;
+      border-radius: 10px;
+    }
+
+    .review-alert-banner {
+      display: none;
+      background: #fffbeb;
+      border: 1.5px solid #f59e0b;
+      color: #92400e;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      gap: 8px;
+      flex-direction: column;
+    }
+
+    .review-alert-banner.visible {
+      display: flex;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <header class="top-bar">
+    <div id="gpsPill" class="gps-pill" title="Estado del GPS">
+      <span id="gpsDot" class="gps-dot"></span>
+      <span id="gpsText">Iniciando GPS…</span>
+    </div>
+
+    <div class="top-actions">
+      <button id="openListBtn" class="icon-btn" type="button" title="Puntos guardados" aria-label="Puntos guardados">
+        📍
+        <span id="pointsBadge" class="badge-count">0</span>
+      </button>
+      <button id="openDataBtn" class="icon-btn" type="button" title="Exportar, importar o borrar" aria-label="Opciones de datos">
+        ⋮
+      </button>
+    </div>
+  </header>
+
+  <div id="layerPopover" class="layer-popover" role="menu">
+    <button class="layer-option" data-layer="roadmap" type="button">
+      <span>🗺️ Google Callejero</span>
+      <span></span>
+    </button>
+    <button class="layer-option selected" data-layer="satellite" type="button">
+      <span>🛰️ Google Satélite</span>
+      <span>✓</span>
+    </button>
+    <button class="layer-option" data-layer="hybrid" type="button">
+      <span>🌐 Google Híbrido</span>
+      <span></span>
+    </button>
+  </div>
+
+  <div class="fab-stack-right">
+    <button id="layerBtn" class="fab-secondary" type="button" title="Cambiar capa de Google Maps" aria-label="Cambiar capa de mapa">
+      🗂️
+    </button>
+    <button id="followBtn" class="fab-secondary active" type="button" title="Seguir / Centrar en mi ubicación" aria-label="Centrar en mi ubicación">
+      🎯
+    </button>
+  </div>
+
+  <div class="bottom-action-bar">
+    <button id="saveCurrentPosBtn" class="btn-primary-gps" type="button">
+      <span>➕ Guardar punto aquí</span>
+    </button>
+  </div>
+
+  <div id="backdrop" class="backdrop"></div>
+
+  <section id="pointSheet" class="bottom-sheet" aria-label="Ficha del punto">
+    <div class="sheet-handle-wrap" data-close-sheet="pointSheet">
+      <div class="sheet-handle"></div>
+    </div>
+    <div class="sheet-header">
+      <h2 id="pointSheetTitle" class="sheet-title">Nuevo punto</h2>
+      <button class="close-btn" type="button" data-close-sheet="pointSheet" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div id="moveAdjustPanel" class="move-adjust-panel">
+        <div style="font-size:13.5px; font-weight:700; color:#1e3a8a;">
+          ↔️ Arrastra el marcador o toca en el mapa para ajustar su posición exacta
+        </div>
+        <div id="movingCoordsPreview" style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:12px; color:#0f172a;">
+          Lat: -, Lon: -
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button id="cancelMoveBtn" class="btn btn-outline" style="flex:1; min-height:40px; font-size:13px;" type="button">Cancelar</button>
+          <button id="confirmMoveBtn" class="btn btn-save" style="flex:1; min-height:40px; font-size:13px;" type="button">✓ Listo</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="pointNameInput">
+          <span>Nombre del punto</span>
+          <span id="pointIdBadge" style="font-family: ui-monospace, monospace; font-size:11px; color:var(--text-muted);"></span>
+        </label>
+        <input id="pointNameInput" class="input-control" type="text" placeholder="Ej. Arqueta principal, Acceso norte..." maxlength="120" />
+      </div>
+
+      <div class="field-group">
+        <div class="field-label">
+          <label for="pointDescInput">Descripción / Notas</label>
+          <button id="voiceBtn" class="voice-btn" type="button">🎤 Dictar</button>
+        </div>
+        <textarea id="pointDescInput" class="textarea-control" placeholder="Escribe o dicta observaciones..."></textarea>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Color / Categoría</span>
+        <div id="colorRow" class="color-row"></div>
+      </div>
+
+      <div class="ficha-arbolado-box">
+        <button id="toggleFichaArboladoBtn" class="ficha-arbolado-toggle" type="button">
+          <span>🌳 Ficha Arbolado (IndexedDB)</span>
+          <span id="fichaToggleIcon">▼</span>
+        </button>
+
+        <div id="fichaArboladoContent" class="ficha-arbolado-content">
+          <div class="ficha-sec-title">Aviso de revisión (alerta en últimos 7 días)</div>
+          <div class="ficha-grid-2">
+            <div class="field-group">
+              <label class="field-label" for="f_fechaRevision">Fecha revisión</label>
+              <input id="f_fechaRevision" class="input-control input-compact" type="date" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="f_fecha">Fecha ficha</label>
+              <input id="f_fecha" class="input-control input-compact" type="text" placeholder="26/11/2026" />
+            </div>
+          </div>
+
+          <div class="ficha-sec-title">Datos generales</div>
+          <div class="ficha-grid-2">
+            <input id="f_codigoEspecie" class="input-control input-compact" type="text" placeholder="Código especie" />
+            <input id="f_especie" class="input-control input-compact" type="text" placeholder="Especie" />
+            <input id="f_actuacionGeneral" class="input-control input-compact" type="text" placeholder="Actuación (general)" style="grid-column: 1 / -1;" />
+          </div>
+
+          <div class="ficha-sec-title">Características físicas</div>
+          <div class="ficha-grid-2">
+            <input id="f_categoria" class="input-control input-compact" type="text" placeholder="Categoría" />
+            <input id="f_altura" class="input-control input-compact" type="text" placeholder="Altura" />
+            <input id="f_perimetroTronco" class="input-control input-compact" type="text" placeholder="Perímetro tronco" />
+            <input id="f_diametroCopa" class="input-control input-compact" type="text" placeholder="Diámetro copa" />
+            <input id="f_historialEntorno" class="input-control input-compact" type="text" placeholder="Historial del entorno" />
+            <input id="f_estadoFisiologico" class="input-control input-compact" type="text" placeholder="Estado fisiológico" />
+            <input id="f_vitalidad" class="input-control input-compact" type="text" placeholder="Vitalidad" />
+            <input id="f_densidadCopa" class="input-control input-compact" type="text" placeholder="Densidad copa / fotosíntesis" />
+          </div>
+
+          <div class="ficha-sec-title">Desórdenes bióticos y abióticos</div>
+          <div class="ficha-grid-2">
+            <input id="f_desordenesBioticos" class="input-control input-compact" type="text" placeholder="Desórdenes bióticos" />
+            <input id="f_desordenesAbioticos" class="input-control input-compact" type="text" placeholder="Desórdenes abióticos" />
+          </div>
+
+          <div class="ficha-sec-title">Síntomas y signos</div>
+          <div class="ficha-grid-2">
+            <input id="f_sintomas" class="input-control input-compact" type="text" placeholder="Síntomas" />
+            <input id="f_signos" class="input-control input-compact" type="text" placeholder="Signos" />
+          </div>
+
+          <div class="ficha-sec-title">Biomecánica</div>
+          <div class="ficha-grid-2">
+            <input id="f_cuelloRadicular" class="input-control input-compact" type="text" placeholder="Cuello radicular" />
+            <input id="f_tronco" class="input-control input-compact" type="text" placeholder="Tronco" />
+            <input id="f_cruz" class="input-control input-compact" type="text" placeholder="Cruz" />
+            <input id="f_copa" class="input-control input-compact" type="text" placeholder="Copa" />
+          </div>
+
+          <div class="ficha-sec-title">Estática</div>
+          <div class="ficha-grid-2">
+            <input id="f_exposicionViento" class="input-control input-compact" type="text" placeholder="Exposición al viento" />
+            <input id="f_carga" class="input-control input-compact" type="text" placeholder="Carga" />
+            <input id="f_palanca" class="input-control input-compact" type="text" placeholder="Palanca" />
+            <input id="f_excentricidad" class="input-control input-compact" type="text" placeholder="Excentricidad" />
+            <input id="f_inclinacionGrados" class="input-control input-compact" type="text" placeholder="Inclinación - grados" />
+            <input id="f_dinamicaViento" class="input-control input-compact" type="text" placeholder="Dinámica del viento" />
+          </div>
+
+          <div class="ficha-sec-title">Diana</div>
+          <div class="ficha-grid-2">
+            <input id="f_dianasFijas" class="input-control input-compact" type="text" placeholder="Dianas fijas" />
+            <input id="f_dianasMoviles" class="input-control input-compact" type="text" placeholder="Dianas móviles" />
+            <input id="f_dianasMoviles2" class="input-control input-compact" type="text" placeholder="Dianas móviles (2)" />
+            <input id="f_nivelPermanenciaHumana" class="input-control input-compact" type="text" placeholder="Nivel permanencia humana" />
+            <input id="f_frecuenciaPasoHumano" class="input-control input-compact" type="text" placeholder="Frecuencia paso humano" />
+            <input id="f_frecuenciaPasoVehiculos" class="input-control input-compact" type="text" placeholder="Frecuencia paso vehículos" />
+          </div>
+
+          <div class="ficha-sec-title">Datos finales</div>
+          <div class="ficha-grid-2">
+            <input id="f_equipoEmpleado" class="input-control input-compact" type="text" placeholder="Equipo empleado" />
+            <input id="f_evaluacion" class="input-control input-compact" type="text" placeholder="Evaluación" />
+            <input id="f_valoracionRiesgo" class="input-control input-compact" type="text" placeholder="Valoración del riesgo" />
+            <input id="f_actuacionFinal" class="input-control input-compact" type="text" placeholder="Actuación (final)" />
+            <input id="f_prioridad" class="input-control input-compact" type="text" placeholder="Prioridad" />
+            <input id="f_control" class="input-control input-compact" type="text" placeholder="Control" />
+            <input id="f_observaciones" class="input-control input-compact" type="text" placeholder="Observaciones" />
+            <input id="f_especificaciones" class="input-control input-compact" type="text" placeholder="Especificaciones" />
+          </div>
+
+          <div class="ficha-sec-title">Fotos (referencias / notas)</div>
+          <input id="f_fotosNotas" class="input-control input-compact" type="text" placeholder="Nombres o notas de fotos (ej. foto1.jpg, foto2.jpg)" />
+        </div>
+      </div>
+
+      <div class="coords-box">
+        <div class="coords-line">
+          <span id="coordsText">Lat: -, Lon: -</span>
+          <button id="copyCoordsBtn" class="mini-link-btn" type="button">📋 Copiar</button>
+        </div>
+        <div class="quick-actions-row">
+          <button id="movePointModeBtn" class="mini-link-btn accent-btn" type="button">↔️ Mover punto en mapa</button>
+          <a id="gmapsRouteLink" class="mini-link-btn" href="#" target="_blank" rel="noopener">🧭 Cómo llegar</a>
+          <button id="sharePointBtn" class="mini-link-btn" type="button">📤 Compartir</button>
+        </div>
+      </div>
+
+      <div class="sheet-footer-btns">
+        <button id="deletePointBtn" class="btn btn-delete" type="button" style="display:none;">🗑️ Borrar</button>
+        <button id="savePointBtn" class="btn btn-save" type="button">💾 Guardar punto</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="listSheet" class="bottom-sheet" aria-label="Puntos guardados">
+    <div class="sheet-handle-wrap" data-close-sheet="listSheet">
+      <div class="sheet-handle"></div>
+    </div>
+    <div class="sheet-header">
+      <h2 class="sheet-title">Puntos guardados (<span id="listCountLabel">0</span>)</h2>
+      <button class="close-btn" type="button" data-close-sheet="listSheet" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div id="reviewAlertBanner" class="review-alert-banner"></div>
+      <input id="searchPointsInput" class="input-control" type="search" placeholder="🔍 Buscar por nombre o descripción..." />
+      <div id="pointsListContainer" class="points-list"></div>
+    </div>
+  </section>
+
+  <section id="dataSheet" class="bottom-sheet" aria-label="Gestión de datos">
+    <div class="sheet-handle-wrap" data-close-sheet="dataSheet">
+      <div class="sheet-handle"></div>
+    </div>
+    <div class="sheet-header">
+      <h2 class="sheet-title">Datos, KML y respaldo</h2>
+      <button class="close-btn" type="button" data-close-sheet="dataSheet" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="data-grid">
+        <button id="exportKmlBtn" class="data-card-btn wide-card" type="button">
+          <span style="font-size:22px;">🌍</span>
+          <span>Exportar KML</span>
+        </button>
+        <label class="data-card-btn wide-card" style="cursor:pointer;">
+          <span style="font-size:22px;">📥</span>
+          <span>Importar KML</span>
+          <input id="importFileInput" type="file" accept=".kml,application/vnd.google-earth.kml+xml" hidden />
+        </label>
+        <button id="exportBundleBtn" class="data-card-btn" type="button">
+          <span style="font-size:20px;">📦</span>
+          <span>Exportar Paquete</span>
+        </button>
+        <label class="data-card-btn" style="cursor:pointer;">
+          <span style="font-size:20px;">📂</span>
+          <span>Importar Paquete</span>
+          <input id="importBundleInput" type="file" accept=".json,application/json" hidden />
+        </label>
+        <button id="clearAllBtn" class="data-card-btn danger-card" type="button">
+          <span>⚠️ Borrar todos los puntos</span>
+        </button>
+      </div>
+
+      <div id="confirmClearBox" style="display:none; background:#fef2f2; border:1px solid #fecaca; border-radius:14px; padding:14px; flex-direction:column; gap:10px;">
+        <div style="font-size:13.5px; font-weight:700; color:#991b1b;">
+          ¿Seguro que deseas eliminar TODOS los puntos y fichas guardados? Esta acción no se puede deshacer.
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button id="cancelClearBtn" class="btn btn-outline" style="flex:1; min-height:40px; font-size:13px;" type="button">Cancelar</button>
+          <button id="confirmClearBtn" class="btn btn-danger-solid" style="flex:1; min-height:40px; font-size:13px;" type="button">Sí, borrar todo</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "geopgps_arbolado_points_v1";
+      const SHAPES_STORAGE_KEY = "geopgps_arbolado_shapes_v1";
+      const LAYER_KEY = "geopgps_arbolado_layer_v1";
+      const IDB_NAME = "geopgps_arbolado_fichas_db";
+      const IDB_VERSION = 1;
+      const IDB_STORE = "fichas_arbolado";
+
+      const CATEGORIES = [
+        { id: "red", label: "Rojo", color: "#ef4444", kmlColor: "ff4444ef" },
+        { id: "blue", label: "Azul", color: "#2563eb", kmlColor: "ffeb6325" },
+        { id: "green", label: "Verde", color: "#16a34a", kmlColor: "ff4aa316" },
+        { id: "amber", label: "Ámbar", color: "#d97706", kmlColor: "ff0677d9" },
+        { id: "purple", label: "Morado", color: "#7c3aed", kmlColor: "ffed3a7c" }
+      ];
+
+      function generatePngIcon(size) {
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext("2d");
+
+        // Fondo oscuro de app
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, 0, size, size);
+
+        // Sutil anillo o halo de fondo
+        const grad = ctx.createRadialGradient(
+          size * 0.5, size * 0.44, size * 0.05,
+          size * 0.5, size * 0.5, size * 0.52
+        );
+        grad.addColorStop(0, "rgba(34, 197, 94, 0.22)");
+        grad.addColorStop(1, "rgba(15, 23, 42, 0)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+
+        const cx = size * 0.5;
+
+        // Tronco del árbol
+        const trunkW = size * 0.12;
+        const trunkH = size * 0.24;
+        const trunkX = cx - trunkW * 0.5;
+        const trunkY = size * 0.57;
+
+        ctx.fillStyle = "#92400e";
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(trunkX, trunkY, trunkW, trunkH, size * 0.025);
+        } else {
+          ctx.rect(trunkX, trunkY, trunkW, trunkH);
+        }
+        ctx.fill();
+
+        // Pequeña sombra lateral en el tronco
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(cx, trunkY, trunkW * 0.5, trunkH);
+
+        // Copa frondosa del árbol (3 masas superpuestas en tonos verdes)
+        // Copa trasera izquierda
+        ctx.fillStyle = "#15803d";
+        ctx.beginPath();
+        ctx.arc(cx - size * 0.17, size * 0.44, size * 0.17, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Copa trasera derecha
+        ctx.fillStyle = "#166534";
+        ctx.beginPath();
+        ctx.arc(cx + size * 0.17, size * 0.45, size * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Copa principal superior y central
+        ctx.fillStyle = "#22c55e";
+        ctx.beginPath();
+        ctx.arc(cx, size * 0.34, size * 0.20, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Copa frontal inferior redondeada
+        ctx.fillStyle = "#16a34a";
+        ctx.beginPath();
+        ctx.arc(cx, size * 0.47, size * 0.19, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Brillo suave en la parte superior de la copa
+        ctx.fillStyle = "rgba(187, 247, 208, 0.32)";
+        ctx.beginPath();
+        ctx.arc(cx - size * 0.06, size * 0.27, size * 0.08, 0, Math.PI * 2);
+        ctx.fill();
+
+        return c.toDataURL("image/png");
+      }
+
+      const icon192 = generatePngIcon(192);
+      const icon512 = generatePngIcon(512);
+      document.getElementById("apple-icon").href = icon512;
+
+      const favicon = document.createElement("link");
+      favicon.rel = "icon";
+      favicon.type = "image/png";
+      favicon.href = icon192;
+      document.head.appendChild(favicon);
+
+      const manifestObj = {
+        name: "GeoPuntos Arbolado",
+        short_name: "GeoArbolado",
+        start_url: window.location.href,
+        display: "minimal-ui",
+        background_color: "#e2e8f0",
+        theme_color: "#0f172a",
+        icons: [
+          { src: icon192, sizes: "192x192", type: "image/png" },
+          { src: icon512, sizes: "512x512", type: "image/png" }
+        ]
+      };
+      document.getElementById("pwa-manifest").href =
+        "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifestObj));
+
+      /* --- IndexedDB para fichas de arbolado vinculadas por puntoId --- */
+      let idbInstance = null;
+      const fichasCache = new Map();
+
+      function openArboladoIdb() {
+        return new Promise((resolve, reject) => {
+          if (!("indexedDB" in window)) {
+            reject(new Error("IndexedDB no disponible"));
+            return;
+          }
+          const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+          req.onupgradeneeded = (ev) => {
+            const db = ev.target.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) {
+              const store = db.createObjectStore(IDB_STORE, { keyPath: "puntoId" });
+              store.createIndex("by_fechaRevision", "fechaRevision", { unique: false });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function createEmptyFicha(puntoId, lat = null, lng = null, alt = null) {
+        return {
+          puntoId,
+          fechaRevision: "",
+          coords: { lat, lng, alt },
+          datosGenerales: {
+            codigoEspecie: "",
+            especie: "",
+            fecha: "",
+            actuacion: ""
+          },
+          caracteristicasFisicas: {
+            categoria: "",
+            altura: "",
+            perimetroTronco: "",
+            diametroCopa: "",
+            historialEntorno: "",
+            estadoFisiologico: "",
+            vitalidad: "",
+            densidadCopaCapacidadFotosintetica: ""
+          },
+          desordenesBioticosAbioticos: {
+            desordenesBioticos: "",
+            desordenesAbioticos: ""
+          },
+          sintomasSignos: {
+            sintomas: "",
+            signos: ""
+          },
+          biomecanica: {
+            cuelloRadicular: "",
+            tronco: "",
+            cruz: "",
+            copa: ""
+          },
+          estatica: {
+            exposicionViento: "",
+            carga: "",
+            palanca: "",
+            excentricidad: "",
+            inclinacionGrados: "",
+            dinamicaViento: ""
+          },
+          diana: {
+            dianasFijas: "",
+            dianasMoviles: "",
+            dianasMoviles2: "",
+            nivelPermanenciaHumana: "",
+            frecuenciaPasoHumano: "",
+            frecuenciaPasoVehiculos: ""
+          },
+          datosFinales: {
+            equipoEmpleado: "",
+            evaluacion: "",
+            valoracionRiesgo: "",
+            actuacion: "",
+            prioridad: "",
+            control: "",
+            observaciones: "",
+            especificaciones: ""
+          },
+          fotosNotas: "",
+          updatedAt: new Date().toISOString()
+        };
+      }
+
+      async function putFichaToIdb(ficha) {
+        if (!ficha || !ficha.puntoId) return;
+        fichasCache.set(ficha.puntoId, ficha);
+        if (!idbInstance) return;
+        await new Promise((resolve, reject) => {
+          const tx = idbInstance.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).put(ficha);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      }
+
+      async function deleteFichaFromIdb(puntoId) {
+        if (!puntoId) return;
+        fichasCache.delete(puntoId);
+        if (!idbInstance) return;
+        await new Promise((resolve, reject) => {
+          const tx = idbInstance.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).delete(puntoId);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      }
+
+      async function clearFichasFromIdb() {
+        fichasCache.clear();
+        if (!idbInstance) return;
+        await new Promise((resolve, reject) => {
+          const tx = idbInstance.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).clear();
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      }
+
+      async function loadAllFichasFromIdb() {
+        if (!idbInstance) return [];
+        const list = await new Promise((resolve, reject) => {
+          const tx = idbInstance.transaction(IDB_STORE, "readonly");
+          const req = tx.objectStore(IDB_STORE).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+        fichasCache.clear();
+        list.forEach((item) => {
+          if (item && item.puntoId) fichasCache.set(item.puntoId, item);
+        });
+        return list;
+      }
+
+      function fillFichaInputs(ficha) {
+        const f = ficha || createEmptyFicha("");
+        document.getElementById("f_fechaRevision").value = f.fechaRevision || "";
+        document.getElementById("f_fecha").value = f.datosGenerales?.fecha || "";
+        document.getElementById("f_codigoEspecie").value = f.datosGenerales?.codigoEspecie || "";
+        document.getElementById("f_especie").value = f.datosGenerales?.especie || "";
+        document.getElementById("f_actuacionGeneral").value = f.datosGenerales?.actuacion || "";
+
+        document.getElementById("f_categoria").value = f.caracteristicasFisicas?.categoria || "";
+        document.getElementById("f_altura").value = f.caracteristicasFisicas?.altura || "";
+        document.getElementById("f_perimetroTronco").value = f.caracteristicasFisicas?.perimetroTronco || "";
+        document.getElementById("f_diametroCopa").value = f.caracteristicasFisicas?.diametroCopa || "";
+        document.getElementById("f_historialEntorno").value = f.caracteristicasFisicas?.historialEntorno || "";
+        document.getElementById("f_estadoFisiologico").value = f.caracteristicasFisicas?.estadoFisiologico || "";
+        document.getElementById("f_vitalidad").value = f.caracteristicasFisicas?.vitalidad || "";
+        document.getElementById("f_densidadCopa").value = f.caracteristicasFisicas?.densidadCopaCapacidadFotosintetica || "";
+
+        document.getElementById("f_desordenesBioticos").value = f.desordenesBioticosAbioticos?.desordenesBioticos || "";
+        document.getElementById("f_desordenesAbioticos").value = f.desordenesBioticosAbioticos?.desordenesAbioticos || "";
+
+        document.getElementById("f_sintomas").value = f.sintomasSignos?.sintomas || "";
+        document.getElementById("f_signos").value = f.sintomasSignos?.signos || "";
+
+        document.getElementById("f_cuelloRadicular").value = f.biomecanica?.cuelloRadicular || "";
+        document.getElementById("f_tronco").value = f.biomecanica?.tronco || "";
+        document.getElementById("f_cruz").value = f.biomecanica?.cruz || "";
+        document.getElementById("f_copa").value = f.biomecanica?.copa || "";
+
+        document.getElementById("f_exposicionViento").value = f.estatica?.exposicionViento || "";
+        document.getElementById("f_carga").value = f.estatica?.carga || "";
+        document.getElementById("f_palanca").value = f.estatica?.palanca || "";
+        document.getElementById("f_excentricidad").value = f.estatica?.excentricidad || "";
+        document.getElementById("f_inclinacionGrados").value = f.estatica?.inclinacionGrados || "";
+        document.getElementById("f_dinamicaViento").value = f.estatica?.dinamicaViento || "";
+
+        document.getElementById("f_dianasFijas").value = f.diana?.dianasFijas || "";
+        document.getElementById("f_dianasMoviles").value = f.diana?.dianasMoviles || "";
+        document.getElementById("f_dianasMoviles2").value = f.diana?.dianasMoviles2 || "";
+        document.getElementById("f_nivelPermanenciaHumana").value = f.diana?.nivelPermanenciaHumana || "";
+        document.getElementById("f_frecuenciaPasoHumano").value = f.diana?.frecuenciaPasoHumano || "";
+        document.getElementById("f_frecuenciaPasoVehiculos").value = f.diana?.frecuenciaPasoVehiculos || "";
+
+        document.getElementById("f_equipoEmpleado").value = f.datosFinales?.equipoEmpleado || "";
+        document.getElementById("f_evaluacion").value = f.datosFinales?.evaluacion || "";
+        document.getElementById("f_valoracionRiesgo").value = f.datosFinales?.valoracionRiesgo || "";
+        document.getElementById("f_actuacionFinal").value = f.datosFinales?.actuacion || "";
+        document.getElementById("f_prioridad").value = f.datosFinales?.prioridad || "";
+        document.getElementById("f_control").value = f.datosFinales?.control || "";
+        document.getElementById("f_observaciones").value = f.datosFinales?.observaciones || "";
+        document.getElementById("f_especificaciones").value = f.datosFinales?.especificaciones || "";
+
+        document.getElementById("f_fotosNotas").value = f.fotosNotas || "";
+      }
+
+      function readFichaFromInputs(puntoId, lat, lng, alt) {
+        return {
+          puntoId,
+          fechaRevision: document.getElementById("f_fechaRevision").value.trim(),
+          coords: { lat, lng, alt },
+          datosGenerales: {
+            codigoEspecie: document.getElementById("f_codigoEspecie").value.trim(),
+            especie: document.getElementById("f_especie").value.trim(),
+            fecha: document.getElementById("f_fecha").value.trim(),
+            actuacion: document.getElementById("f_actuacionGeneral").value.trim()
+          },
+          caracteristicasFisicas: {
+            categoria: document.getElementById("f_categoria").value.trim(),
+            altura: document.getElementById("f_altura").value.trim(),
+            perimetroTronco: document.getElementById("f_perimetroTronco").value.trim(),
+            diametroCopa: document.getElementById("f_diametroCopa").value.trim(),
+            historialEntorno: document.getElementById("f_historialEntorno").value.trim(),
+            estadoFisiologico: document.getElementById("f_estadoFisiologico").value.trim(),
+            vitalidad: document.getElementById("f_vitalidad").value.trim(),
+            densidadCopaCapacidadFotosintetica: document.getElementById("f_densidadCopa").value.trim()
+          },
+          desordenesBioticosAbioticos: {
+            desordenesBioticos: document.getElementById("f_desordenesBioticos").value.trim(),
+            desordenesAbioticos: document.getElementById("f_desordenesAbioticos").value.trim()
+          },
+          sintomasSignos: {
+            sintomas: document.getElementById("f_sintomas").value.trim(),
+            signos: document.getElementById("f_signos").value.trim()
+          },
+          biomecanica: {
+            cuelloRadicular: document.getElementById("f_cuelloRadicular").value.trim(),
+            tronco: document.getElementById("f_tronco").value.trim(),
+            cruz: document.getElementById("f_cruz").value.trim(),
+            copa: document.getElementById("f_copa").value.trim()
+          },
+          estatica: {
+            exposicionViento: document.getElementById("f_exposicionViento").value.trim(),
+            carga: document.getElementById("f_carga").value.trim(),
+            palanca: document.getElementById("f_palanca").value.trim(),
+            excentricidad: document.getElementById("f_excentricidad").value.trim(),
+            inclinacionGrados: document.getElementById("f_inclinacionGrados").value.trim(),
+            dinamicaViento: document.getElementById("f_dinamicaViento").value.trim()
+          },
+          diana: {
+            dianasFijas: document.getElementById("f_dianasFijas").value.trim(),
+            dianasMoviles: document.getElementById("f_dianasMoviles").value.trim(),
+            dianasMoviles2: document.getElementById("f_dianasMoviles2").value.trim(),
+            nivelPermanenciaHumana: document.getElementById("f_nivelPermanenciaHumana").value.trim(),
+            frecuenciaPasoHumano: document.getElementById("f_frecuenciaPasoHumano").value.trim(),
+            frecuenciaPasoVehiculos: document.getElementById("f_frecuenciaPasoVehiculos").value.trim()
+          },
+          datosFinales: {
+            equipoEmpleado: document.getElementById("f_equipoEmpleado").value.trim(),
+            evaluacion: document.getElementById("f_evaluacion").value.trim(),
+            valoracionRiesgo: document.getElementById("f_valoracionRiesgo").value.trim(),
+            actuacion: document.getElementById("f_actuacionFinal").value.trim(),
+            prioridad: document.getElementById("f_prioridad").value.trim(),
+            control: document.getElementById("f_control").value.trim(),
+            observaciones: document.getElementById("f_observaciones").value.trim(),
+            especificaciones: document.getElementById("f_especificaciones").value.trim()
+          },
+          fotosNotas: document.getElementById("f_fotosNotas").value.trim(),
+          updatedAt: new Date().toISOString()
+        };
+      }
+
+      document.getElementById("toggleFichaArboladoBtn").addEventListener("click", () => {
+        const content = document.getElementById("fichaArboladoContent");
+        const icon = document.getElementById("fichaToggleIcon");
+        const isOpen = content.classList.toggle("open");
+        icon.textContent = isOpen ? "▲" : "▼";
+      });
+
+      /* --- Alerta de revisión en los últimos 7 días al abrir la app --- */
+      function diffDaysFromToday(dateStr) {
+        if (!dateStr) return null;
+        const m = String(dateStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        let target;
+        if (m) {
+          target = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+        } else {
+          const parsed = new Date(dateStr);
+          if (Number.isNaN(parsed.getTime())) return null;
+          target = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+        }
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        return Math.round((target - today) / 86400000);
+      }
+
+      function checkUpcomingReviewAlerts() {
+        const upcoming = [];
+        for (const ficha of fichasCache.values()) {
+          if (!ficha || !ficha.fechaRevision) continue;
+          const days = diffDaysFromToday(ficha.fechaRevision);
+          if (days !== null && days >= 0 && days <= 7) {
+            const pt = points.find((p) => p.puntoId === ficha.puntoId || p.id === ficha.puntoId);
+            upcoming.push({
+              puntoId: ficha.puntoId,
+              name: (pt && pt.name) || ficha.puntoId,
+              days
+            });
+          }
+        }
+        upcoming.sort((a, b) => a.days - b.days);
+
+        const banner = document.getElementById("reviewAlertBanner");
+        if (!upcoming.length) {
+          banner.classList.remove("visible");
+          banner.innerHTML = "";
+          return;
+        }
+
+        const itemsHtml = upcoming
+          .map((u) => {
+            const when = u.days === 0 ? "hoy" : u.days === 1 ? "en 1 día" : `en ${u.days} días`;
+            return `<div>• <strong>${escapeHtml(u.name)}</strong> (${escapeHtml(u.puntoId)}): revisión ${when}</div>`;
+          })
+          .join("");
+
+        banner.innerHTML = `<div>⏰ Revisiones próximas (≤ 7 días):</div>${itemsHtml}`;
+        banner.classList.add("visible");
+        showToast(`⏰ ${upcoming.length} revisión(es) en los próximos 7 días`);
+      }
+
+      /* --- IDs autonuméricos estables y detección de duplicados --- */
+      function getNextPuntoId() {
+        let maxNum = 0;
+        const allIds = [
+          ...points.map((p) => p.puntoId),
+          ...Array.from(fichasCache.keys())
+        ];
+        for (const rawId of allIds) {
+          if (!rawId) continue;
+          const m = String(rawId).trim().match(/^pt_(\d+)$/i);
+          if (m) {
+            const n = parseInt(m[1], 10);
+            if (n > maxNum) maxNum = n;
+          }
+        }
+        return `pt_${String(maxNum + 1).padStart(3, "0")}`;
+      }
+
+      function getNextAutoPointNumber() {
+        let maxNum = 0;
+        for (const pt of points) {
+          const m = String(pt.name || "").trim().match(/^Punto\s+(\d+)(?:\s+-.*)?$/i);
+          if (m) {
+            const n = parseInt(m[1], 10);
+            if (n > maxNum) maxNum = n;
+          }
+        }
+        return maxNum + 1;
+      }
+
+      function isDuplicatePoint(candidateLat, candidateLng, candidatePuntoId, existingList) {
+        const eps = 1e-5;
+        return existingList.some((existing) => {
+          const sameId = candidatePuntoId && existing.puntoId && existing.puntoId === candidatePuntoId;
+          const sameCoord =
+            Math.abs(existing.lat - candidateLat) <= eps &&
+            Math.abs(existing.lng - candidateLng) <= eps;
+          return sameId || sameCoord;
+        });
+      }
+
+      function ensurePointHasStableId(pt) {
+        if (!pt.puntoId) {
+          pt.puntoId = getNextPuntoId();
+        }
+        return pt;
+      }
+
+      let points = loadPoints().map(ensurePointHasStableId);
+      let importedShapes = loadShapes();
+      let currentUserPos = null;
+      let followUser = true;
+      let activeEditingId = null;
+      let activePuntoId = null;
+      let draftCoords = null;
+      let draftColor = CATEGORIES[0].id;
+      let isMovingDraftPoint = false;
+      let moveSnapshotCoords = null;
+      let tempPreviewMarker = null;
+      const leafletMarkers = new Map();
+      const importedShapeLayerGroup = L.featureGroup();
+
+      const map = L.map("map", {
+        center: [37.7717, -1.5008],
+        zoom: 15,
+        zoomControl: true
+      });
+
+      importedShapeLayerGroup.addTo(map);
+
+      const googleLayers = {
+        roadmap: L.tileLayer("https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", {
+          subdomains: ["0", "1", "2", "3"],
+          maxZoom: 21,
+          attribution: "&copy; Google Maps"
+        }),
+        satellite: L.tileLayer("https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}", {
+          subdomains: ["0", "1", "2", "3"],
+          maxZoom: 21,
+          attribution: "&copy; Google Maps"
+        }),
+        hybrid: L.tileLayer("https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
+          subdomains: ["0", "1", "2", "3"],
+          maxZoom: 21,
+          attribution: "&copy; Google Maps"
+        })
+      };
+
+      const savedLayerKey = localStorage.getItem(LAYER_KEY) || "satellite";
+      let activeLayerKey = googleLayers[savedLayerKey] ? savedLayerKey : "satellite";
+      googleLayers[activeLayerKey].addTo(map);
+      updateLayerUi();
+
+      const userMarker = L.marker([0, 0], {
+        icon: L.divIcon({
+          className: "",
+          html: '<div class="user-location-dot"></div>',
+          iconSize: [16, 16],
+          iconAnchor: [8, 8]
+        }),
+        interactive: false,
+        zIndexOffset: 800
+      });
+
+      const userAccuracyCircle = L.circle([0, 0], {
+        radius: 0,
+        color: "#2563eb",
+        weight: 1.5,
+        fillColor: "#3b82f6",
+        fillOpacity: 0.14,
+        interactive: false
+      });
+
+      const gpsDot = document.getElementById("gpsDot");
+      const gpsText = document.getElementById("gpsText");
+      const pointsBadge = document.getElementById("pointsBadge");
+      const followBtn = document.getElementById("followBtn");
+      const layerBtn = document.getElementById("layerBtn");
+      const layerPopover = document.getElementById("layerPopover");
+      const backdrop = document.getElementById("backdrop");
+      const pointSheet = document.getElementById("pointSheet");
+      const movingCoordsPreview = document.getElementById("movingCoordsPreview");
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const toast = document.getElementById("toast");
+        toast.textContent = msg;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+      }
+
+      function loadPoints() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed.filter((p) => p && typeof p.lat === "number" && typeof p.lng === "number") : [];
+        } catch (err) {
+          console.error("Error leyendo localStorage:", err);
+          return [];
+        }
+      }
+
+      function savePoints() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(points));
+          updateBadge();
+          return true;
+        } catch (err) {
+          console.error("Error guardando en localStorage:", err);
+          showToast("⚠️ Espacio local lleno: exporta a KML o borra puntos");
+          return false;
+        }
+      }
+
+      function loadShapes() {
+        try {
+          const raw = localStorage.getItem(SHAPES_STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed)
+            ? parsed.filter((s) => s && (s.type === "LineString" || s.type === "Polygon") && Array.isArray(s.coords))
+            : [];
+        } catch (err) {
+          console.error("Error leyendo geometrías KML:", err);
+          return [];
+        }
+      }
+
+      function saveShapes() {
+        try {
+          localStorage.setItem(SHAPES_STORAGE_KEY, JSON.stringify(importedShapes));
+          return true;
+        } catch (err) {
+          console.error("Error guardando geometrías KML:", err);
+          showToast("⚠️ Espacio local lleno al guardar rutas/polígonos");
+          return false;
+        }
+      }
+
+      function updateBadge() {
+        pointsBadge.textContent = String(points.length);
+        document.getElementById("listCountLabel").textContent = String(points.length);
+      }
+
+      function getCategory(id) {
+        return CATEGORIES.find((c) => c.id === id) || CATEGORIES[0];
+      }
+
+      const colorRow = document.getElementById("colorRow");
+      CATEGORIES.forEach((cat) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "color-chip";
+        btn.dataset.colorId = cat.id;
+        btn.innerHTML = `<span class="swatch" style="background:${cat.color}"></span><span>${cat.label}</span>`;
+        btn.addEventListener("click", () => {
+          draftColor = cat.id;
+          refreshColorChips();
+          if (tempPreviewMarker) {
+            tempPreviewMarker.setIcon(createPointIcon(draftColor, true));
+          }
+        });
+        colorRow.appendChild(btn);
+      });
+
+      function refreshColorChips() {
+        colorRow.querySelectorAll(".color-chip").forEach((el) => {
+          el.classList.toggle("selected", el.dataset.colorId === draftColor);
+        });
+      }
+
+      function createPointIcon(colorId, highlighted = false) {
+        const cat = getCategory(colorId);
+        return L.divIcon({
+          className: "",
+          html: `<div class="custom-pin ${highlighted ? "moving-active" : ""}" style="background:${cat.color}"><div class="custom-pin-inner"></div></div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 28]
+        });
+      }
+
+      function removeTempPreviewMarker() {
+        if (tempPreviewMarker) {
+          map.removeLayer(tempPreviewMarker);
+          tempPreviewMarker = null;
+        }
+      }
+
+      function applyDraftPosition(lat, lng, showNotice = false) {
+        draftCoords = {
+          ...draftCoords,
+          lat: Number(lat.toFixed(7)),
+          lng: Number(lng.toFixed(7))
+        };
+        updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
+        if (movingCoordsPreview) {
+          movingCoordsPreview.textContent = `Lat: ${draftCoords.lat.toFixed(6)}, Lon: ${draftCoords.lng.toFixed(6)}`;
+        }
+        if (tempPreviewMarker) {
+          tempPreviewMarker.setLatLng([draftCoords.lat, draftCoords.lng]);
+        }
+        if (showNotice) {
+          showToast("📍 Posición actualizada");
+        }
+      }
+
+      function enterMovePointMode() {
+        if (!draftCoords) return;
+        isMovingDraftPoint = true;
+        moveSnapshotCoords = { ...draftCoords };
+        followUser = false;
+        followBtn.classList.remove("active");
+
+        pointSheet.classList.add("picking-mode");
+        backdrop.classList.add("picking-mode");
+        movingCoordsPreview.textContent = `Lat: ${draftCoords.lat.toFixed(6)}, Lon: ${draftCoords.lng.toFixed(6)}`;
+
+        if (activeEditingId && leafletMarkers.has(activeEditingId)) {
+          map.removeLayer(leafletMarkers.get(activeEditingId));
+        }
+
+        removeTempPreviewMarker();
+        tempPreviewMarker = L.marker([draftCoords.lat, draftCoords.lng], {
+          icon: createPointIcon(draftColor, true),
+          draggable: true,
+          zIndexOffset: 900
+        }).addTo(map);
+        if (tempPreviewMarker.dragging) {
+          tempPreviewMarker.dragging.enable();
+        }
+
+        tempPreviewMarker.on("drag", () => {
+          const p = tempPreviewMarker.getLatLng();
+          applyDraftPosition(p.lat, p.lng, false);
+        });
+
+        tempPreviewMarker.on("dragend", () => {
+          const p = tempPreviewMarker.getLatLng();
+          applyDraftPosition(p.lat, p.lng, true);
+        });
+
+        map.setView([draftCoords.lat, draftCoords.lng], Math.max(map.getZoom(), 17), { animate: false });
+        showToast("Arrastra el marcador o toca en el mapa");
+      }
+
+      function exitMovePointMode(keepChanges) {
+        if (!isMovingDraftPoint) return;
+        isMovingDraftPoint = false;
+        pointSheet.classList.remove("picking-mode");
+        backdrop.classList.remove("picking-mode");
+
+        if (!keepChanges && moveSnapshotCoords) {
+          draftCoords = { ...moveSnapshotCoords };
+          updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
+        }
+        moveSnapshotCoords = null;
+        removeTempPreviewMarker();
+
+        if (activeEditingId && leafletMarkers.has(activeEditingId)) {
+          const m = leafletMarkers.get(activeEditingId);
+          if (m.dragging) {
+            m.dragging.disable();
+          }
+          m.setLatLng([draftCoords.lat, draftCoords.lng]).addTo(map);
+        }
+      }
+
+      function renderAllMarkers() {
+        try {
+          leafletMarkers.forEach((marker) => map.removeLayer(marker));
+          leafletMarkers.clear();
+
+          points.forEach((pt) => {
+            if (!pt || typeof pt.lat !== "number" || typeof pt.lng !== "number") return;
+            const marker = L.marker([pt.lat, pt.lng], {
+              icon: createPointIcon(pt.color),
+              draggable: false,
+              title: pt.name || "Punto"
+            }).addTo(map);
+            if (marker.dragging) {
+              marker.dragging.disable();
+            }
+
+            marker.on("click", () => {
+              if (isMovingDraftPoint) return;
+              openPointSheetForEdit(pt.id);
+            });
+
+            leafletMarkers.set(pt.id, marker);
+          });
+
+          updateBadge();
+        } catch (err) {
+          console.error("Error renderizando marcadores:", err);
+        }
+      }
+
+      function renderImportedShapes() {
+        importedShapeLayerGroup.clearLayers();
+        if (!Array.isArray(importedShapes) || !importedShapes.length) return;
+
+        importedShapes.forEach((shape) => {
+          if (!Array.isArray(shape.coords) || shape.coords.length < 2) return;
+          let layer = null;
+
+          if (shape.type === "Polygon" && shape.coords.length >= 3) {
+            layer = L.polygon(shape.coords, {
+              color: shape.color || "#2563eb",
+              weight: 3,
+              opacity: 0.9,
+              fillColor: shape.fillColor || "#3b82f6",
+              fillOpacity: 0.25
+            });
+          } else if (shape.type === "LineString") {
+            layer = L.polyline(shape.coords, {
+              color: shape.color || "#f97316",
+              weight: 4,
+              opacity: 0.9
+            });
+          }
+
+          if (layer) {
+            const popupParts = [];
+            if (shape.name) popupParts.push(`<strong>${escapeHtml(shape.name)}</strong>`);
+            if (shape.description) popupParts.push(`<div>${escapeHtml(shape.description)}</div>`);
+            if (popupParts.length) {
+              layer.bindPopup(popupParts.join(""));
+            }
+            importedShapeLayerGroup.addLayer(layer);
+          }
+        });
+      }
+
+      if ("geolocation" in navigator) {
+        navigator.geolocation.watchPosition(
+          (pos) => {
+            const { latitude, longitude, altitude, accuracy } = pos.coords;
+            currentUserPos = {
+              lat: Number(latitude.toFixed(7)),
+              lng: Number(longitude.toFixed(7)),
+              alt: altitude !== null && !Number.isNaN(altitude) ? Number(altitude.toFixed(1)) : null,
+              accuracy: Math.round(accuracy || 0),
+              timestamp: pos.timestamp
+            };
+
+            const latLng = [currentUserPos.lat, currentUserPos.lng];
+            if (!map.hasLayer(userMarker)) userMarker.addTo(map);
+            if (!map.hasLayer(userAccuracyCircle)) userAccuracyCircle.addTo(map);
+
+            userMarker.setLatLng(latLng);
+            userAccuracyCircle.setLatLng(latLng).setRadius(currentUserPos.accuracy);
+
+            const acc = currentUserPos.accuracy;
+            gpsDot.className = "gps-dot";
+            if (acc <= 15) {
+              gpsDot.classList.add("good");
+            } else if (acc <= 40) {
+              gpsDot.classList.add("fair");
+            } else {
+              gpsDot.classList.add("poor");
+            }
+
+            const altStr = currentUserPos.alt !== null ? ` · Alt ${currentUserPos.alt}m` : "";
+            gpsText.textContent = `GPS ±${acc}m${altStr}`;
+
+            if (followUser && !isMovingDraftPoint) {
+              map.setView(latLng, Math.max(map.getZoom(), 16), { animate: false });
+            }
+          },
+          (err) => {
+            gpsDot.className = "gps-dot error";
+            const msgMap = {
+              1: "GPS: permiso denegado",
+              2: "GPS: señal no disponible",
+              3: "GPS: tiempo agotado"
+            };
+            gpsText.textContent = msgMap[err.code] || "GPS: error";
+          },
+          {
+            enableHighAccuracy: true,
+            maximumAge: 2000,
+            timeout: 15000
+          }
+        );
+      } else {
+        gpsDot.className = "gps-dot error";
+        gpsText.textContent = "Geolocalización no soportada";
+      }
+
+      map.on("dragstart", () => {
+        if (followUser) {
+          followUser = false;
+          followBtn.classList.remove("active");
+        }
+      });
+
+      map.on("click", (e) => {
+        if (!isMovingDraftPoint) return;
+        applyDraftPosition(e.latlng.lat, e.latlng.lng, true);
+      });
+
+      map.on("contextmenu", (e) => {
+        L.DomEvent.preventDefault(e);
+        if (isMovingDraftPoint) {
+          applyDraftPosition(e.latlng.lat, e.latlng.lng, true);
+          return;
+        }
+        openPointSheetForNew(e.latlng.lat, e.latlng.lng, null);
+      });
+
+      let touchPressTimer = null;
+      map.getContainer().addEventListener(
+        "touchstart",
+        (e) => {
+          if (isMovingDraftPoint || e.touches.length !== 1) return;
+          const touch = e.touches[0];
+          touchPressTimer = setTimeout(() => {
+            const rect = map.getContainer().getBoundingClientRect();
+            const pointPx = L.point(touch.clientX - rect.left, touch.clientY - rect.top);
+            const latlng = map.containerPointToLatLng(pointPx);
+            openPointSheetForNew(latlng.lat, latlng.lng, null);
+          }, 650);
+        },
+        { passive: true }
+      );
+
+      ["touchend", "touchmove", "touchcancel"].forEach((evName) => {
+        map.getContainer().addEventListener(evName, () => clearTimeout(touchPressTimer), { passive: true });
+      });
+
+      function requestFreshLocation() {
+        if (!("geolocation" in navigator)) return;
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const { latitude, longitude, altitude, accuracy } = pos.coords;
+            currentUserPos = {
+              lat: Number(latitude.toFixed(7)),
+              lng: Number(longitude.toFixed(7)),
+              alt: altitude !== null && !Number.isNaN(altitude) ? Number(altitude.toFixed(1)) : null,
+              accuracy: Math.round(accuracy || 0),
+              timestamp: pos.timestamp
+            };
+
+            const latLng = [currentUserPos.lat, currentUserPos.lng];
+            if (!map.hasLayer(userMarker)) userMarker.addTo(map);
+            if (!map.hasLayer(userAccuracyCircle)) userAccuracyCircle.addTo(map);
+
+            userMarker.setLatLng(latLng);
+            userAccuracyCircle.setLatLng(latLng).setRadius(currentUserPos.accuracy);
+
+            const acc = currentUserPos.accuracy;
+            gpsDot.className = "gps-dot";
+            if (acc <= 15) {
+              gpsDot.classList.add("good");
+            } else if (acc <= 40) {
+              gpsDot.classList.add("fair");
+            } else {
+              gpsDot.classList.add("poor");
+            }
+
+            const altStr = currentUserPos.alt !== null ? ` · Alt ${currentUserPos.alt}m` : "";
+            gpsText.textContent = `GPS ±${acc}m${altStr}`;
+
+            if (followUser && !isMovingDraftPoint) {
+              refreshMapLayout();
+              map.setView(latLng, Math.max(map.getZoom(), 17), { animate: false });
+            }
+          },
+          () => {},
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+        );
+      }
+
+      followBtn.addEventListener("click", () => {
+        refreshMapLayout();
+        followUser = true;
+        followBtn.classList.add("active");
+        if (currentUserPos) {
+          map.setView([currentUserPos.lat, currentUserPos.lng], Math.max(map.getZoom(), 17), { animate: false });
+        } else {
+          showToast("Buscando ubicación GPS…");
+        }
+        requestFreshLocation();
+      });
+
+      layerBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        layerPopover.classList.toggle("open");
+      });
+
+      document.querySelectorAll(".layer-option").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.layer;
+          if (!googleLayers[key] || key === activeLayerKey) {
+            layerPopover.classList.remove("open");
+            return;
+          }
+          map.removeLayer(googleLayers[activeLayerKey]);
+          googleLayers[key].addTo(map);
+          activeLayerKey = key;
+          try {
+            localStorage.setItem(LAYER_KEY, key);
+          } catch {}
+          updateLayerUi();
+          layerPopover.classList.remove("open");
+        });
+      });
+
+      function updateLayerUi() {
+        document.querySelectorAll(".layer-option").forEach((btn) => {
+          const isSel = btn.dataset.layer === activeLayerKey;
+          btn.classList.toggle("selected", isSel);
+          btn.lastElementChild.textContent = isSel ? "✓" : "";
+        });
+      }
+
+      document.addEventListener("click", (e) => {
+        if (!layerPopover.contains(e.target) && e.target !== layerBtn) {
+          layerPopover.classList.remove("open");
+        }
+      });
+
+      document.getElementById("saveCurrentPosBtn").addEventListener("click", () => {
+        if (currentUserPos) {
+          openPointSheetForNew(currentUserPos.lat, currentUserPos.lng, currentUserPos.alt);
+        } else {
+          const c = map.getCenter();
+          showToast("Sin GPS aún: usando centro del mapa");
+          openPointSheetForNew(c.lat, c.lng, null);
+        }
+      });
+
+      function closeAllSheets() {
+        exitMovePointMode(false);
+        document.querySelectorAll(".bottom-sheet").forEach((s) => s.classList.remove("open"));
+        backdrop.classList.remove("open", "picking-mode");
+        document.getElementById("confirmClearBox").style.display = "none";
+        stopVoiceRecognition();
+      }
+
+      function openSheet(sheetId) {
+        closeAllSheets();
+        backdrop.classList.add("open");
+        document.getElementById(sheetId).classList.add("open");
+      }
+
+      backdrop.addEventListener("click", closeAllSheets);
+      document.querySelectorAll("[data-close-sheet]").forEach((el) => {
+        el.addEventListener("click", closeAllSheets);
+      });
+
+      document.getElementById("movePointModeBtn").addEventListener("click", enterMovePointMode);
+      document.getElementById("cancelMoveBtn").addEventListener("click", () => exitMovePointMode(false));
+      document.getElementById("confirmMoveBtn").addEventListener("click", () => {
+        exitMovePointMode(true);
+        showToast("✓ Nueva ubicación lista para guardar");
+      });
+
+      function defaultPointName() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const nextNum = getNextAutoPointNumber();
+        return `Punto ${nextNum} - ${hh}:${mm}`;
+      }
+
+      function updateCoordsUi(lat, lng, alt) {
+        const latFixed = Number(lat).toFixed(6);
+        const lngFixed = Number(lng).toFixed(6);
+        const altPart = alt !== null && alt !== undefined ? ` · Alt: ${alt}m` : "";
+        document.getElementById("coordsText").textContent = `Lat: ${latFixed}, Lon: ${lngFixed}${altPart}`;
+        document.getElementById("gmapsRouteLink").href = `https://maps.google.com/?q=${latFixed},${lngFixed}`;
+      }
+
+      function openPointSheetForNew(lat, lng, alt) {
+        activeEditingId = null;
+        activePuntoId = getNextPuntoId();
+        draftCoords = {
+          lat: Number(lat.toFixed(7)),
+          lng: Number(lng.toFixed(7)),
+          alt: alt !== null && alt !== undefined ? Number(alt) : null
+        };
+        draftColor = CATEGORIES[0].id;
+        refreshColorChips();
+
+        document.getElementById("pointSheetTitle").textContent = "Nuevo punto";
+        document.getElementById("pointIdBadge").textContent = activePuntoId;
+        document.getElementById("pointNameInput").value = defaultPointName();
+        document.getElementById("pointDescInput").value = "";
+        document.getElementById("deletePointBtn").style.display = "none";
+        fillFichaInputs(createEmptyFicha(activePuntoId, draftCoords.lat, draftCoords.lng, draftCoords.alt));
+        updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
+        openSheet("pointSheet");
+      }
+
+      function openPointSheetForEdit(id) {
+        const pt = points.find((p) => p.id === id);
+        if (!pt) return;
+        ensurePointHasStableId(pt);
+        activeEditingId = pt.id;
+        activePuntoId = pt.puntoId;
+        draftCoords = { lat: pt.lat, lng: pt.lng, alt: pt.alt ?? null };
+        draftColor = pt.color || CATEGORIES[0].id;
+        refreshColorChips();
+
+        document.getElementById("pointSheetTitle").textContent = "Editar punto";
+        document.getElementById("pointIdBadge").textContent = activePuntoId;
+        document.getElementById("pointNameInput").value = pt.name || "";
+        document.getElementById("pointDescInput").value = pt.description || "";
+        document.getElementById("deletePointBtn").style.display = "inline-flex";
+
+        const existingFicha =
+          fichasCache.get(activePuntoId) ||
+          createEmptyFicha(activePuntoId, draftCoords.lat, draftCoords.lng, draftCoords.alt);
+        fillFichaInputs(existingFicha);
+
+        updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
+        openSheet("pointSheet");
+      }
+
+      document.getElementById("savePointBtn").addEventListener("click", async () => {
+        if (isMovingDraftPoint) {
+          exitMovePointMode(true);
+        }
+        const nameVal = document.getElementById("pointNameInput").value.trim() || defaultPointName();
+        const descVal = document.getElementById("pointDescInput").value.trim();
+        const puntoIdFinal = activePuntoId || getNextPuntoId();
+        const fichaObj = readFichaFromInputs(puntoIdFinal, draftCoords.lat, draftCoords.lng, draftCoords.alt);
+
+        if (activeEditingId) {
+          const idx = points.findIndex((p) => p.id === activeEditingId);
+          if (idx !== -1) {
+            points[idx] = {
+              ...points[idx],
+              puntoId: points[idx].puntoId || puntoIdFinal,
+              name: nameVal,
+              description: descVal,
+              lat: draftCoords.lat,
+              lng: draftCoords.lng,
+              alt: draftCoords.alt,
+              color: draftColor,
+              updatedAt: new Date().toISOString()
+            };
+            fichaObj.puntoId = points[idx].puntoId;
+          }
+          await putFichaToIdb(fichaObj);
+          if (savePoints()) showToast("✅ Punto y ficha guardados");
+        } else {
+          const newPoint = {
+            id: "pt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+            puntoId: puntoIdFinal,
+            name: nameVal,
+            description: descVal,
+            lat: draftCoords.lat,
+            lng: draftCoords.lng,
+            alt: draftCoords.alt,
+            color: draftColor,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          };
+          points.unshift(newPoint);
+          await putFichaToIdb(fichaObj);
+          if (savePoints()) showToast("📍 Punto y ficha guardados");
+        }
+
+        renderAllMarkers();
+        closeAllSheets();
+      });
+
+      document.getElementById("deletePointBtn").addEventListener("click", async () => {
+        if (!activeEditingId) return;
+        const idToRemove = activeEditingId;
+        const ptFound = points.find((p) => p.id === idToRemove);
+        const pidToRemove = (ptFound && ptFound.puntoId) || activePuntoId;
+        activeEditingId = null;
+        activePuntoId = null;
+        points = points.filter((p) => p.id !== idToRemove);
+        if (pidToRemove) {
+          await deleteFichaFromIdb(pidToRemove);
+        }
+        savePoints();
+        renderAllMarkers();
+        closeAllSheets();
+        showToast("🗑️ Punto eliminado");
+      });
+
+      document.getElementById("copyCoordsBtn").addEventListener("click", async () => {
+        if (!draftCoords) return;
+        const txt = `${draftCoords.lat}, ${draftCoords.lng}`;
+        try {
+          await navigator.clipboard.writeText(txt);
+          showToast("📋 Coordenadas copiadas");
+        } catch {
+          showToast(txt);
+        }
+      });
+
+      document.getElementById("sharePointBtn").addEventListener("click", async () => {
+        if (!draftCoords) return;
+        const name = document.getElementById("pointNameInput").value.trim() || "Punto GPS";
+        const desc = document.getElementById("pointDescInput").value.trim();
+        const url = `https://maps.google.com/?q=${draftCoords.lat},${draftCoords.lng}`;
+        const text = `${name}${desc ? " — " + desc : ""}\n${url}`;
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: name, text, url });
+          } catch {}
+        } else {
+          try {
+            await navigator.clipboard.writeText(text);
+            showToast("📋 Enlace copiado al portapapeles");
+          } catch {
+            showToast(url);
+          }
+        }
+      });
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const voiceBtn = document.getElementById("voiceBtn");
+      let recognition = null;
+      let isRecordingVoice = false;
+
+      function stopVoiceRecognition() {
+        if (recognition && isRecordingVoice) {
+          try { recognition.stop(); } catch {}
+        }
+        isRecordingVoice = false;
+        voiceBtn.classList.remove("recording");
+        voiceBtn.textContent = "🎤 Dictar";
+      }
+
+      if (!SpeechRecognition) {
+        voiceBtn.style.display = "none";
+      } else {
+        voiceBtn.addEventListener("click", () => {
+          if (isRecordingVoice) {
+            stopVoiceRecognition();
+            return;
+          }
+          recognition = new SpeechRecognition();
+          recognition.lang = "es-ES";
+          recognition.interimResults = false;
+          recognition.maxAlternatives = 1;
+
+          recognition.onstart = () => {
+            isRecordingVoice = true;
+            voiceBtn.classList.add("recording");
+            voiceBtn.textContent = "⏹️ Escuchando…";
+          };
+
+          recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            const ta = document.getElementById("pointDescInput");
+            ta.value = ta.value ? `${ta.value} ${transcript}` : transcript;
+          };
+
+          recognition.onerror = () => {
+            showToast("No se pudo capturar el dictado");
+            stopVoiceRecognition();
+          };
+
+          recognition.onend = () => {
+            stopVoiceRecognition();
+          };
+
+          recognition.start();
+        });
+      }
+
+      function haversineMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const toRad = (d) => (d * Math.PI) / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+        return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+      }
+
+      function formatDistance(meters) {
+        if (meters === null || meters === undefined) return "";
+        return meters >= 1000 ? `${(meters / 1000).toFixed(2)} km` : `${meters} m`;
+      }
+
+      function renderPointsList(filterText = "") {
+        const container = document.getElementById("pointsListContainer");
+        const q = filterText.trim().toLowerCase();
+        const filtered = points.filter((p) => {
+          if (!q) return true;
+          const ficha = fichasCache.get(p.puntoId);
+          const especie = ficha?.datosGenerales?.especie || "";
+          return (
+            (p.name || "").toLowerCase().includes(q) ||
+            (p.description || "").toLowerCase().includes(q) ||
+            (p.puntoId || "").toLowerCase().includes(q) ||
+            especie.toLowerCase().includes(q)
+          );
+        });
+
+        container.innerHTML = "";
+        if (!filtered.length) {
+          container.innerHTML = `<div class="empty-state">${
+            points.length ? "Ningún punto coincide con la búsqueda." : "Aún no has guardado ningún punto."
+          }</div>`;
+          return;
+        }
+
+        filtered.forEach((pt) => {
+          ensurePointHasStableId(pt);
+          const cat = getCategory(pt.color);
+          const dist = currentUserPos
+            ? formatDistance(haversineMeters(currentUserPos.lat, currentUserPos.lng, pt.lat, pt.lng))
+            : "";
+          const dateStr = pt.createdAt ? new Date(pt.createdAt).toLocaleDateString("es-ES") : "";
+          const ficha = fichasCache.get(pt.puntoId);
+          const revInfo = ficha?.fechaRevision ? `Rev: ${ficha.fechaRevision}` : "";
+
+          const card = document.createElement("div");
+          card.className = "point-card";
+          card.innerHTML = `
+            <span class="point-color-badge" style="background:${cat.color}"></span>
+            <div class="point-meta">
+              <div class="point-name">${escapeHtml(pt.name)} <span style="font-size:11px; color:var(--text-muted); font-weight:600;">[${escapeHtml(pt.puntoId)}]</span></div>
+              <div class="point-sub">${escapeHtml(pt.description || ficha?.datosGenerales?.especie || "Sin descripción")}</div>
+              <div class="point-sub">${[dateStr, revInfo, dist].filter(Boolean).join(" · ")}</div>
+            </div>
+          `;
+          card.addEventListener("click", () => {
+            closeAllSheets();
+            followUser = false;
+            followBtn.classList.remove("active");
+            refreshMapLayout();
+            map.setView([pt.lat, pt.lng], Math.max(map.getZoom(), 17), { animate: false });
+            openPointSheetForEdit(pt.id);
+          });
+          container.appendChild(card);
+        });
+      }
+
+      document.getElementById("openListBtn").addEventListener("click", () => {
+        document.getElementById("searchPointsInput").value = "";
+        checkUpcomingReviewAlerts();
+        renderPointsList("");
+        openSheet("listSheet");
+      });
+
+      document.getElementById("searchPointsInput").addEventListener("input", (e) => {
+        renderPointsList(e.target.value);
+      });
+
+      document.getElementById("openDataBtn").addEventListener("click", () => {
+        document.getElementById("confirmClearBox").style.display = "none";
+        openSheet("dataSheet");
+      });
+
+      function downloadFile(filename, content, mimeType) {
+        const blob = content instanceof Blob ? content : new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+
+      function escapeXml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&apos;");
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function formatKmlCoordTuple(lat, lng, alt = 0) {
+        const nLat = Number(lat);
+        const nLng = Number(lng);
+        const nAlt = Number.isFinite(Number(alt)) ? Number(alt) : 0;
+        if (!Number.isFinite(nLat) || !Number.isFinite(nLng)) return null;
+        return `${nLng},${nLat},${nAlt}`;
+      }
+
+      function formatKmlCoordList(coords, closeRing = false) {
+        if (!Array.isArray(coords)) return "";
+        const tuples = coords
+          .map((pair) => (Array.isArray(pair) ? formatKmlCoordTuple(pair[0], pair[1], pair[2] ?? 0) : null))
+          .filter(Boolean);
+
+        if (closeRing && tuples.length >= 3 && tuples[0] !== tuples[tuples.length - 1]) {
+          tuples.push(tuples[0]);
+        }
+        return tuples.join(" ");
+      }
+
+      function buildKmlString() {
+        const stylesXml = `
+      <Style id="style_line_default">
+        <LineStyle>
+          <color>ff1673f9</color>
+          <width>4</width>
+        </LineStyle>
+      </Style>
+      <Style id="style_polygon_default">
+        <LineStyle>
+          <color>ffeb6325</color>
+          <width>3</width>
+        </LineStyle>
+        <PolyStyle>
+          <color>40eb6325</color>
+          <fill>1</fill>
+          <outline>1</outline>
+        </PolyStyle>
+      </Style>` +
+          CATEGORIES.map(
+            (c) => `
+      <Style id="style_${c.id}">
+        <IconStyle>
+          <color>${c.kmlColor}</color>
+          <scale>1.1</scale>
+          <Icon>
+            <href>https://maps.google.com/mapfiles/kml/paddle/${c.id === "amber" ? "ylw" : c.id === "purple" ? "purple" : c.id}-circle.png</href>
+          </Icon>
+        </IconStyle>
+      </Style>`
+          ).join("");
+
+        const pointPlacemarksXml = points
+          .map((pt) => {
+            ensurePointHasStableId(pt);
+            const coordStr = formatKmlCoordTuple(pt.lat, pt.lng, pt.alt ?? 0);
+            if (!coordStr) return "";
+            const descClean = String(pt.description || "").trim();
+            const descXml = descClean
+              ? `\n      <description><![CDATA[${escapeHtml(descClean)}]]></description>`
+              : "";
+
+            return `
+    <Placemark id="${escapeXml(pt.puntoId)}">
+      <name>${escapeXml(pt.name || "Punto")}</name>
+      <styleUrl>#style_${escapeXml(pt.color || "red")}</styleUrl>${descXml}
+      <ExtendedData>
+        <Data name="punto_id"><value>${escapeXml(pt.puntoId)}</value></Data>
+      </ExtendedData>
+      <Point>
+        <altitudeMode>clampToGround</altitudeMode>
+        <coordinates>${coordStr}</coordinates>
+      </Point>
+    </Placemark>`;
+          })
+          .join("");
+
+        const shapePlacemarksXml = importedShapes
+          .map((shape) => {
+            if (!Array.isArray(shape.coords) || shape.coords.length < 2) return "";
+            const descClean = String(shape.description || "").trim();
+            const descXml = descClean
+              ? `\n      <description><![CDATA[${escapeHtml(descClean)}]]></description>`
+              : "";
+
+            if (shape.type === "Polygon" && shape.coords.length >= 3) {
+              const ringCoords = formatKmlCoordList(shape.coords, true);
+              if (!ringCoords) return "";
+              return `
+    <Placemark>
+      <name>${escapeXml(shape.name || "Polígono KML")}</name>
+      <styleUrl>#style_polygon_default</styleUrl>${descXml}
+      <Polygon>
+        <tessellate>1</tessellate>
+        <outerBoundaryIs>
+          <LinearRing>
+            <coordinates>${ringCoords}</coordinates>
+          </LinearRing>
+        </outerBoundaryIs>
+      </Polygon>
+    </Placemark>`;
+            }
+
+            if (shape.type === "LineString") {
+              const lineCoords = formatKmlCoordList(shape.coords, false);
+              if (!lineCoords) return "";
+              return `
+    <Placemark>
+      <name>${escapeXml(shape.name || "Ruta KML")}</name>
+      <styleUrl>#style_line_default</styleUrl>${descXml}
+      <LineString>
+        <tessellate>1</tessellate>
+        <coordinates>${lineCoords}</coordinates>
+      </LineString>
+    </Placemark>`;
+            }
+
+            return "";
+          })
+          .join("");
+
+        return `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>GeoPuntos Arbolado</name>${stylesXml}${pointPlacemarksXml}${shapePlacemarksXml}
+  </Document>
+</kml>`;
+      }
+
+      document.getElementById("exportKmlBtn").addEventListener("click", () => {
+        if (!points.length && !importedShapes.length) {
+          showToast("No hay datos para exportar");
+          return;
+        }
+        const kml = buildKmlString();
+        downloadFile(`puntos_arbolado_${dateTimeStamp()}.kml`, kml, "application/vnd.google-earth.kml+xml;charset=utf-8");
+        showToast("🌍 KML exportado");
+      });
+
+      /* --- Exportar / Importar paquete completo (KML + fichas IndexedDB) --- */
+      document.getElementById("exportBundleBtn").addEventListener("click", () => {
+        if (!points.length && !importedShapes.length && !fichasCache.size) {
+          showToast("No hay datos para exportar");
+          return;
+        }
+        const bundle = {
+          app: "GeoPuntos Arbolado",
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          kml: buildKmlString(),
+          points,
+          shapes: importedShapes,
+          fichas: Array.from(fichasCache.values())
+        };
+        downloadFile(
+          `paquete_geopgps_arbolado_${dateTimeStamp()}.json`,
+          JSON.stringify(bundle, null, 2),
+          "application/json;charset=utf-8"
+        );
+        showToast("📦 Paquete exportado");
+      });
+
+      document.getElementById("importBundleInput").addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        e.target.value = "";
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+          try {
+            const raw = String(ev.target.result || "");
+            const data = JSON.parse(raw);
+
+            if (typeof data.kml === "string" && data.kml.trim()) {
+              applyImportedKmlText(data.kml);
+            } else if (Array.isArray(data.points)) {
+              let added = 0;
+              for (const rawPt of data.points) {
+                if (!rawPt || typeof rawPt.lat !== "number" || typeof rawPt.lng !== "number") continue;
+                const pid = rawPt.puntoId || getNextPuntoId();
+                if (!isDuplicatePoint(rawPt.lat, rawPt.lng, pid, points)) {
+                  points.unshift({
+                    ...rawPt,
+                    id: rawPt.id || "pt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+                    puntoId: pid
+                  });
+                  added += 1;
+                }
+              }
+              if (added) {
+                savePoints();
+                renderAllMarkers();
+              }
+            }
+
+            if (Array.isArray(data.fichas)) {
+              for (const ficha of data.fichas) {
+                if (ficha && ficha.puntoId) {
+                  await putFichaToIdb(ficha);
+                }
+              }
+            }
+
+            closeAllSheets();
+            checkUpcomingReviewAlerts();
+            showToast("📂 Paquete importado");
+          } catch (err) {
+            console.error("Error importando paquete:", err);
+            showToast("⚠️ No se pudo leer el paquete JSON");
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      function applyImportedKmlText(text) {
+        const { importedPoints, parsedShapes } = parseKmlContent(text);
+
+        if (!importedPoints.length && !parsedShapes.length) {
+          showToast("No se encontraron elementos válidos en el KML");
+          return;
+        }
+
+        let duplicatesCount = 0;
+        const uniqueImportedPoints = [];
+
+        for (const cand of importedPoints) {
+          const alreadyExists = isDuplicatePoint(cand.lat, cand.lng, cand.puntoId, [
+            ...points,
+            ...uniqueImportedPoints
+          ]);
+          if (alreadyExists) {
+            duplicatesCount += 1;
+            continue;
+          }
+          uniqueImportedPoints.push(cand);
+        }
+
+        if (uniqueImportedPoints.length) {
+          points = [...uniqueImportedPoints, ...points];
+          savePoints();
+          renderAllMarkers();
+        }
+
+        if (parsedShapes.length) {
+          importedShapes = [...parsedShapes, ...importedShapes];
+          saveShapes();
+          renderImportedShapes();
+          followUser = false;
+          followBtn.classList.remove("active");
+          const bounds = importedShapeLayerGroup.getBounds();
+          if (bounds.isValid()) {
+            refreshMapLayout();
+            map.fitBounds(bounds, { padding: [28, 28], animate: false });
+          }
+        }
+
+        closeAllSheets();
+        const linesCount = parsedShapes.filter((s) => s.type === "LineString").length;
+        const polysCount = parsedShapes.filter((s) => s.type === "Polygon").length;
+        const partsMsg = [];
+        if (uniqueImportedPoints.length) partsMsg.push(`${uniqueImportedPoints.length} punto(s)`);
+        if (linesCount) partsMsg.push(`${linesCount} ruta(s)`);
+        if (polysCount) partsMsg.push(`${polysCount} polígono(s)`);
+        if (duplicatesCount) partsMsg.push(`${duplicatesCount} repetido(s) omitido(s)`);
+        showToast(`📥 Importado(s): ${partsMsg.join(", ")}`);
+      }
+
+      document.getElementById("importFileInput").addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        e.target.value = "";
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const text = String(ev.target.result || "");
+          applyImportedKmlText(text);
+        };
+        reader.readAsText(file);
+      });
+
+      function parseCoordinateTuple(token) {
+        const parts = token.trim().split(",").map((s) => s.trim()).filter(Boolean);
+        if (parts.length < 2) return null;
+        const lng = Number(parts[0]);
+        const lat = Number(parts[1]);
+        const alt = parts[2] !== undefined ? Number(parts[2]) : null;
+        if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
+        return {
+          lat: Number(lat.toFixed(7)),
+          lng: Number(lng.toFixed(7)),
+          alt: alt !== null && !Number.isNaN(alt) ? Number(alt.toFixed(1)) : null
+        };
+      }
+
+      function parseCoordinateSequence(coordText) {
+        const tokens = String(coordText || "").trim().split(/\s+/).filter(Boolean);
+        const result = [];
+        tokens.forEach((tok) => {
+          const pt = parseCoordinateTuple(tok);
+          if (pt) {
+            result.push([pt.lat, pt.lng, pt.alt ?? 0]);
+          }
+        });
+        return result;
+      }
+
+      function cleanKmlDescription(descRaw) {
+        if (!descRaw) return "";
+        const helper = document.createElement("div");
+        helper.innerHTML = String(descRaw).replace(/<br\s*\/?>/gi, " ");
+        return (helper.textContent || helper.innerText || "")
+          .replace(/\u00a0/g, " ")
+          .replace(/\s*Fecha:\s*[\d/:\s,.-]+$/i, "")
+          .replace(/\s*Upload your waypoints to wikiloc\.com\s*(?:→|&rarr;)?.*$/i, "")
+          .replace(/\s+/g, " ")
+          .trim();
+      }
+
+      function extractPuntoIdFromPlacemark(pm) {
+        const dataNodes = Array.from(pm.getElementsByTagName("Data"));
+        for (const d of dataNodes) {
+          if (d.getAttribute("name") === "punto_id") {
+            const valEl = d.getElementsByTagName("value")[0];
+            const txt = valEl ? valEl.textContent.trim() : "";
+            if (txt) return txt;
+          }
+        }
+        const attrId = (pm.getAttribute("id") || "").trim();
+        return attrId || "";
+      }
+
+      function parseKmlContent(xmlString) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(xmlString, "text/xml");
+        const placemarks = Array.from(doc.getElementsByTagName("Placemark"));
+        const importedPoints = [];
+        const parsedShapes = [];
+        let autoCounter = getNextAutoPointNumber();
+
+        placemarks.forEach((pm) => {
+          const nameEl = pm.getElementsByTagName("name")[0];
+          const rawName = nameEl ? nameEl.textContent.trim() : "";
+          const nameText = rawName || `Punto ${autoCounter++}`;
+          const descEl = pm.getElementsByTagName("description")[0];
+          const descClean = cleanKmlDescription(descEl ? descEl.textContent : "");
+          const explicitPuntoId = extractPuntoIdFromPlacemark(pm);
+
+          const polygonEls = Array.from(pm.getElementsByTagName("Polygon"));
+          polygonEls.forEach((polyEl) => {
+            const outerEl = polyEl.getElementsByTagName("outerBoundaryIs")[0] || polyEl;
+            const ringEl = outerEl.getElementsByTagName("LinearRing")[0] || outerEl;
+            const coordEl = ringEl.getElementsByTagName("coordinates")[0];
+            if (!coordEl) return;
+            const ringCoords = parseCoordinateSequence(coordEl.textContent);
+            if (ringCoords.length >= 3) {
+              parsedShapes.push({
+                id: "shp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+                type: "Polygon",
+                name: rawName || "Polígono KML",
+                description: descClean,
+                coords: ringCoords,
+                color: "#2563eb",
+                fillColor: "#3b82f6"
+              });
+            }
+          });
+
+          const lineStrings = Array.from(pm.getElementsByTagName("LineString"));
+          lineStrings.forEach((ls) => {
+            const coordEl = ls.getElementsByTagName("coordinates")[0];
+            if (!coordEl) return;
+            const lineCoords = parseCoordinateSequence(coordEl.textContent);
+            if (lineCoords.length >= 2) {
+              parsedShapes.push({
+                id: "shp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+                type: "LineString",
+                name: rawName || "Ruta KML",
+                description: descClean,
+                coords: lineCoords,
+                color: "#f97316"
+              });
+            }
+          });
+
+          const pointEls = Array.from(pm.getElementsByTagName("Point"));
+          pointEls.forEach((ptEl) => {
+            const coordEl = ptEl.getElementsByTagName("coordinates")[0];
+            if (!coordEl) return;
+            const firstToken = coordEl.textContent.trim().split(/\s+/).filter(Boolean)[0];
+            if (!firstToken) return;
+            const pt = parseCoordinateTuple(firstToken);
+            if (!pt) return;
+
+            const puntoId = explicitPuntoId || getNextPuntoId();
+
+            importedPoints.push({
+              id: "pt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+              puntoId,
+              name: nameText,
+              description: descClean,
+              lat: pt.lat,
+              lng: pt.lng,
+              alt: pt.alt,
+              color: CATEGORIES[0].id,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            });
+          });
+        });
+
+        return { importedPoints, parsedShapes };
+      }
+
+      const confirmClearBox = document.getElementById("confirmClearBox");
+      document.getElementById("clearAllBtn").addEventListener("click", () => {
+        confirmClearBox.style.display = "flex";
+      });
+      document.getElementById("cancelClearBtn").addEventListener("click", () => {
+        confirmClearBox.style.display = "none";
+      });
+      document.getElementById("confirmClearBtn").addEventListener("click", async () => {
+        points = [];
+        importedShapes = [];
+        savePoints();
+        saveShapes();
+        await clearFichasFromIdb();
+        renderAllMarkers();
+        renderImportedShapes();
+        closeAllSheets();
+        showToast("Todos los puntos y fichas han sido borrados");
+      });
+
+      function dateTimeStamp() {
+        const d = new Date();
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        const hh = String(d.getHours()).padStart(2, "0");
+        const min = String(d.getMinutes()).padStart(2, "0");
+        return `${yyyy}-${mm}-${dd}_${hh}-${min}`;
+      }
+
+      function refreshMapLayout() {
+        try {
+          map.invalidateSize({ animate: false });
+        } catch {}
+      }
+
+      window.addEventListener("resize", () => {
+        refreshMapLayout();
+        setTimeout(refreshMapLayout, 200);
+        setTimeout(refreshMapLayout, 500);
+      });
+
+      window.addEventListener("orientationchange", () => {
+        setTimeout(refreshMapLayout, 200);
+        setTimeout(refreshMapLayout, 550);
+      });
+
+      window.addEventListener("pageshow", () => {
+        setTimeout(refreshMapLayout, 150);
+        setTimeout(refreshMapLayout, 500);
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+          setTimeout(refreshMapLayout, 150);
+        }
+      });
+
+      (async () => {
+        try {
+          idbInstance = await openArboladoIdb();
+          await loadAllFichasFromIdb();
+        } catch (err) {
+          console.error("Error iniciando IndexedDB:", err);
+        }
+        renderAllMarkers();
+        renderImportedShapes();
+        checkUpcomingReviewAlerts();
+        setTimeout(refreshMapLayout, 150);
+        setTimeout(refreshMapLayout, 600);
+      })();
+    })();
+  </script>
+</body>
+</html>
