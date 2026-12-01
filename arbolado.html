@@ -890,7 +890,7 @@
         </button>
 
         <div id="fichaArboladoContent" class="ficha-arbolado-content">
-          <div class="ficha-sec-title">Aviso de revisión (alerta en últimos 7 días)</div>
+          <div class="ficha-sec-title">Aviso de revisión (alerta en próximos 15 días)</div>
           <div class="ficha-grid-2">
             <div class="field-group">
               <label class="field-label" for="f_fechaRevision">Fecha revisión</label>
@@ -1468,7 +1468,7 @@
         for (const ficha of fichasCache.values()) {
           if (!ficha || !ficha.fechaRevision) continue;
           const days = diffDaysFromToday(ficha.fechaRevision);
-          if (days !== null && days >= 0 && days <= 7) {
+          if (days !== null && days >= 0 && days <= 15) {
             const pt = points.find((p) => p.puntoId === ficha.puntoId || p.id === ficha.puntoId);
             upcoming.push({
               puntoId: ficha.puntoId,
@@ -1493,9 +1493,9 @@
           })
           .join("");
 
-        banner.innerHTML = `<div>⏰ Revisiones próximas (≤ 7 días):</div>${itemsHtml}`;
+        banner.innerHTML = `<div>⏰ Revisiones próximas (≤ 15 días):</div>${itemsHtml}`;
         banner.classList.add("visible");
-        showToast(`⏰ ${upcoming.length} revisión(es) en los próximos 7 días`);
+        showToast(`⏰ ${upcoming.length} revisión(es) en los próximos 15 días`);
       }
 
       /* --- IDs autonuméricos estables y detección de duplicados --- */
