@@ -784,6 +784,28 @@
     .review-alert-banner.visible {
       display: flex;
     }
+
+    .review-section-upcoming {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      color: #92400e;
+    }
+
+    .review-section-overdue {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      color: #991b1b;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .review-item-line {
+      line-height: 1.38;
+    }
   </style>
 </head>
 <body>
@@ -1463,39 +1485,82 @@
         return Math.round((target - today) / 86400000);
       }
 
+      function formatReviewDateEs(dateStr) {
+        if (!dateStr) return "";
+        const m = String(dateStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+        return String(dateStr).trim();
+      }
+
       function checkUpcomingReviewAlerts() {
         const upcoming = [];
+        const overdue = [];
+
         for (const ficha of fichasCache.values()) {
           if (!ficha || !ficha.fechaRevision) continue;
           const days = diffDaysFromToday(ficha.fechaRevision);
-          if (days !== null && days >= 0 && days <= 15) {
-            const pt = points.find((p) => p.puntoId === ficha.puntoId || p.id === ficha.puntoId);
-            upcoming.push({
-              puntoId: ficha.puntoId,
-              name: (pt && pt.name) || ficha.puntoId,
-              days
-            });
+          if (days === null) continue;
+
+          const pt = points.find((p) => p.puntoId === ficha.puntoId || p.id === ficha.puntoId);
+          const item = {
+            puntoId: ficha.puntoId,
+            name: (pt && pt.name) || ficha.puntoId,
+            dateFormatted: formatReviewDateEs(ficha.fechaRevision),
+            days
+          };
+
+          if (days >= 0 && days <= 15) {
+            upcoming.push(item);
+          } else if (days < 0) {
+            overdue.push({ ...item, overdueDays: Math.abs(days) });
           }
         }
+
         upcoming.sort((a, b) => a.days - b.days);
+        overdue.sort((a, b) => b.overdueDays - a.overdueDays);
 
         const banner = document.getElementById("reviewAlertBanner");
-        if (!upcoming.length) {
+        if (!upcoming.length && !overdue.length) {
           banner.classList.remove("visible");
           banner.innerHTML = "";
           return;
         }
 
-        const itemsHtml = upcoming
-          .map((u) => {
-            const when = u.days === 0 ? "hoy" : u.days === 1 ? "en 1 día" : `en ${u.days} días`;
-            return `<div>• <strong>${escapeHtml(u.name)}</strong> (${escapeHtml(u.puntoId)}): revisión ${when}</div>`;
-          })
-          .join("");
+        const sections = [];
 
-        banner.innerHTML = `<div>⏰ Revisiones próximas (≤ 15 días):</div>${itemsHtml}`;
+        if (upcoming.length) {
+          const upHtml = upcoming
+            .map((u) => {
+              const faltanTexto =
+                u.days === 0
+                  ? "faltan 0 días (hoy)"
+                  : u.days === 1
+                  ? "falta 1 día"
+                  : `faltan ${u.days} días`;
+              return `<div class="review-item-line">• <strong>${escapeHtml(u.name)}</strong> (${escapeHtml(u.puntoId)}) — Fecha: <strong>${escapeHtml(u.dateFormatted)}</strong> (${faltanTexto})</div>`;
+            })
+            .join("");
+          sections.push(`<div class="review-section-upcoming"><div>⏰ Revisiones próximas (≤ 15 días):</div>${upHtml}</div>`);
+        }
+
+        if (overdue.length) {
+          const ovHtml = overdue
+.map((o) => {
+              const caducadaTexto =
+                o.overdueDays === 1 ? "caducada hace 1 día" : `caducada hace ${o.overdueDays} días`;
+              return `<div class="review-item-line">• <strong>${escapeHtml(o.name)}</strong> (${escapeHtml(o.puntoId)}) — Fecha: <strong>${escapeHtml(o.dateFormatted)}</strong> (${caducadaTexto} sin revisar)</div>`;
+            })
+            .join("");
+          sections.push(`<div class="review-section-overdue"><div>⚠️ Revisiones caducadas sin revisar:</div>${ovHtml}</div>`);
+        }
+
+        banner.innerHTML = sections.join("");
         banner.classList.add("visible");
-        showToast(`⏰ ${upcoming.length} revisión(es) en los próximos 15 días`);
+
+        const toastParts = [];
+        if (upcoming.length) toastParts.push(`${upcoming.length} próxima(s) (≤15d)`);
+        if (overdue.length) toastParts.push(`${overdue.length} caducada(s)`);
+        showToast(`⏰ Revisiones: ${toastParts.join(" · ")}`);
       }
 
       /* --- IDs autonuméricos estables y detección de duplicados --- */
