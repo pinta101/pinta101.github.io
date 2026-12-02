@@ -2635,7 +2635,7 @@
             if (n > maxNum) maxNum = n;
           }
         }
-        return `pt_${String(maxNum + 1).padStart(3, "0")}`;
+        return `pt_${String(maxNum + 1).padStart(5, "0")}`;
       }
 
       function getNextAutoPointNumber() {
@@ -3534,7 +3534,14 @@ ${url}`;
             direccion.toLowerCase().includes(q)
           );
         });
-
+        // Ordenar alfabéticamente por nombre (A-Z)
+        filtered.sort((a, b) =>
+        String(a.name || "").localeCompare(
+        String(b.name || ""),
+        "es",
+       { numeric: true, sensitivity: "base" }
+        )
+       );
         container.innerHTML = "";
         if (!filtered.length) {
           container.innerHTML = `<div class="empty-state">${
@@ -3565,6 +3572,7 @@ ${url}`;
                 codigoId ? `<span style="font-size:11px; color:var(--accent); font-weight:700;">${escapeHtml(codigoId)}</span>` : ""
               } <span style="font-size:11px; color:var(--text-muted); font-weight:600;">[${escapeHtml(pt.puntoId)}]</span></div>
               <div class="point-sub">${escapeHtml(ficha?.identificacionUbicacion?.especie || pt.description || "Sin descripción")}</div>
+              <div class="point-sub">📍 Lat: ${Number(pt.lat).toFixed(7)} | Lon: ${Number(pt.lng).toFixed(7)}</div>
               <div class="point-sub">${[dateStr, revInfo, riesgoInfo, dist].filter(Boolean).join(" · ")}</div>
             </div>
           `;
@@ -3824,7 +3832,7 @@ ${url}`;
 
             const allocateNextPtId = () => {
               while (true) {
-                const candidate = `pt_${String(nextPtSeq).padStart(3, "0")}`;
+                const candidate = `pt_${String(nextPtSeq).padStart(5, "0")}`;
                 nextPtSeq += 1;
                 const usedInCurrent = points.some((p) => p && p.puntoId === candidate);
                 const usedInCache = fichasCache.has(candidate);
@@ -4205,7 +4213,7 @@ ${url}`;
                 if (n > maxExistingNum) maxExistingNum = n;
               }
             }
-            const puntoId = `pt_${String(maxExistingNum + 1).padStart(3, "0")}`;
+            const puntoId = `pt_${String(maxExistingNum + 1).padStart(5, "0")}`;
 
             importedPoints.push({
               id: "pt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
