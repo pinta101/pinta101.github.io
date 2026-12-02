@@ -199,6 +199,25 @@
       transform: scale(0.93);
     }
 
+    .db-floating-badge {
+      position: fixed;
+      left: 14px;
+      bottom: calc(78px + var(--safe-bottom));
+      z-index: 500;
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: rgba(15, 23, 42, 0.94);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: var(--shadow);
+      white-space: nowrap;
+      pointer-events: auto;
+    }
+
     .bottom-action-bar {
       position: fixed;
       left: 14px;
@@ -911,12 +930,9 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <header class="top-bar">
-    <div style="display:flex; align-items:center; gap:6px; min-width:0; flex:1; pointer-events:none;">
-      <div id="gpsPill" class="gps-pill" title="Estado del GPS" style="max-width:none;">
-        <span id="gpsDot" class="gps-dot"></span>
-        <span id="gpsText">Iniciando GPS…</span>
-      </div>
-      <span id="idbSizeBadge" title="Espacio usado y disponible" style="pointer-events:auto; display:inline-flex; align-items:center; padding:6px 10px; border-radius:999px; font-size:11.5px; font-weight:600; background:rgba(15, 23, 42, 0.94); color:#e2e8f0; border:1px solid rgba(255, 255, 255, 0.12); box-shadow:var(--shadow); white-space:nowrap;">BD: --</span>
+    <div id="gpsPill" class="gps-pill" title="Estado del GPS">
+      <span id="gpsDot" class="gps-dot"></span>
+      <span id="gpsText">Iniciando GPS…</span>
     </div>
 
     <div class="top-actions">
@@ -953,6 +969,8 @@
       🎯
     </button>
   </div>
+
+  <span id="idbSizeBadge" class="db-floating-badge" title="Espacio usado y disponible">BD: --</span>
 
   <div class="bottom-action-bar">
     <button id="saveCurrentPosBtn" class="btn-primary-gps" type="button">
