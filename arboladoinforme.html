@@ -430,11 +430,15 @@ function renderLista(){
     filtrados = lista.map((_,i)=>i);
   } else {
     filtrados = [];
-    for (let i=0; i<lista.length; i++){
-      const p = lista[i].punto;
-      const hay = normaliza(p.name).includes(q) || normaliza(p.puntoId).includes(q);
-      if (hay) filtrados.push(i);
-    }
+  for (let i=0; i<lista.length; i++){
+  const x = lista[i];
+  const p = x.punto;
+  const codigoId = x.ficha?.identificacionUbicacion?.codigoId || '';
+  const hay = normaliza(p.name).includes(q)
+           || normaliza(p.puntoId).includes(q)
+           || normaliza(codigoId).includes(q);
+  if (hay) filtrados.push(i);
+}
   }
 
   if (activo >= filtrados.length) activo = filtrados.length - 1;
@@ -453,13 +457,17 @@ function renderLista(){
     const x = lista[idx];
     const p = x.punto;
     const nombre = p.name || p.puntoId;
-    const id = p.puntoId;
-    const htmlNombre = q ? resaltar(nombre, $('q').value.trim()) : esc(nombre);
-    const htmlId = q ? resaltar(id, $('q').value.trim()) : esc(id);
-    return `<div class="opt${pos===activo?' active':''}" data-idx="${idx}" role="option">
-      <span class="nom">${htmlNombre}${x.ficha?'':' <span class="noficha">(sin ficha)</span>'}</span>
-      <span class="id">${htmlId}</span>
-    </div>`;
+const id = p.puntoId;
+const codigoId = x.ficha?.identificacionUbicacion?.codigoId || '';
+const htmlNombre = q ? resaltar(nombre, $('q').value.trim()) : esc(nombre);
+const htmlId = q ? resaltar(id, $('q').value.trim()) : esc(id);
+const htmlCodigo = codigoId
+  ? `<span class="codigo">${q ? resaltar(codigoId, $('q').value.trim()) : esc(codigoId)}</span>`
+  : '';
+return `<div class="opt${pos===activo?' active':''}" data-idx="${idx}" role="option">
+  <span class="nom">${htmlNombre}${x.ficha?'':' <span class="noficha">(sin ficha)</span>'}</span>
+  <span class="id">${htmlCodigo}${htmlCodigo?' · ':''}${htmlId}</span>
+</div>`;
   }).join('') + (filtrados.length > LIMITE
     ? `<div class="empty">Mostrando ${LIMITE} de ${filtrados.length}. Escribe más para afinar.</div>` : '');
 
@@ -488,7 +496,8 @@ function seleccionar(idx){
   const x = lista[idx];
   if (!x) return;
   const p = x.punto;
-  $('q').value = `${p.name || p.puntoId}  ·  ${p.puntoId}`;
+  const codigoId = x.ficha?.identificacionUbicacion?.codigoId || '';
+$('q').value = `${p.name || p.puntoId}  ·  ${codigoId ? codigoId + '  ·  ' : ''}${p.puntoId}`;
   $('list').classList.remove('open');
   activo = -1;
   info();
