@@ -1653,11 +1653,10 @@
       const PACKAGE_DOC_KEY = "paquete_json_arbolado_v1";
 
       const CATEGORIES = [
-        { id: "red", label: "Rojo", color: "#ef4444", kmlColor: "ff4444ef" },
-        { id: "blue", label: "Azul", color: "#2563eb", kmlColor: "ffeb6325" },
         { id: "green", label: "Verde", color: "#16a34a", kmlColor: "ff4aa316" },
-        { id: "amber", label: "Ámbar", color: "#d97706", kmlColor: "ff0677d9" },
-        { id: "purple", label: "Morado", color: "#7c3aed", kmlColor: "ffed3a7c" }
+        { id: "yellow", label: "Amarillo", color: "#eab308", kmlColor: "ff08b3ea" },
+        { id: "orange", label: "Naranja", color: "#f97316", kmlColor: "ff1673f9" },
+        { id: "red", label: "Rojo", color: "#ef4444", kmlColor: "ff4444ef"}
       ];
 
       function generatePngIcon(size) {
@@ -4010,6 +4009,14 @@ ${url}`;
         return attrId || "";
       }
 
+      function extractColorFromPlacemark(pm) {
+        const styleUrlEl = pm.getElementsByTagName("styleUrl")[0];
+        if (!styleUrlEl) return CATEGORIES[0].id;
+        const rawRef = (styleUrlEl.textContent || "").trim().replace(/^#/, "");
+        const matchId = rawRef.replace(/^style_/i, "").toLowerCase();
+        return CATEGORIES.some((c) => c.id === matchId) ? matchId : CATEGORIES[0].id;
+      }
+
       function parseKmlContent(xmlString) {
         const parser = new DOMParser();
         const doc = parser.parseFromString(xmlString, "text/xml");
@@ -4025,6 +4032,7 @@ ${url}`;
           const descEl = pm.getElementsByTagName("description")[0];
           const descClean = cleanKmlDescription(descEl ? descEl.textContent : "");
           const explicitPuntoId = extractPuntoIdFromPlacemark(pm);
+          const parsedColor = extractColorFromPlacemark(pm);
 
           const polygonEls = Array.from(pm.getElementsByTagName("Polygon"));
           polygonEls.forEach((polyEl) => {
@@ -4096,7 +4104,7 @@ ${url}`;
               lat: pt.lat,
               lng: pt.lng,
               alt: pt.alt,
-              color: CATEGORIES[0].id,
+              color: parsedColor,
               createdAt: new Date().toISOString(),
               updatedAt: new Date().toISOString()
             });
