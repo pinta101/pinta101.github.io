@@ -3862,6 +3862,7 @@ ${url}`;
 
             closeAllSheets();
             checkUpcomingReviewAlerts();
+            actualizarIndicadorEspacio();
             const summaryParts = [`${added} punto(s) nuevo(s)`];
             if (omittedByCoords) summaryParts.push(`${omittedByCoords} repetido(s) omitido(s)`);
             showToast(`📂 Paquete importado: ${summaryParts.join(", ")}`);
@@ -3916,6 +3917,7 @@ ${url}`;
         }
 
         closeAllSheets();
+        actualizarIndicadorEspacio();
         const linesCount = parsedShapes.filter((s) => s.type === "LineString").length;
         const polysCount = parsedShapes.filter((s) => s.type === "Polygon").length;
         const partsMsg = [];
@@ -4096,12 +4098,17 @@ ${url}`;
       document.getElementById("confirmClearBtn").addEventListener("click", async () => {
         points = [];
         importedShapes = [];
+        await clearFichasFromIdb();
         savePoints();
         saveShapes();
-        await clearFichasFromIdb();
+        if (idbInstance) {
+          await syncPointsToIdb(points);
+          await syncShapesToIdb(importedShapes);
+          await persistFullPackageJsonToIdb();
+        }
         renderAllMarkers();
         renderImportedShapes();
-        actualizarIndicadorEspacio();
+        await actualizarIndicadorEspacio();
         closeAllSheets();
         showToast("Todos los puntos y fichas han sido borrados");
       });
@@ -4145,7 +4152,7 @@ ${url}`;
       });
 
 
-      // === Indicador compacto de espacio en cabecera ===
+      // === Indicador compacto de espacio real de la BD en cabecera ===
       const LIMITE_AVISO_BYTES = 20 * 1024 * 1024;
       let aviso20MbMostrado = false;
 
@@ -4155,22 +4162,55 @@ ${url}`;
         return `${mb.toFixed(1)} MB`;
       }
 
+      function medirBytesObjeto(obj) {
+        try {
+          return new Blob([JSON.stringify(obj)]).size;
+        } catch {
+          return 0;
+        }
+      }
+
+      async function calcularBytesRealesIdb() {
+        let total = 0;
+        if (idbInstance) {
+          const stores = [IDB_STORE, IDB_POINTS_STORE, IDB_SHAPES_STORE, IDB_STATE_STORE];
+          for (const storeName of stores) {
+            if (!idbInstance.objectStoreNames.contains(storeName)) continue;
+            const items = await new Promise((resolve) => {
+              try {
+                const tx = idbInstance.transaction(storeName, "readonly");
+                const req = tx.objectStore(storeName).getAll();
+                req.onsuccess = () => resolve(req.result || []);
+                req.onerror = () => resolve([]);
+              } catch {
+                resolve([]);
+              }
+            });
+            total += medirBytesObjeto(items);
+          }
+        } else {
+          total += medirBytesObjeto(points);
+          total += medirBytesObjeto(importedShapes);
+          total += medirBytesObjeto(Array.from(fichasCache.values()));
+        }
+        return total;
+      }
+
       async function actualizarIndicadorEspacio() {
         const badge = document.getElementById("idbSizeBadge");
         if (!badge) return;
 
-        if (!navigator.storage || typeof navigator.storage.estimate !== "function") {
-          badge.textContent = "BD: N/D";
-          return;
-        }
-
         try {
-          const est = await navigator.storage.estimate();
-          const usado = est.usage || 0;
-          const cuota = est.quota || 0;
-          const libre = cuota > 0 ? Math.max(0, cuota - usado) : 0;
+          const usado = await calcularBytesRealesIdb();
+          let libre = 0;
+          if (navigator.storage && typeof navigator.storage.estimate === "function") {
+            const est = await navigator.storage.estimate();
+            const cuota = est.quota || 0;
+            const usoNavegador = est.usage || 0;
+            if (cuota > 0) libre = Math.max(0, cuota - usoNavegador);
+          }
 
-          badge.textContent = cuota > 0
+          badge.textContent = libre > 0
             ? `BD: ${formatearTamanoCorto(usado)} / ${formatearTamanoCorto(libre)}`
             : `BD: ${formatearTamanoCorto(usado)}`;
 
@@ -4183,6 +4223,7 @@ ${url}`;
               showToast(`⚠️ Base de datos > 20 MB (${formatearTamanoCorto(usado)}). Exporta copia.`);
             }
           } else {
+            aviso20MbMostrado = false;
             badge.style.background = "rgba(15, 23, 42, 0.94)";
             badge.style.color = "#e2e8f0";
             badge.style.borderColor = "rgba(255, 255, 255, 0.12)";
