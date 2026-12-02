@@ -57,12 +57,20 @@ dt{color:var(--mut)} dd{margin:0}
 <body>
 <main>
   <h1>Informe PDF por punto</h1>
-  <p class="sub">Adjunta el paquete JSON de GeoPuntos Arbolado, elige un punto y descarga su ficha en PDF.</p>
+  <p class="sub">Conectado directamente a la base de datos local de GeoPuntos Arbolado (con carga manual de JSON opcional).</p>
 
   <div class="card">
-    <label class="t" for="file">1. Archivo JSON</label>
-    <input type="file" id="file" accept=".json,application/json">
-    <div class="msg" id="status"></div>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+      <label class="t" style="margin:0;">1. Base de datos local (IndexedDB)</label>
+      <button type="button" id="reloadDbBtn" style="padding:7px 12px; font-size:13px;">🔄 Actualizar desde BD</button>
+    </div>
+    <div class="msg" id="status" style="margin-top:0;">Conectando con la base de datos de GeoPuntos Arbolado…</div>
+    <details style="margin-top:12px;">
+      <summary style="cursor:pointer; color:var(--mut); font-size:13px; user-select:none;">Opcional: cargar manualmente un archivo paquete JSON</summary>
+      <div style="margin-top:8px;">
+        <input type="file" id="file" accept=".json,application/json">
+      </div>
+    </details>
   </div>
 
   <div class="card" id="step2" hidden>
@@ -501,9 +509,113 @@ function info(){
     <dt>Campos rellenos</dt><dd>${f?`${lleno} de ${tot}`:'Sin ficha'}</dd>`;
 }
 
-function cargar(json){
+const IDB_NAME = "geopgps_arbolado_fichas_db";
+const IDB_STORE_FICHAS = "fichas_arbolado";
+const IDB_STORE_POINTS = "puntos_arbolado";
+const IDB_STORE_STATE  = "estado_arbolado";
+const PACKAGE_DOC_KEY  = "paquete_json_arbolado_v1";
+const LS_POINTS_KEY    = "geopgps_arbolado_points_v1";
+
+function leerStoreIdb(db, storeName){
+  return new Promise(resolve => {
+    if (!db.objectStoreNames.contains(storeName)) return resolve([]);
+    try {
+      const tx = db.transaction(storeName, "readonly");
+      const req = tx.objectStore(storeName).getAll();
+      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+      req.onerror = () => resolve([]);
+    } catch {
+      resolve([]);
+    }
+  });
+}
+
+function leerEstadoPaqueteIdb(db){
+  return new Promise(resolve => {
+    if (!db.objectStoreNames.contains(IDB_STORE_STATE)) return resolve(null);
+    try {
+      const tx = db.transaction(IDB_STORE_STATE, "readonly");
+      const req = tx.objectStore(IDB_STORE_STATE).get(PACKAGE_DOC_KEY);
+      req.onsuccess = () => resolve(req.result && req.result.data ? req.result.data : null);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function conectarYCargarDesdeBD(){
+  $('status').className = 'msg';
+  $('status').textContent = 'Leyendo base de datos local de GeoPuntos Arbolado…';
+
+  if (!('indexedDB' in window)) {
+    $('status').className = 'msg err';
+    $('status').textContent = 'Este navegador no soporta IndexedDB. Usa la carga manual de JSON.';
+    return;
+  }
+
+  try {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open(IDB_NAME);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('No se pudo abrir IndexedDB'));
+    });
+
+    const [pkg, idbPoints, idbFichas] = await Promise.all([
+      leerEstadoPaqueteIdb(db),
+      leerStoreIdb(db, IDB_STORE_POINTS),
+      leerStoreIdb(db, IDB_STORE_FICHAS)
+    ]);
+    db.close();
+
+    let points = idbPoints.length ? idbPoints : (pkg && Array.isArray(pkg.points) ? pkg.points : []);
+    let fichas = idbFichas.length ? idbFichas : (pkg && Array.isArray(pkg.fichas) ? pkg.fichas : []);
+
+    if (!points.length) {
+      try {
+        const lsRaw = localStorage.getItem(LS_POINTS_KEY);
+        const lsParsed = lsRaw ? JSON.parse(lsRaw) : [];
+        if (Array.isArray(lsParsed) && lsParsed.length) points = lsParsed;
+      } catch {}
+    }
+
+    if (!points.length && fichas.length) {
+      points = fichas
+        .filter(f => f && f.coords && typeof f.coords.lat === 'number' && typeof f.coords.lng === 'number')
+        .map((f, idx) => ({
+          id: 'pt_idb_' + f.puntoId + '_' + idx,
+          puntoId: f.puntoId,
+          name: (f.identificacionUbicacion && (f.identificacionUbicacion.especie || f.identificacionUbicacion.codigoId)) || f.puntoId,
+          lat: f.coords.lat,
+          lng: f.coords.lng,
+          alt: f.coords.alt ?? null,
+          createdAt: f.updatedAt || '',
+          updatedAt: f.updatedAt || ''
+        }));
+    }
+
+    if (!points.length) {
+      $('status').className = 'msg err';
+      $('status').textContent = 'No hay puntos en la base de datos local (abre ambos HTML desde el mismo dominio/origen o importa un JSON).';
+      $('step2').hidden = true;
+      return;
+    }
+
+    cargar({
+      app: (pkg && pkg.app) || 'GeoPuntos Arbolado (BD local)',
+      points,
+      fichas
+    }, 'desde la base de datos local');
+  } catch (err) {
+    console.error(err);
+    $('status').className = 'msg err';
+    $('status').textContent = 'Error accediendo a IndexedDB: ' + (err.message || err);
+  }
+}
+
+function cargar(json, origen = 'del archivo JSON'){
   try{
-    if(!Array.isArray(json.points)) throw new Error('El JSON no contiene la lista "points".');
+    if(!Array.isArray(json.points)) throw new Error('El origen de datos no contiene la lista "points".');
     const fichas = Array.isArray(json.fichas)?json.fichas:[];
     datos=json;
     lista = json.points.map(p=>({punto:p, ficha:fichas.find(f=>f.puntoId===p.puntoId)||null}));
@@ -513,7 +625,7 @@ function cargar(json){
     activo = -1;
     $('q').value = '';
     $('status').className='msg';
-    $('status').textContent=`${lista.length} puntos y ${fichas.length} fichas cargados.`;
+    $('status').textContent=`${lista.length} puntos y ${fichas.length} fichas cargados ${origen}.`;
     $('step2').hidden=false;
     $('info').innerHTML='';
     renderLista();
@@ -724,6 +836,14 @@ $('gen').onclick = async () => {
     btn.textContent = txtOriginal;
   }
 };
+
+$('reloadDbBtn').addEventListener('click', conectarYCargarDesdeBD);
+window.addEventListener('DOMContentLoaded', conectarYCargarDesdeBD);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && seleccionado == null) {
+    conectarYCargarDesdeBD();
+  }
+});
 </script>
 </body>
 </html>
