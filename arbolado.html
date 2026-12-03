@@ -4721,52 +4721,59 @@ ${url}`;
       }
 
       async function obtenerBytesUsados() {
-        if (navigator.storage && typeof navigator.storage.estimate === "function") {
-          try {
-            const est = await navigator.storage.estimate();
-            if (est && est.usage) return est.usage;
-          } catch {}
-        }
-        return calcularBytesRealesIdb();
+  const bytesReales = await calcularBytesRealesIdb();
+  if (bytesReales > 0 || (!points.length && !importedShapes.length && !fichasCache.size)) {
+    return bytesReales;
+  }
+  if (navigator.storage && typeof navigator.storage.estimate === "function") {
+    try {
+      const est = await navigator.storage.estimate();
+      if (est && typeof est.usage === "number") return est.usage;
+    } catch {}
+  }
+  return bytesReales;
+}
+
+async function actualizarIndicadorEspacio() {
+  const badge = document.getElementById("idbSizeBadge");
+  const textEl = document.getElementById("idbSizeText");
+  if (!badge || !textEl) return;
+
+  try {
+    const usado = await obtenerBytesUsados();
+    let libre = 0;
+
+    if (navigator.storage && typeof navigator.storage.estimate === "function") {
+      try {
+        const est = await navigator.storage.estimate();
+        const cuota = est.quota || 0;
+        const usoNavegador = Math.max(est.usage || 0, usado);
+        if (cuota > 0) libre = Math.max(0, cuota - usoNavegador);
+      } catch {}
+    }
+
+    textEl.textContent = libre > 0
+      ? `BD: ${formatearTamanoCorto(usado)} / ${formatearTamanoCorto(libre)}`
+      : `BD: ${formatearTamanoCorto(usado)}`;
+
+    if (usado > LIMITE_AVISO_BYTES) {
+      badge.style.background = "#991b1b";
+      badge.style.color = "#fef2f2";
+      badge.style.borderColor = "#fca5a5";
+      if (!aviso20MbMostrado) {
+        aviso20MbMostrado = true;
+        showToast(`Base de datos > 50 MB (${formatearTamanoCorto(usado)}). Exporta copia.`, "alert");
       }
-
-      async function actualizarIndicadorEspacio() {
-        const badge = document.getElementById("idbSizeBadge");
-        const textEl = document.getElementById("idbSizeText");
-        if (!badge || !textEl) return;
-
-        try {
-          const usado = await obtenerBytesUsados();
-          let libre = 0;
-          if (navigator.storage && typeof navigator.storage.estimate === "function") {
-            const est = await navigator.storage.estimate();
-            const cuota = est.quota || 0;
-            const usoNavegador = est.usage || 0;
-            if (cuota > 0) libre = Math.max(0, cuota - usoNavegador);
-          }
-
-          textEl.textContent = libre > 0
-            ? `BD: ${formatearTamanoCorto(usado)} / ${formatearTamanoCorto(libre)}`
-            : `BD: ${formatearTamanoCorto(usado)}`;
-
-          if (usado > LIMITE_AVISO_BYTES) {
-            badge.style.background = "#991b1b";
-            badge.style.color = "#fef2f2";
-            badge.style.borderColor = "#fca5a5";
-            if (!aviso20MbMostrado) {
-              aviso20MbMostrado = true;
-              showToast(`Base de datos > 50 MB (${formatearTamanoCorto(usado)}). Exporta copia.`, "alert");
-            }
-          } else {
-            aviso20MbMostrado = false;
-            badge.style.background = "rgba(15, 23, 42, 0.94)";
-            badge.style.color = "#e2e8f0";
-            badge.style.borderColor = "rgba(255, 255, 255, 0.12)";
-          }
-        } catch (err) {
-          console.warn("No se pudo medir el almacenamiento:", err);
-        }
-      }
+    } else {
+      aviso20MbMostrado = false;
+      badge.style.background = "rgba(15, 23, 42, 0.94)";
+      badge.style.color = "#e2e8f0";
+      badge.style.borderColor = "rgba(255, 255, 255, 0.12)";
+    }
+  } catch (err) {
+    console.warn("No se pudo medir el almacenamiento:", err);
+  }
+}
 
       (async () => {
         try {
