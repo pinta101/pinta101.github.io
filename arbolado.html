@@ -4721,8 +4721,14 @@ ${url}`;
       }
 
       async function obtenerBytesUsados() {
-  return await calcularBytesRealesIdb();
-}
+        if (navigator.storage && typeof navigator.storage.estimate === "function") {
+          try {
+            const est = await navigator.storage.estimate();
+            if (est && est.usage) return est.usage;
+          } catch {}
+        }
+        return calcularBytesRealesIdb();
+      }
 
       async function actualizarIndicadorEspacio() {
         const badge = document.getElementById("idbSizeBadge");
@@ -4731,21 +4737,17 @@ ${url}`;
 
         try {
           const usado = await obtenerBytesUsados();
-let libre = 0;
+          let libre = 0;
+          if (navigator.storage && typeof navigator.storage.estimate === "function") {
+            const est = await navigator.storage.estimate();
+            const cuota = est.quota || 0;
+            const usoNavegador = est.usage || 0;
+            if (cuota > 0) libre = Math.max(0, cuota - usoNavegador);
+          }
 
-if (navigator.storage && typeof navigator.storage.estimate === "function") {
-  const est = await navigator.storage.estimate();
-  const cuota = est.quota || 0;
-  const usoNavegador = est.usage || 0;
-
-  if (cuota > 0) {
-    libre = Math.max(0, cuota - usoNavegador);
-  }
-}
-
-textEl.textContent = libre > 0
-  ? `BD: ${formatearTamanoCorto(usado)} / ${formatearTamanoCorto(libre)}`
-  : `BD: ${formatearTamanoCorto(usado)}`;
+          textEl.textContent = libre > 0
+            ? `BD: ${formatearTamanoCorto(usado)} / ${formatearTamanoCorto(libre)}`
+            : `BD: ${formatearTamanoCorto(usado)}`;
 
           if (usado > LIMITE_AVISO_BYTES) {
             badge.style.background = "#991b1b";
