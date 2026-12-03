@@ -2795,6 +2795,10 @@
           n > REVIEW_BANNER_MAX
             ? `<div class="review-item-line">… y ${n - REVIEW_BANNER_MAX} más (consúltalas en la lista de puntos)</div>`
             : "";
+        const codigoIdHtml = (it) =>
+          it.codigoId
+            ? ` <span style="font-size:11px; color:var(--accent); font-weight:700;">${escapeHtml(it.codigoId)}</span>`
+            : "";
         const ptByPid = new Map();
         const ptById = new Map();
         for (const p of points) {
@@ -2813,6 +2817,7 @@
           const item = {
             puntoId: ficha.puntoId,
             name: (pt && pt.name) || ficha.identificacionUbicacion?.codigoId || ficha.puntoId,
+            codigoId: ficha.identificacionUbicacion?.codigoId || "",
             dateFormatted: formatReviewDateEs(revDate),
             days
           };
@@ -2845,7 +2850,7 @@
                   : u.days === 1
                   ? "falta 1 día"
                   : `faltan ${u.days} días`;
-              return `<div class="review-item-line">• <strong>${escapeHtml(u.name)}</strong> (${escapeHtml(u.puntoId)}) — Fecha: <strong>${escapeHtml(u.dateFormatted)}</strong> (${faltanTexto})</div>`;
+              return `<div class="review-item-line">• <strong>${escapeHtml(u.name)}</strong>${codigoIdHtml(u)} (${escapeHtml(u.puntoId)}) — Fecha: <strong>${escapeHtml(u.dateFormatted)}</strong> (${faltanTexto})</div>`;
             })
             .join("");
           sections.push(`<div class="review-section-upcoming"><div class="review-section-head">${uiIcon("clock", 15)}<span>Revisiones próximas (≤ 15 días): ${upcoming.length}</span></div>${upHtml}${masLinea(upcoming.length)}</div>`);
@@ -2857,7 +2862,7 @@
             .map((o) => {
               const caducadaTexto =
                 o.overdueDays === 1 ? "caducada hace 1 día" : `caducada hace ${o.overdueDays} días`;
-              return `<div class="review-item-line">• <strong>${escapeHtml(o.name)}</strong> (${escapeHtml(o.puntoId)}) — Fecha: <strong>${escapeHtml(o.dateFormatted)}</strong> (${caducadaTexto} sin revisar)</div>`;
+              return `<div class="review-item-line">• <strong>${escapeHtml(o.name)}</strong>${codigoIdHtml(o)} (${escapeHtml(o.puntoId)}) — Fecha: <strong>${escapeHtml(o.dateFormatted)}</strong> (${caducadaTexto} sin revisar)</div>`;
             })
             .join("");
           sections.push(`<div class="review-section-overdue"><div class="review-section-head">${uiIcon("alert", 15)}<span>Revisiones caducadas sin revisar: ${overdue.length}</span></div>${ovHtml}${masLinea(overdue.length)}</div>`);
@@ -4678,7 +4683,7 @@ ${url}`;
 
       // === Indicador compacto de espacio real de la BD en cabecera ===
       const LIMITE_AVISO_BYTES = 50 * 1024 * 1024;
-      let aviso20MbMostrado = false;
+      let avisoMbMostrado = false;
 
       function formatearTamanoCorto(bytes) {
         const mb = bytes / (1024 * 1024);
@@ -4735,12 +4740,12 @@ ${url}`;
             badge.style.background = "#991b1b";
             badge.style.color = "#fef2f2";
             badge.style.borderColor = "#fca5a5";
-            if (!aviso20MbMostrado) {
-              aviso20MbMostrado = true;
+            if (!avisoMbMostrado) {
+              avisoMbMostrado = true;
               showToast(`Base de datos > 50 MB (${formatearTamanoCorto(usado)}). Exporta copia.`, "alert");
             }
           } else {
-            aviso20MbMostrado = false;
+            avisoMbMostrado = false;
             badge.style.background = "rgba(15, 23, 42, 0.94)";
             badge.style.color = "#e2e8f0";
             badge.style.borderColor = "rgba(255, 255, 255, 0.12)";
