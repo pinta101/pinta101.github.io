@@ -61,6 +61,18 @@
       color: var(--text-main);
     }
 
+    .ui-icon {
+      display: inline-block;
+      flex-shrink: 0;
+      vertical-align: middle;
+    }
+
+    .inline-icon-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
     #map {
       position: fixed;
       inset: 0;
@@ -140,11 +152,14 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 18px;
       cursor: pointer;
       box-shadow: var(--shadow);
       position: relative;
-      transition: transform 0.12s ease;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(30, 41, 59, 0.98);
     }
 
     .icon-btn:active {
@@ -186,13 +201,12 @@
       border: 1px solid var(--border);
       background: var(--bg-surface);
       color: var(--text-main);
-      font-size: 20px;
       display: flex;
       align-items: center;
       justify-content: center;
       box-shadow: var(--shadow);
       cursor: pointer;
-      transition: transform 0.12s ease, background 0.15s ease;
+      transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
 
     .fab-secondary.active {
@@ -212,6 +226,7 @@
       z-index: 500;
       display: inline-flex;
       align-items: center;
+      gap: 6px;
       padding: 6px 11px;
       border-radius: 999px;
       font-size: 11.5px;
@@ -271,7 +286,7 @@
       display: none;
       flex-direction: column;
       gap: 4px;
-      min-width: 175px;
+      min-width: 195px;
     }
 
     .layer-popover.open {
@@ -291,6 +306,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
     }
 
     .layer-option.selected {
@@ -395,12 +411,15 @@
       border: none;
       background: var(--bg-muted);
       color: var(--text-main);
-      font-size: 18px;
-      font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      transition: background 0.15s ease;
+    }
+
+    .close-btn:hover {
+      background: #e2e8f0;
     }
 
     .sheet-body {
@@ -449,6 +468,24 @@
       border-color: var(--accent);
     }
 
+    .search-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-input-wrap .search-icon-slot {
+      position: absolute;
+      left: 13px;
+      color: var(--text-muted);
+      pointer-events: none;
+      display: inline-flex;
+    }
+
+    .search-input-wrap .input-control {
+      padding-left: 40px;
+    }
+
     .textarea-control {
       min-height: 78px;
       resize: vertical;
@@ -465,7 +502,7 @@
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
     }
 
     .voice-btn.recording {
@@ -538,7 +575,7 @@
       text-decoration: none;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
     }
 
     .mini-link-btn.accent-btn {
@@ -640,6 +677,9 @@
       overflow: hidden;
       text-overflow: ellipsis;
       margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
     }
 
     .empty-state {
@@ -663,11 +703,28 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       font-size: 13px;
       font-weight: 700;
       color: var(--text-main);
       cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .data-card-btn:hover {
+      border-color: #cbd5e1;
+      background: #f8fafc;
+    }
+
+    .data-card-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: #eff6ff;
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .data-card-btn.wide-card {
@@ -679,6 +736,8 @@
       background: #fef2f2;
       color: var(--danger);
       grid-column: 1 / -1;
+      flex-direction: row;
+      justify-content: center;
     }
 
     .toast {
@@ -700,6 +759,10 @@
       max-width: 90vw;
       overflow: hidden;
       text-overflow: ellipsis;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: var(--shadow);
     }
 
     .toast.show {
@@ -739,7 +802,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      transform: rotate(45deg); /* contrarresta el giro del pin para que el árbol quede recto */
+      transform: rotate(45deg);
     }
 
     .custom-pin-inner svg {
@@ -779,7 +842,21 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
       cursor: pointer;
+      text-align: left;
+    }
+
+    .ficha-toggle-chevron {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      transition: transform 0.2s ease;
+    }
+
+    .ficha-toggle-chevron.collapsed {
+      transform: rotate(180deg);
     }
 
     .ficha-arbolado-content {
@@ -926,6 +1003,13 @@
       padding: 8px 10px;
     }
 
+    .review-section-head {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+    }
+
     .review-item-line {
       line-height: 1.38;
     }
@@ -971,44 +1055,48 @@
 
     <div class="top-actions">
       <button id="openListBtn" class="icon-btn" type="button" title="Puntos guardados" aria-label="Puntos guardados">
-        📍
+        <span data-icon="pins" data-size="20"></span>
         <span id="pointsBadge" class="badge-count">0</span>
       </button>
       <button id="openDataBtn" class="icon-btn" type="button" title="Exportar, importar o borrar" aria-label="Opciones de datos">
-        ⋮
+        <span data-icon="more" data-size="20"></span>
       </button>
     </div>
   </header>
 
   <div id="layerPopover" class="layer-popover" role="menu">
     <button class="layer-option" data-layer="roadmap" type="button">
-      <span>🗺️ Google Callejero</span>
-      <span></span>
+      <span class="inline-icon-label"><span data-icon="map" data-size="16"></span><span>Google Callejero</span></span>
+      <span class="layer-check-slot"></span>
     </button>
     <button class="layer-option selected" data-layer="satellite" type="button">
-      <span>🛰️ Google Satélite</span>
-      <span>✓</span>
+      <span class="inline-icon-label"><span data-icon="satellite" data-size="16"></span><span>Google Satélite</span></span>
+      <span class="layer-check-slot"></span>
     </button>
     <button class="layer-option" data-layer="hybrid" type="button">
-      <span>🌐 Google Híbrido</span>
-      <span></span>
+      <span class="inline-icon-label"><span data-icon="globe" data-size="16"></span><span>Google Híbrido</span></span>
+      <span class="layer-check-slot"></span>
     </button>
   </div>
 
   <div class="fab-stack-right">
     <button id="layerBtn" class="fab-secondary" type="button" title="Cambiar capa de Google Maps" aria-label="Cambiar capa de mapa">
-      🗂️
+      <span data-icon="layers" data-size="21"></span>
     </button>
     <button id="followBtn" class="fab-secondary active" type="button" title="Seguir / Centrar en mi ubicación" aria-label="Centrar en mi ubicación">
-      🎯
+      <span data-icon="target" data-size="21"></span>
     </button>
   </div>
 
-  <span id="idbSizeBadge" class="db-floating-badge" title="Espacio usado y disponible">BD: --</span>
+  <span id="idbSizeBadge" class="db-floating-badge" title="Espacio usado y disponible">
+    <span data-icon="database" data-size="13"></span>
+    <span id="idbSizeText">BD: --</span>
+  </span>
 
   <div class="bottom-action-bar">
     <button id="saveCurrentPosBtn" class="btn-primary-gps" type="button">
-      <span>➕ Guardar punto aquí</span>
+      <span data-icon="plus" data-size="21"></span>
+      <span>Guardar punto aquí</span>
     </button>
   </div>
 
@@ -1020,19 +1108,25 @@
     </div>
     <div class="sheet-header">
       <h2 id="pointSheetTitle" class="sheet-title">Nuevo punto</h2>
-      <button class="close-btn" type="button" data-close-sheet="pointSheet" aria-label="Cerrar">✕</button>
+      <button class="close-btn" type="button" data-close-sheet="pointSheet" aria-label="Cerrar">
+        <span data-icon="close" data-size="18"></span>
+      </button>
     </div>
     <div class="sheet-body">
       <div id="moveAdjustPanel" class="move-adjust-panel">
-        <div style="font-size:13.5px; font-weight:700; color:#1e3a8a;">
-          ↔️ Arrastra el marcador o toca en el mapa para ajustar su posición exacta
+        <div class="inline-icon-label" style="font-size:13.5px; font-weight:700; color:#1e3a8a;">
+          <span data-icon="move" data-size="16"></span>
+          <span>Arrastra el marcador o toca en el mapa para ajustar su posición exacta</span>
         </div>
         <div id="movingCoordsPreview" style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:12px; color:#0f172a;">
           Lat: -, Lon: -
         </div>
         <div style="display:flex; gap:8px;">
           <button id="cancelMoveBtn" class="btn btn-outline" style="flex:1; min-height:40px; font-size:13px;" type="button">Cancelar</button>
-          <button id="confirmMoveBtn" class="btn btn-save" style="flex:1; min-height:40px; font-size:13px;" type="button">✓ Listo</button>
+          <button id="confirmMoveBtn" class="btn btn-save" style="flex:1; min-height:40px; font-size:13px;" type="button">
+            <span data-icon="check" data-size="16"></span>
+            <span>Listo</span>
+          </button>
         </div>
       </div>
 
@@ -1047,7 +1141,10 @@
       <div class="field-group">
         <div class="field-label">
           <label for="pointDescInput">Descripción / Notas rápidas</label>
-          <button id="voiceBtn" class="voice-btn" type="button">🎤 Dictar</button>
+          <button id="voiceBtn" class="voice-btn" type="button">
+            <span data-icon="mic" data-size="14"></span>
+            <span>Dictar</span>
+          </button>
         </div>
         <textarea id="pointDescInput" class="textarea-control" placeholder="Escribe o dicta observaciones rápidas..."></textarea>
       </div>
@@ -1059,8 +1156,13 @@
 
       <div class="ficha-arbolado-box">
         <button id="toggleFichaArboladoBtn" class="ficha-arbolado-toggle" type="button">
-          <span>🌳 Ficha de inspección y evaluación de riesgo de arbolado</span>
-          <span id="fichaToggleIcon">▲</span>
+          <span class="inline-icon-label">
+            <span id="fichaHeaderTreeSlot"></span>
+            <span>Ficha de inspección y evaluación de riesgo de arbolado</span>
+          </span>
+          <span id="fichaToggleIcon" class="ficha-toggle-chevron">
+            <span data-icon="chevronUp" data-size="18"></span>
+          </span>
         </button>
 
         <div id="fichaArboladoContent" class="ficha-arbolado-content open">
@@ -1122,7 +1224,10 @@
                   <img id="fotoPreviewImg" class="photo-preview-img" alt="Vista general del ejemplar" />
                   <div class="photo-meta-row">
                     <span id="fotoNombreLabel"></span>
-                    <button id="clearFotoBtn" class="mini-link-btn" type="button">✕ Quitar foto</button>
+                    <button id="clearFotoBtn" class="mini-link-btn" type="button">
+                      <span data-icon="close" data-size="13"></span>
+                      <span>Quitar foto</span>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1591,18 +1696,36 @@
       <div class="coords-box">
         <div class="coords-line">
           <span id="coordsText">Lat: -, Lon: -</span>
-          <button id="copyCoordsBtn" class="mini-link-btn" type="button">📋 Copiar</button>
+          <button id="copyCoordsBtn" class="mini-link-btn" type="button">
+            <span data-icon="copy" data-size="14"></span>
+            <span>Copiar</span>
+          </button>
         </div>
         <div class="quick-actions-row">
-          <button id="movePointModeBtn" class="mini-link-btn accent-btn" type="button">↔️ Mover punto en mapa</button>
-          <a id="gmapsRouteLink" class="mini-link-btn" href="#" target="_blank" rel="noopener">🧭 Cómo llegar</a>
-          <button id="sharePointBtn" class="mini-link-btn" type="button">📤 Compartir</button>
+          <button id="movePointModeBtn" class="mini-link-btn accent-btn" type="button">
+            <span data-icon="move" data-size="14"></span>
+            <span>Mover punto en mapa</span>
+          </button>
+          <a id="gmapsRouteLink" class="mini-link-btn" href="#" target="_blank" rel="noopener">
+            <span data-icon="route" data-size="14"></span>
+            <span>Cómo llegar</span>
+          </a>
+          <button id="sharePointBtn" class="mini-link-btn" type="button">
+            <span data-icon="share" data-size="14"></span>
+            <span>Compartir</span>
+          </button>
         </div>
       </div>
 
       <div class="sheet-footer-btns">
-        <button id="deletePointBtn" class="btn btn-delete" type="button" style="display:none;">🗑️ Borrar</button>
-        <button id="savePointBtn" class="btn btn-save" type="button">💾 Guardar punto</button>
+        <button id="deletePointBtn" class="btn btn-delete" type="button" style="display:none;">
+          <span data-icon="trash" data-size="18"></span>
+          <span>Borrar</span>
+        </button>
+        <button id="savePointBtn" class="btn btn-save" type="button">
+          <span data-icon="save" data-size="18"></span>
+          <span>Guardar punto</span>
+        </button>
       </div>
     </div>
   </section>
@@ -1613,11 +1736,16 @@
     </div>
     <div class="sheet-header">
       <h2 class="sheet-title">Puntos guardados (<span id="listCountLabel">0</span>)</h2>
-      <button class="close-btn" type="button" data-close-sheet="listSheet" aria-label="Cerrar">✕</button>
+      <button class="close-btn" type="button" data-close-sheet="listSheet" aria-label="Cerrar">
+        <span data-icon="close" data-size="18"></span>
+      </button>
     </div>
     <div class="sheet-body">
       <div id="reviewAlertBanner" class="review-alert-banner"></div>
-      <input id="searchPointsInput" class="input-control" type="search" placeholder="🔍 Buscar por nombre, especie o código..." />
+      <div class="search-input-wrap">
+        <span class="search-icon-slot" data-icon="search" data-size="17"></span>
+        <input id="searchPointsInput" class="input-control" type="search" placeholder="Buscar por nombre, especie o código..." />
+      </div>
       <div id="pointsListContainer" class="points-list"></div>
     </div>
   </section>
@@ -1628,30 +1756,33 @@
     </div>
     <div class="sheet-header">
       <h2 class="sheet-title">Datos, KML y respaldo</h2>
-      <button class="close-btn" type="button" data-close-sheet="dataSheet" aria-label="Cerrar">✕</button>
+      <button class="close-btn" type="button" data-close-sheet="dataSheet" aria-label="Cerrar">
+        <span data-icon="close" data-size="18"></span>
+      </button>
     </div>
     <div class="sheet-body">
       <div class="data-grid">
         <button id="exportKmlBtn" class="data-card-btn wide-card" type="button">
-          <span style="font-size:22px;">🌍</span>
+          <span class="data-card-icon" data-icon="globe" data-size="20"></span>
           <span>Exportar KML</span>
         </button>
         <label class="data-card-btn wide-card" style="cursor:pointer;">
-          <span style="font-size:22px;">📥</span>
+          <span class="data-card-icon" data-icon="download" data-size="20"></span>
           <span>Importar KML</span>
           <input id="importFileInput" type="file" accept=".kml,application/vnd.google-earth.kml+xml" hidden />
         </label>
         <button id="exportBundleBtn" class="data-card-btn" type="button">
-          <span style="font-size:20px;">📦</span>
+          <span class="data-card-icon" data-icon="packageOut" data-size="20"></span>
           <span>Exportar Paquete</span>
         </button>
         <label class="data-card-btn" style="cursor:pointer;">
-          <span style="font-size:20px;">📂</span>
+          <span class="data-card-icon" data-icon="packageIn" data-size="20"></span>
           <span>Importar Paquete</span>
           <input id="importBundleInput" type="file" accept=".json,application/json" hidden />
         </label>
         <button id="clearAllBtn" class="data-card-btn danger-card" type="button">
-          <span>⚠️ Borrar todos los puntos</span>
+          <span data-icon="alert" data-size="18"></span>
+          <span>Borrar todos los puntos</span>
         </button>
       </div>
 
@@ -1700,6 +1831,52 @@
         { id: "black", label: "Negro", color: "#0f172a", kmlColor: "ff2a170f" }
       ];
 
+      /* Sistema unificado de iconos vectoriales SVG (autocontenido en HTML) */
+      const UI_ICONS = {
+        pins: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.35-6-11a6 6 0 0 1 12 0c0 5.65-6 11-6 11Z"/><circle cx="12" cy="10" r="2.2"/></svg>`,
+        pinSmall: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-5.5-4.9-5.5-10a5.5 5.5 0 0 1 11 0c0 5.1-5.5 10-5.5 10Z"/><circle cx="12" cy="11" r="2"/></svg>`,
+        more: `<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.85"/><circle cx="12" cy="12" r="1.85"/><circle cx="12" cy="19" r="1.85"/></svg>`,
+        layers: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 2 8.5 12 14 22 8.5 12 3"/><polyline points="2 13.5 12 19 22 13.5"/><polyline points="2 18 12 23.5 22 18"/></svg>`,
+        target: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>`,
+        plus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+        map: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21 3 6"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>`,
+        satellite: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 7 9 3 5 7l4 4"/><path d="m17 11 4 4-4 4-4-4"/><path d="m8 12 4 4 6-6-4-4Z"/><path d="M4 20a7 7 0 0 1 7-7"/></svg>`,
+        globe: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="3.6" y1="9" x2="20.4" y2="9"/><line x1="3.6" y1="15" x2="20.4" y2="15"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18Z"/></svg>`,
+        database: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>`,
+        mic: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="22"/></svg>`,
+        stop: `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>`,
+        copy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
+        move: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 2 12 5 15"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/></svg>`,
+        route: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 21 3 13 21 11 13 3 11"/></svg>`,
+        share: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg>`,
+        trash: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>`,
+        save: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>`,
+        close: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+        check: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+        chevronUp: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>`,
+        search: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>`,
+        download: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
+        packageOut: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>`,
+        packageIn: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><polyline points="12 11 12 17"/><polyline points="9 14 12 17 15 14"/></svg>`,
+        alert: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+        clock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>`,
+        camera: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`
+      };
+
+      function uiIcon(name, size = 18) {
+        const raw = UI_ICONS[name];
+        if (!raw) return "";
+        return raw.replace("<svg ", `<svg class="ui-icon" width="${size}" height="${size}" aria-hidden="true" `);
+      }
+
+      function hydrateStaticIcons() {
+        document.querySelectorAll("[data-icon]").forEach((el) => {
+          const name = el.dataset.icon;
+          const size = Number(el.dataset.size) || 18;
+          el.innerHTML = uiIcon(name, size);
+        });
+      }
+
       /* Dibujo de arbolito (copa con tres lóbulos + tronco) */
       function treeIconSvg(color, size) {
         const dim = size ? ` width="${size}" height="${size}"` : "";
@@ -1709,6 +1886,12 @@
           <circle cx="17" cy="12.5" r="4.6"/>
           <rect x="10.7" y="14" width="2.6" height="8.5" rx="1"/>
         </svg>`;
+      }
+
+      hydrateStaticIcons();
+      const fichaTreeSlot = document.getElementById("fichaHeaderTreeSlot");
+      if (fichaTreeSlot) {
+        fichaTreeSlot.innerHTML = treeIconSvg("#16a34a", 19);
       }
 
       function generatePngIcon(size) {
@@ -2141,8 +2324,6 @@
         };
       }
 
-      /* El "paquete completo" ya no se guarda en IndexedDB: está repartido en los demás
-         stores y solo se construye al exportar. Aquí se elimina el documento antiguo. */
       async function purgeLegacyPackageDoc() {
         if (!idbInstance) return;
         await new Promise((resolve) => {
@@ -2310,11 +2491,9 @@
           (s) => s && (s.type === "LineString" || s.type === "Polygon") && Array.isArray(s.coords)
         );
 
-        // Solo se reescribe lo que realmente se ha migrado o corregido
         if (needsPointSync) await syncPointsToIdb(points);
         if (needsShapeSync) await syncShapesToIdb(importedShapes);
 
-        // Limpieza de datos heredados (ya están en IndexedDB)
         await purgeLegacyPackageDoc();
         try {
           localStorage.removeItem(STORAGE_KEY);
@@ -2361,7 +2540,6 @@
         const alarp = f.valoracionAlarp;
         const dict = f.dictamenActuacion;
 
-        // 1. Identificación y ubicación
         document.getElementById("f_direccionEjemplar").value = idUb.direccionEjemplar || "";
         document.getElementById("f_fechaInspeccion").value = normalizeDateForInput(idUb.fechaInspeccion) || "";
         document.getElementById("f_codigoId").value = idUb.codigoId || f.puntoId || "";
@@ -2380,7 +2558,6 @@
         };
         updatePhotoPreviewUi(draftPhotoData.dataUrl, draftPhotoData.name);
 
-        // 2. Características físicas y estado fisiológico
         document.getElementById("f_altura").value = cfEst.altura || "";
         document.getElementById("f_perimetroTronco").value = cfEst.perimetroTronco || "";
         document.getElementById("f_diametroCopa").value = cfEst.diametroCopa || "";
@@ -2389,13 +2566,11 @@
         document.getElementById("f_vitalidad").value = cfEst.vitalidad || "";
         document.getElementById("f_vegetacion").value = cfEst.vegetacion || "";
 
-        // 3. Desórdenes bióticos y abióticos
         document.getElementById("f_desordenesBioticosSintomas").value = dbAb.desordenesBioticosSintomas || "";
         document.getElementById("f_desordenesBioticosSignos").value = dbAb.desordenesBioticosSignos || "";
         document.getElementById("f_desordenesAbioticosSintomas").value = dbAb.desordenesAbioticosSintomas || "";
         document.getElementById("f_desordenesAbioticosSignos").value = dbAb.desordenesAbioticosSignos || "";
 
-        // 4. Biomecánica y estática
         document.getElementById("f_suelo").value = bioEst.suelo || "";
         document.getElementById("f_cuelloRadicular").value = bioEst.cuelloRadicular || "";
         document.getElementById("f_tronco").value = bioEst.tronco || "";
@@ -2410,7 +2585,6 @@
         document.getElementById("f_corregidaEnCopa").value = bioEst.corregidaEnCopa || "";
         document.getElementById("f_cambiosDinamicaViento").value = bioEst.cambiosDinamicaViento || "";
 
-        // 5. Evaluación de dianas (objetivos)
         document.getElementById("f_dianasFijas").value = dianas.dianasFijas || "";
         document.getElementById("f_dianasMoviblesTexto").value = dianas.dianasMoviblesTexto || "";
         document.getElementById("f_dianasMoviblesTipo").value = dianas.dianasMoviblesTipo || "";
@@ -2420,20 +2594,17 @@
         setEquipoCheckboxes(dianas.equipoEmpleado);
         document.getElementById("f_equipoOtro").value = dianas.equipoOtro || "";
 
-        // 6. Valoración cualitativa (método TRAQ)
         document.getElementById("f_probabilidadFallo").value = traq.probabilidadFallo || "";
         document.getElementById("f_probabilidadImpacto").value = traq.probabilidadImpacto || "";
         document.getElementById("f_consecuenciasFallo").value = traq.consecuenciasFallo || "";
         document.getElementById("f_nivelRiesgoTraq").value = traq.nivelRiesgoTraq || "";
 
-        // 7. Valoración cuantitativa (criterios ALARP)
         document.getElementById("f_factorDiana").value = alarp.factorDiana || "";
         document.getElementById("f_factorTamano").value = alarp.factorTamano || "";
         document.getElementById("f_factorFallo").value = alarp.factorFallo || "";
         document.getElementById("f_riesgoDanoAlarp").value = alarp.riesgoDanoAlarp || "";
         document.getElementById("f_resultadoAlarp").value = alarp.resultadoAlarp || "";
 
-        // 8. Dictamen y actuación
         document.getElementById("f_nivelRiesgoGlobal").value = dict.nivelRiesgoGlobal || "";
         document.getElementById("f_riesgoResidual").value = dict.riesgoResidual || "";
         document.getElementById("f_actuacionPrescrita").value = dict.actuacionPrescrita || "";
@@ -2562,7 +2733,7 @@
               name: file.name
             };
             updatePhotoPreviewUi(draftPhotoData.dataUrl, draftPhotoData.name);
-            showToast("📷 Fotografía cargada");
+            showToast("Fotografía cargada", "camera");
           };
           img.onerror = () => {
             draftPhotoData = { dataUrl: rawUrl, name: file.name };
@@ -2584,7 +2755,7 @@
         const content = document.getElementById("fichaArboladoContent");
         const icon = document.getElementById("fichaToggleIcon");
         const isOpen = content.classList.toggle("open");
-        icon.textContent = isOpen ? "▲" : "▼";
+        icon.classList.toggle("collapsed", !isOpen);
       });
 
       /* --- Alerta de revisión en los últimos 15 días y caducadas --- */
@@ -2677,7 +2848,7 @@
               return `<div class="review-item-line">• <strong>${escapeHtml(u.name)}</strong> (${escapeHtml(u.puntoId)}) — Fecha: <strong>${escapeHtml(u.dateFormatted)}</strong> (${faltanTexto})</div>`;
             })
             .join("");
-          sections.push(`<div class="review-section-upcoming"><div>⏰ Revisiones próximas (≤ 15 días): ${upcoming.length}</div>${upHtml}${masLinea(upcoming.length)}</div>`);
+          sections.push(`<div class="review-section-upcoming"><div class="review-section-head">${uiIcon("clock", 15)}<span>Revisiones próximas (≤ 15 días): ${upcoming.length}</span></div>${upHtml}${masLinea(upcoming.length)}</div>`);
         }
 
         if (overdue.length) {
@@ -2689,7 +2860,7 @@
               return `<div class="review-item-line">• <strong>${escapeHtml(o.name)}</strong> (${escapeHtml(o.puntoId)}) — Fecha: <strong>${escapeHtml(o.dateFormatted)}</strong> (${caducadaTexto} sin revisar)</div>`;
             })
             .join("");
-          sections.push(`<div class="review-section-overdue"><div>⚠️ Revisiones caducadas sin revisar: ${overdue.length}</div>${ovHtml}${masLinea(overdue.length)}</div>`);
+          sections.push(`<div class="review-section-overdue"><div class="review-section-head">${uiIcon("alert", 15)}<span>Revisiones caducadas sin revisar: ${overdue.length}</span></div>${ovHtml}${masLinea(overdue.length)}</div>`);
         }
 
         banner.innerHTML = sections.join("");
@@ -2698,7 +2869,7 @@
         const toastParts = [];
         if (upcoming.length) toastParts.push(`${upcoming.length} próxima(s) (≤15d)`);
         if (overdue.length) toastParts.push(`${overdue.length} caducada(s)`);
-        showToast(`⏰ Revisiones: ${toastParts.join(" · ")}`);
+        showToast(`Revisiones: ${toastParts.join(" · ")}`, "clock");
       }
 
       /* --- IDs autonuméricos estables y detección de duplicados --- */
@@ -2742,7 +2913,6 @@
         });
       }
 
-      /* --- codigoId único (sin distinguir mayúsculas/minúsculas ni espacios) --- */
       function normalizeCodigoId(value) {
         return String(value || "").trim().toLowerCase();
       }
@@ -2757,7 +2927,6 @@
         return false;
       }
 
-      /* --- Impedir dos puntos en el mismo sitio (margen ~1 cm) --- */
       const SAME_PLACE_EPS = 1e-7;
 
       function findPointAtSamePlace(lat, lng, excludeId) {
@@ -2775,7 +2944,6 @@
         );
       }
 
-      /* Índice espacial sencillo: comprobar "¿hay un punto a <= eps?" cuesta O(1) en vez de O(n) */
       function createCoordIndex(eps) {
         const CELL = 1e-6;
         const cells = new Map();
@@ -2908,9 +3076,9 @@
       const movingCoordsPreview = document.getElementById("movingCoordsPreview");
 
       let toastTimer = null;
-      function showToast(msg) {
+      function showToast(msg, iconName = "") {
         const toast = document.getElementById("toast");
-        toast.textContent = msg;
+        toast.innerHTML = `${iconName ? uiIcon(iconName, 15) : ""}<span>${escapeHtml(msg)}</span>`;
         toast.classList.add("show");
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
@@ -2927,9 +3095,6 @@
         }
       }
 
-      /* savePoints({ changed: punto })   -> solo guarda ese punto
-         savePoints({ removedId: id })    -> solo borra ese punto
-         savePoints()                      -> sincroniza todos (importaciones, etc.) */
       function savePoints(opts = {}) {
         if (!idbInstance) {
           try {
@@ -2946,7 +3111,7 @@
           else job = syncPointsToIdb(points);
           job.catch((err) => {
             console.error("Error guardando puntos en IndexedDB:", err);
-            showToast("⚠️ Error guardando en IndexedDB");
+            showToast("Error guardando en IndexedDB", "alert");
           });
         }
         return true;
@@ -3053,7 +3218,7 @@
           tempPreviewMarker.setLatLng([draftCoords.lat, draftCoords.lng]);
         }
         if (showNotice) {
-          showToast("📍 Posición actualizada");
+          showToast("Posición actualizada", "pins");
         }
       }
 
@@ -3139,7 +3304,6 @@
       let markerRenderToken = 0;
       const removedWhileRendering = new Set();
 
-      /* Repinta todos los marcadores por tandas, sin bloquear la interfaz */
       function renderAllMarkers() {
         try {
           const token = ++markerRenderToken;
@@ -3173,7 +3337,6 @@
         }
       }
 
-      /* Altas/ediciones de un solo punto: tocan solo su marcador */
       function upsertPointMarker(pt) {
         if (!pt || typeof pt.lat !== "number" || typeof pt.lng !== "number") return;
         removedWhileRendering.delete(pt.id);
@@ -3406,12 +3569,13 @@
         document.querySelectorAll(".layer-option").forEach((btn) => {
           const isSel = btn.dataset.layer === activeLayerKey;
           btn.classList.toggle("selected", isSel);
-          btn.lastElementChild.textContent = isSel ? "✓" : "";
+          const slot = btn.querySelector(".layer-check-slot");
+          if (slot) slot.innerHTML = isSel ? uiIcon("check", 16) : "";
         });
       }
 
       document.addEventListener("click", (e) => {
-        if (!layerPopover.contains(e.target) && e.target !== layerBtn) {
+        if (!layerPopover.contains(e.target) && !layerBtn.contains(e.target)) {
           layerPopover.classList.remove("open");
         }
       });
@@ -3449,7 +3613,7 @@
       document.getElementById("cancelMoveBtn").addEventListener("click", () => exitMovePointMode(false));
       document.getElementById("confirmMoveBtn").addEventListener("click", () => {
         exitMovePointMode(true);
-        showToast("✓ Nueva ubicación lista para guardar");
+        showToast("Nueva ubicación lista para guardar", "check");
       });
 
       function defaultPointName() {
@@ -3529,7 +3693,7 @@
 
         const codigoIdVal = fichaObj.identificacionUbicacion.codigoId;
         if (isCodigoIdTaken(codigoIdVal, puntoIdFinal)) {
-          showToast(`⚠️ El Código ID "${codigoIdVal}" ya existe. Debe ser único`);
+          showToast(`El Código ID "${codigoIdVal}" ya existe. Debe ser único`, "alert");
           const codigoInput = document.getElementById("f_codigoId");
           codigoInput.focus();
           codigoInput.select();
@@ -3538,7 +3702,7 @@
 
         const pointAtSamePlace = findPointAtSamePlace(draftCoords.lat, draftCoords.lng, activeEditingId);
         if (pointAtSamePlace) {
-          showToast(`⚠️ Ya existe un punto en ese sitio: ${pointAtSamePlace.name || pointAtSamePlace.puntoId}`);
+          showToast(`Ya existe un punto en ese sitio: ${pointAtSamePlace.name || pointAtSamePlace.puntoId}`, "alert");
           return;
         }
 
@@ -3561,7 +3725,7 @@
             touchedPoint = points[idx];
           }
           await putFichaToIdb(fichaObj);
-          if (savePoints(touchedPoint ? { changed: touchedPoint } : {})) showToast("✅ Punto y ficha guardados");
+          if (savePoints(touchedPoint ? { changed: touchedPoint } : {})) showToast("Punto y ficha guardados", "check");
           actualizarIndicadorEspacio();
         } else {
           const newPoint = {
@@ -3579,7 +3743,7 @@
           points.unshift(newPoint);
           touchedPoint = newPoint;
           await putFichaToIdb(fichaObj);
-          if (savePoints({ changed: newPoint })) showToast("📍 Punto y ficha guardados");
+          if (savePoints({ changed: newPoint })) showToast("Punto y ficha guardados", "pins");
           actualizarIndicadorEspacio();
         }
 
@@ -3603,7 +3767,7 @@
         removePointMarker(idToRemove);
         actualizarIndicadorEspacio();
         closeAllSheets();
-        showToast("🗑️ Punto eliminado");
+        showToast("Punto eliminado", "trash");
       });
 
       document.getElementById("copyCoordsBtn").addEventListener("click", async () => {
@@ -3611,7 +3775,7 @@
         const txt = `${draftCoords.lat}, ${draftCoords.lng}`;
         try {
           await navigator.clipboard.writeText(txt);
-          showToast("📋 Coordenadas copiadas");
+          showToast("Coordenadas copiadas", "copy");
         } catch {
           showToast(txt);
         }
@@ -3631,7 +3795,7 @@ ${url}`;
         } else {
           try {
             await navigator.clipboard.writeText(text);
-            showToast("📋 Enlace copiado al portapapeles");
+            showToast("Enlace copiado al portapapeles", "copy");
           } catch {
             showToast(url);
           }
@@ -3649,7 +3813,7 @@ ${url}`;
         }
         isRecordingVoice = false;
         voiceBtn.classList.remove("recording");
-        voiceBtn.textContent = "🎤 Dictar";
+        voiceBtn.innerHTML = `${uiIcon("mic", 14)}<span>Dictar</span>`;
       }
 
       if (!SpeechRecognition) {
@@ -3668,7 +3832,7 @@ ${url}`;
           recognition.onstart = () => {
             isRecordingVoice = true;
             voiceBtn.classList.add("recording");
-            voiceBtn.textContent = "⏹️ Escuchando…";
+            voiceBtn.innerHTML = `${uiIcon("stop", 14)}<span>Escuchando…</span>`;
           };
 
           recognition.onresult = (event) => {
@@ -3678,7 +3842,7 @@ ${url}`;
           };
 
           recognition.onerror = () => {
-            showToast("No se pudo capturar el dictado");
+            showToast("No se pudo capturar el dictado", "alert");
             stopVoiceRecognition();
           };
 
@@ -3731,7 +3895,7 @@ ${url}`;
                 codigoId ? `<span style="font-size:11px; color:var(--accent); font-weight:700;">${escapeHtml(codigoId)}</span>` : ""
               } <span style="font-size:11px; color:var(--text-muted); font-weight:600;">[${escapeHtml(pt.puntoId)}]</span></div>
               <div class="point-sub">${escapeHtml(ficha?.identificacionUbicacion?.especie || pt.description || "Sin descripción")}</div>
-              <div class="point-sub">📍 Lat: ${Number(pt.lat).toFixed(7)} | Lon: ${Number(pt.lng).toFixed(7)}</div>
+              <div class="point-sub">${uiIcon("pinSmall", 13)}<span>Lat: ${Number(pt.lat).toFixed(7)} | Lon: ${Number(pt.lng).toFixed(7)}</span></div>
               <div class="point-sub">${[dateStr, revInfo, riesgoInfo, dist].filter(Boolean).join(" · ")}</div>
             </div>
           </div>`;
@@ -3772,7 +3936,6 @@ ${url}`;
             direccion.toLowerCase().includes(q)
           );
         });
-        // Ordenar alfabéticamente por nombre (A-Z)
         listFiltered.sort((a, b) => listCollator.compare(String(a.name || ""), String(b.name || "")));
         container.innerHTML = "";
         listShown = 0;
@@ -3988,10 +4151,9 @@ ${url}`;
         }
         const kml = buildKmlString();
         downloadFile(`puntos_arbolado_${dateTimeStamp()}.kml`, kml, "application/vnd.google-earth.kml+xml;charset=utf-8");
-        showToast("🌍 KML exportado");
+        showToast("KML exportado", "globe");
       });
 
-      /* --- Exportar / Importar paquete completo (KML + fichas IndexedDB) --- */
       document.getElementById("exportBundleBtn").addEventListener("click", () => {
         if (!points.length && !importedShapes.length && !fichasCache.size) {
           showToast("No hay datos para exportar");
@@ -4011,7 +4173,7 @@ ${url}`;
           JSON.stringify(bundle),
           "application/json;charset=utf-8"
         );
-        showToast("📦 Paquete exportado");
+        showToast("Paquete exportado", "packageOut");
       });
 
       document.getElementById("importBundleInput").addEventListener("change", (e) => {
@@ -4025,7 +4187,6 @@ ${url}`;
             const raw = String(ev.target.result || "");
             const data = JSON.parse(raw);
 
-            // Índices para evitar búsquedas O(n) dentro de bucles de n elementos
             const COORD_EPS = SAME_PLACE_EPS + 1e-12;
             const coordIndex = createCoordIndex(COORD_EPS);
             const usedPids = new Set();
@@ -4129,7 +4290,6 @@ ${url}`;
               added += 1;
             }
 
-            // Mismo orden que antes (cada punto nuevo iba al principio de la lista)
             if (added) points = normalizedIncomingPoints.slice().reverse().concat(points);
 
             const fichasToPut = [];
@@ -4217,10 +4377,10 @@ ${url}`;
             const summaryParts = [`${added} punto(s) nuevo(s)`];
             if (omittedByCoords) summaryParts.push(`${omittedByCoords} repetido(s) omitido(s)`);
             if (omittedByCodigo) summaryParts.push(`${omittedByCodigo} omitido(s) por Código ID repetido`);
-            showToast(`📂 Paquete importado: ${summaryParts.join(", ")}`);
+            showToast(`Paquete importado: ${summaryParts.join(", ")}`, "packageIn");
           } catch (err) {
             console.error("Error importando paquete:", err);
-            showToast("⚠️ No se pudo leer el paquete JSON");
+            showToast("No se pudo leer el paquete JSON", "alert");
           }
         };
         reader.readAsText(file);
@@ -4228,8 +4388,6 @@ ${url}`;
 
       function applyImportedKmlText(text, { onlyShapes = false } = {}) {
         const parsedKml = parseKmlContent(text);
-        // onlyShapes: se usa al importar un paquete JSON que ya trae sus propios puntos y fichas,
-        // para no volver a crear desde el KML los puntos que se han omitido a propósito.
         const importedPoints = onlyShapes ? [] : parsedKml.importedPoints;
         const parsedShapes = parsedKml.parsedShapes;
 
@@ -4289,7 +4447,7 @@ ${url}`;
         if (linesCount) partsMsg.push(`${linesCount} ruta(s)`);
         if (polysCount) partsMsg.push(`${polysCount} polígono(s)`);
         if (duplicatesCount) partsMsg.push(`${duplicatesCount} repetido(s) omitido(s)`);
-        showToast(`📥 Importado(s): ${partsMsg.join(", ")}`);
+        showToast(`Importado(s): ${partsMsg.join(", ")}`, "download");
       }
 
       document.getElementById("importFileInput").addEventListener("change", (e) => {
@@ -4477,7 +4635,7 @@ ${url}`;
         renderImportedShapes();
         await actualizarIndicadorEspacio();
         closeAllSheets();
-        showToast("Todos los puntos y fichas han sido borrados");
+        showToast("Todos los puntos y fichas han sido borrados", "trash");
       });
 
       function dateTimeStamp() {
@@ -4517,7 +4675,6 @@ ${url}`;
           setTimeout(refreshMapLayout, 150);
         }
       });
-
 
       // === Indicador compacto de espacio real de la BD en cabecera ===
       const LIMITE_AVISO_BYTES = 50 * 1024 * 1024;
@@ -4575,7 +4732,8 @@ ${url}`;
 
       async function actualizarIndicadorEspacio() {
         const badge = document.getElementById("idbSizeBadge");
-        if (!badge) return;
+        const textEl = document.getElementById("idbSizeText");
+        if (!badge || !textEl) return;
 
         try {
           const usado = await obtenerBytesUsados();
@@ -4587,7 +4745,7 @@ ${url}`;
             if (cuota > 0) libre = Math.max(0, cuota - usoNavegador);
           }
 
-          badge.textContent = libre > 0
+          textEl.textContent = libre > 0
             ? `BD: ${formatearTamanoCorto(usado)} / ${formatearTamanoCorto(libre)}`
             : `BD: ${formatearTamanoCorto(usado)}`;
 
@@ -4597,7 +4755,7 @@ ${url}`;
             badge.style.borderColor = "#fca5a5";
             if (!aviso20MbMostrado) {
               aviso20MbMostrado = true;
-              showToast(`⚠️ Base de datos > 50 MB (${formatearTamanoCorto(usado)}). Exporta copia.`);
+              showToast(`Base de datos > 50 MB (${formatearTamanoCorto(usado)}). Exporta copia.`, "alert");
             }
           } else {
             aviso20MbMostrado = false;
