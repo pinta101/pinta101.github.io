@@ -1359,8 +1359,8 @@
               </div>
 
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_dianasMovilesTipo">Dianas móviles</label>
-                <select id="f_dianasMovilesTipo" class="select-control select-compact">
+                <label class="field-label" for="f_dianasMoviblesTipo">Dianas móviles</label>
+                <select id="f_dianasMoviblesTipo" class="select-control select-compact">
                   <option value="">— Seleccionar —</option>
                   <option value="Peatones">Peatones</option>
                   <option value="Automóviles">Automóviles</option>
@@ -2413,8 +2413,7 @@
         // 5. Evaluación de dianas (objetivos)
         document.getElementById("f_dianasFijas").value = dianas.dianasFijas || "";
         document.getElementById("f_dianasMoviblesTexto").value = dianas.dianasMoviblesTexto || "";
-        const elMoviblesTipo = document.getElementById("f_dianasMoviblesTipo");
-        if (elMoviblesTipo) elMoviblesTipo.value = dianas.dianasMoviblesTipo || "";
+        document.getElementById("f_dianasMoviblesTipo").value = dianas.dianasMoviblesTipo || "";
         document.getElementById("f_nivelesPermanenciaHumana").value = dianas.nivelesPermanenciaHumana || "";
         document.getElementById("f_frecuenciaPasoHumano").value = dianas.frecuenciaPasoHumano || "";
         document.getElementById("f_frecuenciaPasoVehiculos").value = dianas.frecuenciaPasoVehiculos || "";
@@ -2501,7 +2500,7 @@
           evaluacionDianas: {
             dianasFijas: document.getElementById("f_dianasFijas").value.trim(),
             dianasMoviblesTexto: document.getElementById("f_dianasMoviblesTexto").value.trim(),
-            dianasMoviblesTipo: document.getElementById("f_dianasMoviblesTipo")?.value || "",
+            dianasMoviblesTipo: document.getElementById("f_dianasMoviblesTipo").value,
             nivelesPermanenciaHumana: document.getElementById("f_nivelesPermanenciaHumana").value,
             frecuenciaPasoHumano: document.getElementById("f_frecuenciaPasoHumano").value,
             frecuenciaPasoVehiculos: document.getElementById("f_frecuenciaPasoVehiculos").value,
