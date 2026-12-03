@@ -765,6 +765,11 @@
       box-shadow: var(--shadow);
     }
 
+    /* Segundo aviso, más abajo, para que no se solape con el principal (p. ej. aviso de BD de 2 líneas) */
+    .toast.toast-low {
+      top: calc(64px + var(--safe-top) + 76px);
+    }
+
     .toast span {
       white-space: pre-line;
       text-align: center;
@@ -1051,6 +1056,7 @@
   <div id="map"></div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="toastLow" class="toast toast-low" role="status" aria-live="polite"></div>
 
   <header class="top-bar">
     <div id="gpsPill" class="gps-pill" title="Estado del GPS">
@@ -2879,7 +2885,7 @@
         const toastParts = [];
         if (upcoming.length) toastParts.push(`${upcoming.length} próxima(s) (≤15d)`);
         if (overdue.length) toastParts.push(`${overdue.length} caducada(s)`);
-        showToast(`Revisiones: ${toastParts.join(" · ")}`, "clock");
+        showToast(`Revisiones: ${toastParts.join(" · ")}`, "clock", "toastLow");
       }
 
       /* --- IDs autonuméricos estables y detección de duplicados --- */
@@ -3085,13 +3091,13 @@
       const pointSheet = document.getElementById("pointSheet");
       const movingCoordsPreview = document.getElementById("movingCoordsPreview");
 
-      let toastTimer = null;
-      function showToast(msg, iconName = "") {
-        const toast = document.getElementById("toast");
+      const toastTimers = {};
+      function showToast(msg, iconName = "", slot = "toast") {
+        const toast = document.getElementById(slot);
         toast.innerHTML = `${iconName ? uiIcon(iconName, 15) : ""}<span>${escapeHtml(msg)}</span>`;
         toast.classList.add("show");
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+        clearTimeout(toastTimers[slot]);
+        toastTimers[slot] = setTimeout(() => toast.classList.remove("show"), 5000);
       }
 
       function loadPoints() {
