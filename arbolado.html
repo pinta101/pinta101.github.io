@@ -1773,22 +1773,22 @@
     </div>
     <div class="sheet-body">
       <div class="data-grid">
-        <button id="exportKmlBtn" class="data-card-btn wide-card" type="button">
+        <button id="exportKmlBtn" class="data-card-btn" type="button">
           <span class="data-card-icon" data-icon="globe" data-size="20"></span>
           <span>Exportar KML</span>
         </button>
-        <label class="data-card-btn wide-card" style="cursor:pointer;">
+        <label class="data-card-btn" style="cursor:pointer;">
           <span class="data-card-icon" data-icon="download" data-size="20"></span>
           <span>Importar KML</span>
           <input id="importFileInput" type="file" accept=".kml,application/vnd.google-earth.kml+xml" hidden />
         </label>
         <button id="exportBundleBtn" class="data-card-btn" type="button">
           <span class="data-card-icon" data-icon="packageOut" data-size="20"></span>
-          <span>Exportar Paquete JSON</span>
+          <span>Exportar JSON</span>
         </button>
         <label class="data-card-btn" style="cursor:pointer;">
           <span class="data-card-icon" data-icon="packageIn" data-size="20"></span>
-          <span>Importar Paquete JSON</span>
+          <span>Importar JSON</span>
           <input id="importBundleInput" type="file" accept=".json,application/json" hidden />
         </label>
         <button id="clearAllBtn" class="data-card-btn danger-card" type="button">
@@ -4189,7 +4189,7 @@ ${url}`;
           JSON.stringify(bundle),
           "application/json;charset=utf-8"
         );
-        showToast("Paquete exportado", "packageOut");
+        showToast("JSON exportado", "packageOut");
       });
 
       document.getElementById("importBundleInput").addEventListener("change", (e) => {
@@ -4393,10 +4393,10 @@ ${url}`;
             const summaryParts = [`${added} punto(s) nuevo(s)`];
             if (omittedByCoords) summaryParts.push(`${omittedByCoords} repetido(s) omitido(s)`);
             if (omittedByCodigo) summaryParts.push(`${omittedByCodigo} omitido(s) por Código ID repetido`);
-            showToast(`Paquete importado: ${summaryParts.join(", ")}`, "packageIn");
+            showToast(`JSON importado: ${summaryParts.join(", ")}`, "packageIn");
           } catch (err) {
-            console.error("Error importando paquete:", err);
-            showToast("No se pudo leer el paquete JSON", "alert");
+            console.error("Error importando JSON:", err);
+            showToast("No se pudo leer el JSON", "alert");
           }
         };
         reader.readAsText(file);
