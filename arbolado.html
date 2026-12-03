@@ -748,7 +748,7 @@
       background: rgba(15, 23, 42, 0.94);
       color: #fff;
       padding: 9px 16px;
-      border-radius: 999px;
+      border-radius: 18px;
       font-size: 13px;
       font-weight: 600;
       z-index: 1100;
@@ -763,6 +763,11 @@
       align-items: center;
       gap: 7px;
       box-shadow: var(--shadow);
+    }
+
+    .toast span {
+      white-space: pre-line;
+      text-align: center;
     }
 
     .toast.show {
@@ -4723,7 +4728,21 @@ ${url}`;
         return 0;
       }
 
-      async function actualizarIndicadorEspacio() {
+      // Wrapper con debounce: la medición hace JSON.stringify de todos los datos,
+      // así que no debe bloquear el guardado. Se agrupa y se ejecuta en reposo.
+      let indicadorEspacioTimer = null;
+      function actualizarIndicadorEspacio() {
+        clearTimeout(indicadorEspacioTimer);
+        indicadorEspacioTimer = setTimeout(() => {
+          if (typeof requestIdleCallback === "function") {
+            requestIdleCallback(() => actualizarIndicadorEspacioAhora(), { timeout: 2000 });
+          } else {
+            actualizarIndicadorEspacioAhora();
+          }
+        }, 400);
+      }
+
+      async function actualizarIndicadorEspacioAhora() {
         const badge = document.getElementById("idbSizeBadge");
         const textEl = document.getElementById("idbSizeText");
         if (!badge || !textEl) return;
@@ -4742,7 +4761,7 @@ ${url}`;
             badge.style.borderColor = "#fca5a5";
             if (!avisoMbMostrado) {
               avisoMbMostrado = true;
-              showToast(`Base de datos > 50 MB (${formatearTamanoCorto(usado)}). Exporta copia.`, "alert");
+              showToast(`Base de datos > 50 MB (${formatearTamanoCorto(usado)}).\nExporta copia.`, "alert");
             }
           } else {
             avisoMbMostrado = false;
