@@ -4694,40 +4694,28 @@ ${url}`;
         }
       }
 
-      async function calcularBytesRealesIdb() {
+      function calcularBytesDatosApp() {
+        // Medición directa de lo que guarda esta app (puntos + geometrías + fichas).
+        // Más fiable que navigator.storage.estimate() en Android/iOS, donde usage
+        // suele ser 0, aproximado o del origen completo.
         let total = 0;
-        if (idbInstance) {
-          const stores = [IDB_STORE, IDB_POINTS_STORE, IDB_SHAPES_STORE, IDB_STATE_STORE];
-          for (const storeName of stores) {
-            if (!idbInstance.objectStoreNames.contains(storeName)) continue;
-            const items = await new Promise((resolve) => {
-              try {
-                const tx = idbInstance.transaction(storeName, "readonly");
-                const req = tx.objectStore(storeName).getAll();
-                req.onsuccess = () => resolve(req.result || []);
-                req.onerror = () => resolve([]);
-              } catch {
-                resolve([]);
-              }
-            });
-            total += medirBytesObjeto(items);
-          }
-        } else {
-          total += medirBytesObjeto(points);
-          total += medirBytesObjeto(importedShapes);
-          total += medirBytesObjeto(Array.from(fichasCache.values()));
-        }
+        total += medirBytesObjeto(points);
+        total += medirBytesObjeto(importedShapes);
+        total += medirBytesObjeto(Array.from(fichasCache.values()));
         return total;
       }
 
-      async function obtenerBytesUsados() {
-        if (navigator.storage && typeof navigator.storage.estimate === "function") {
-          try {
-            const est = await navigator.storage.estimate();
-            if (est && est.usage) return est.usage;
-          } catch {}
+      async function obtenerEspacioLibreEstimado() {
+        if (!(navigator.storage && typeof navigator.storage.estimate === "function")) {
+          return 0;
         }
-        return calcularBytesRealesIdb();
+        try {
+          const est = await navigator.storage.estimate();
+          const cuota = est && est.quota ? est.quota : 0;
+          const uso = est && est.usage ? est.usage : 0;
+          if (cuota > 0) return Math.max(0, cuota - uso);
+        } catch {}
+        return 0;
       }
 
       async function actualizarIndicadorEspacio() {
@@ -4736,14 +4724,8 @@ ${url}`;
         if (!badge || !textEl) return;
 
         try {
-          const usado = await obtenerBytesUsados();
-          let libre = 0;
-          if (navigator.storage && typeof navigator.storage.estimate === "function") {
-            const est = await navigator.storage.estimate();
-            const cuota = est.quota || 0;
-            const usoNavegador = est.usage || 0;
-            if (cuota > 0) libre = Math.max(0, cuota - usoNavegador);
-          }
+          const usado = calcularBytesDatosApp();
+          const libre = await obtenerEspacioLibreEstimado();
 
           textEl.textContent = libre > 0
             ? `BD: ${formatearTamanoCorto(usado)} / ${formatearTamanoCorto(libre)}`
