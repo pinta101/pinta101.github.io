@@ -4739,7 +4739,7 @@ ${url}`;
           } else {
             actualizarIndicadorEspacioAhora();
           }
-        }, 400);
+        }, 2000);
       }
 
       async function actualizarIndicadorEspacioAhora() {
@@ -4785,7 +4785,6 @@ ${url}`;
         renderImportedShapes();
         checkUpcomingReviewAlerts();
         actualizarIndicadorEspacio();
-        setInterval(actualizarIndicadorEspacio, 60000);
         setTimeout(refreshMapLayout, 150);
         setTimeout(refreshMapLayout, 600);
       })();
