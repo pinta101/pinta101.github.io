@@ -19,6 +19,12 @@
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
     crossorigin=""
   />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"
+    integrity="sha256-YU3qCpj/P06tdPBJGPax0bm6Q1wltfwjsho5TR4+TYc="
+    crossorigin=""
+  />
 
   <style>
     :root {
@@ -935,6 +941,21 @@
         grid-template-columns: 1fr;
       }
     }
+
+    /* Clusters de marcadores */
+    .mc-cluster-wrap { background: transparent; border: 0; }
+    .mc-cluster {
+      width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      border: 3px solid #22c55e;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      font: 700 13px system-ui, -apple-system, sans-serif;
+    }
+    .mc-cluster.md { border-color: #eab308; }
+    .mc-cluster.lg { border-color: #f97316; font-size: 14px; }
   </style>
 </head>
 <body>
@@ -1651,6 +1672,11 @@
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
     crossorigin=""
   ></script>
+  <script
+    src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"
+    integrity="sha256-Hk4dIpcqOSb0hZjgyvFOP+cEmDXUKKNE/tT542ZbNQg="
+    crossorigin=""
+  ></script>
 
   <script>
     (() => {
@@ -2115,16 +2141,50 @@
         };
       }
 
-      async function persistFullPackageJsonToIdb() {
+      /* El "paquete completo" ya no se guarda en IndexedDB: está repartido en los demás
+         stores y solo se construye al exportar. Aquí se elimina el documento antiguo. */
+      async function purgeLegacyPackageDoc() {
         if (!idbInstance) return;
-        const pkg = buildFullPackageJsonObject();
+        await new Promise((resolve) => {
+          try {
+            const tx = idbInstance.transaction(IDB_STATE_STORE, "readwrite");
+            tx.objectStore(IDB_STATE_STORE).delete(PACKAGE_DOC_KEY);
+            tx.oncomplete = resolve;
+            tx.onerror = resolve;
+          } catch {
+            resolve();
+          }
+        });
+      }
+
+      async function putFichasBatch(list) {
+        if (!list || !list.length) return;
+        list.forEach((f) => fichasCache.set(f.puntoId, f));
+        if (!idbInstance) return;
         await new Promise((resolve, reject) => {
-          const tx = idbInstance.transaction(IDB_STATE_STORE, "readwrite");
-          tx.objectStore(IDB_STATE_STORE).put({
-            key: PACKAGE_DOC_KEY,
-            updatedAt: pkg.exportedAt,
-            data: pkg
-          });
+          const tx = idbInstance.transaction(IDB_STORE, "readwrite");
+          const store = tx.objectStore(IDB_STORE);
+          list.forEach((f) => store.put(f));
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      }
+
+      async function putPointToIdb(pt) {
+        if (!idbInstance || !pt || !pt.id) return;
+        await new Promise((resolve, reject) => {
+          const tx = idbInstance.transaction(IDB_POINTS_STORE, "readwrite");
+          tx.objectStore(IDB_POINTS_STORE).put(pt);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      }
+
+      async function deletePointFromIdb(id) {
+        if (!idbInstance || !id) return;
+        await new Promise((resolve, reject) => {
+          const tx = idbInstance.transaction(IDB_POINTS_STORE, "readwrite");
+          tx.objectStore(IDB_POINTS_STORE).delete(id);
           tx.oncomplete = resolve;
           tx.onerror = () => reject(tx.error);
         });
@@ -2193,13 +2253,16 @@
       }
 
       async function hydrateAllFromIdb() {
-        const pkg = await getPackageDocFromIdb();
+        const legacyPkg = await getPackageDocFromIdb();
         let idbPoints = await getPointsFromIdb();
         let idbShapes = await getShapesFromIdb();
         const idbFichas = await loadAllFichasFromIdb();
+        let needsPointSync = false;
+        let needsShapeSync = false;
 
-        if (!idbPoints.length && pkg && Array.isArray(pkg.points) && pkg.points.length) {
-          idbPoints = pkg.points;
+        if (!idbPoints.length && legacyPkg && Array.isArray(legacyPkg.points) && legacyPkg.points.length) {
+          idbPoints = legacyPkg.points;
+          needsPointSync = true;
         }
         if (!idbPoints.length && idbFichas.length) {
           idbPoints = idbFichas
@@ -2216,42 +2279,47 @@
               createdAt: f.updatedAt || new Date().toISOString(),
               updatedAt: f.updatedAt || new Date().toISOString()
             }));
+          needsPointSync = idbPoints.length > 0;
         }
 
-        if (!idbShapes.length && pkg && Array.isArray(pkg.shapes) && pkg.shapes.length) {
-          idbShapes = pkg.shapes;
+        if (!idbShapes.length && legacyPkg && Array.isArray(legacyPkg.shapes) && legacyPkg.shapes.length) {
+          idbShapes = legacyPkg.shapes;
+          needsShapeSync = true;
         }
 
-        if (!idbPoints.length && !pkg) {
+        if (!idbPoints.length && !legacyPkg) {
           const lsPoints = loadPoints();
           if (lsPoints.length) {
             idbPoints = lsPoints;
-            await syncPointsToIdb(idbPoints);
+            needsPointSync = true;
           }
         }
-        if (!idbShapes.length && !pkg) {
+        if (!idbShapes.length && !legacyPkg) {
           const lsShapes = loadShapes();
           if (lsShapes.length) {
             idbShapes = lsShapes;
-            await syncShapesToIdb(idbShapes);
+            needsShapeSync = true;
           }
         }
 
-        points = idbPoints
-          .filter((p) => p && typeof p.lat === "number" && typeof p.lng === "number")
-          .map(ensurePointHasStableId);
+        points = idbPoints.filter((p) => p && typeof p.lat === "number" && typeof p.lng === "number");
+        if (points.some((p) => !p.puntoId)) needsPointSync = true;
+        points.forEach(ensurePointHasStableId);
 
         importedShapes = idbShapes.filter(
           (s) => s && (s.type === "LineString" || s.type === "Polygon") && Array.isArray(s.coords)
         );
 
-        for (const f of fichasCache.values()) {
-          await putFichaToIdb(f);
-        }
+        // Solo se reescribe lo que realmente se ha migrado o corregido
+        if (needsPointSync) await syncPointsToIdb(points);
+        if (needsShapeSync) await syncShapesToIdb(importedShapes);
 
-        await syncPointsToIdb(points);
-        await syncShapesToIdb(importedShapes);
-        await persistFullPackageJsonToIdb();
+        // Limpieza de datos heredados (ya están en IndexedDB)
+        await purgeLegacyPackageDoc();
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(SHAPES_STORAGE_KEY);
+        } catch {}
       }
 
       function updatePhotoPreviewUi(dataUrl, fileName) {
@@ -2552,6 +2620,18 @@
       function checkUpcomingReviewAlerts() {
         const upcoming = [];
         const overdue = [];
+        const REVIEW_BANNER_MAX = 100;
+        const masLinea = (n) =>
+          n > REVIEW_BANNER_MAX
+            ? `<div class="review-item-line">… y ${n - REVIEW_BANNER_MAX} más (consúltalas en la lista de puntos)</div>`
+            : "";
+        const ptByPid = new Map();
+        const ptById = new Map();
+        for (const p of points) {
+          if (!p) continue;
+          if (p.puntoId && !ptByPid.has(p.puntoId)) ptByPid.set(p.puntoId, p);
+          if (p.id && !ptById.has(p.id)) ptById.set(p.id, p);
+        }
 
         for (const ficha of fichasCache.values()) {
           const revDate = getFichaReviewDate(ficha);
@@ -2559,7 +2639,7 @@
           const days = diffDaysFromToday(revDate);
           if (days === null) continue;
 
-          const pt = points.find((p) => p.puntoId === ficha.puntoId || p.id === ficha.puntoId);
+          const pt = ptByPid.get(ficha.puntoId) || ptById.get(ficha.puntoId);
           const item = {
             puntoId: ficha.puntoId,
             name: (pt && pt.name) || ficha.identificacionUbicacion?.codigoId || ficha.puntoId,
@@ -2587,6 +2667,7 @@
 
         if (upcoming.length) {
           const upHtml = upcoming
+            .slice(0, REVIEW_BANNER_MAX)
             .map((u) => {
               const faltanTexto =
                 u.days === 0
@@ -2597,18 +2678,19 @@
               return `<div class="review-item-line">• <strong>${escapeHtml(u.name)}</strong> (${escapeHtml(u.puntoId)}) — Fecha: <strong>${escapeHtml(u.dateFormatted)}</strong> (${faltanTexto})</div>`;
             })
             .join("");
-          sections.push(`<div class="review-section-upcoming"><div>⏰ Revisiones próximas (≤ 15 días):</div>${upHtml}</div>`);
+          sections.push(`<div class="review-section-upcoming"><div>⏰ Revisiones próximas (≤ 15 días): ${upcoming.length}</div>${upHtml}${masLinea(upcoming.length)}</div>`);
         }
 
         if (overdue.length) {
           const ovHtml = overdue
+            .slice(0, REVIEW_BANNER_MAX)
             .map((o) => {
               const caducadaTexto =
                 o.overdueDays === 1 ? "caducada hace 1 día" : `caducada hace ${o.overdueDays} días`;
               return `<div class="review-item-line">• <strong>${escapeHtml(o.name)}</strong> (${escapeHtml(o.puntoId)}) — Fecha: <strong>${escapeHtml(o.dateFormatted)}</strong> (${caducadaTexto} sin revisar)</div>`;
             })
             .join("");
-          sections.push(`<div class="review-section-overdue"><div>⚠️ Revisiones caducadas sin revisar:</div>${ovHtml}</div>`);
+          sections.push(`<div class="review-section-overdue"><div>⚠️ Revisiones caducadas sin revisar: ${overdue.length}</div>${ovHtml}${masLinea(overdue.length)}</div>`);
         }
 
         banner.innerHTML = sections.join("");
@@ -2694,6 +2776,35 @@
         );
       }
 
+      /* Índice espacial sencillo: comprobar "¿hay un punto a <= eps?" cuesta O(1) en vez de O(n) */
+      function createCoordIndex(eps) {
+        const CELL = 1e-6;
+        const cells = new Map();
+        const ci = (v) => Math.floor(v / CELL);
+        return {
+          add(lat, lng) {
+            const k = ci(lat) + "|" + ci(lng);
+            const arr = cells.get(k);
+            if (arr) arr.push(lat, lng);
+            else cells.set(k, [lat, lng]);
+          },
+          has(lat, lng) {
+            const a = ci(lat);
+            const b = ci(lng);
+            for (let i = -1; i <= 1; i++) {
+              for (let j = -1; j <= 1; j++) {
+                const arr = cells.get(a + i + "|" + (b + j));
+                if (!arr) continue;
+                for (let n = 0; n < arr.length; n += 2) {
+                  if (Math.abs(arr[n] - lat) <= eps && Math.abs(arr[n + 1] - lng) <= eps) return true;
+                }
+              }
+            }
+            return false;
+          }
+        };
+      }
+
       function ensurePointHasStableId(pt) {
         if (!pt.puntoId) {
           pt.puntoId = getNextPuntoId();
@@ -2718,10 +2829,31 @@
       const map = L.map("map", {
         center: [37.7717, -1.5008],
         zoom: 15,
+        maxZoom: 21,
         zoomControl: true
       });
 
       importedShapeLayerGroup.addTo(map);
+
+      const markerCluster = L.markerClusterGroup({
+        maxClusterRadius: 55,
+        disableClusteringAtZoom: 19,
+        showCoverageOnHover: false,
+        removeOutsideVisibleBounds: true,
+        animate: false,
+        animateAddingMarkers: false,
+        iconCreateFunction: (cluster) => {
+          const n = cluster.getChildCount();
+          const size = n < 100 ? 38 : n < 1000 ? 44 : 52;
+          const cls = n < 100 ? "" : n < 1000 ? "md" : "lg";
+          return L.divIcon({
+            html: `<div class="mc-cluster ${cls}"><span>${n}</span></div>`,
+            className: "mc-cluster-wrap",
+            iconSize: L.point(size, size)
+          });
+        }
+      });
+      map.addLayer(markerCluster);
 
       const googleLayers = {
         roadmap: L.tileLayer("https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", {
@@ -2796,15 +2928,24 @@
         }
       }
 
-      function savePoints() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(points));
-        } catch (err) {
-          console.warn("Aviso localStorage al guardar puntos:", err);
+      /* savePoints({ changed: punto })   -> solo guarda ese punto
+         savePoints({ removedId: id })    -> solo borra ese punto
+         savePoints()                      -> sincroniza todos (importaciones, etc.) */
+      function savePoints(opts = {}) {
+        if (!idbInstance) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(points));
+          } catch (err) {
+            console.warn("Aviso localStorage al guardar puntos:", err);
+          }
         }
         updateBadge();
         if (idbInstance) {
-          Promise.all([syncPointsToIdb(points), persistFullPackageJsonToIdb()]).catch((err) => {
+          let job;
+          if (opts.changed) job = putPointToIdb(opts.changed);
+          else if (opts.removedId) job = deletePointFromIdb(opts.removedId);
+          else job = syncPointsToIdb(points);
+          job.catch((err) => {
             console.error("Error guardando puntos en IndexedDB:", err);
             showToast("⚠️ Error guardando en IndexedDB");
           });
@@ -2826,13 +2967,14 @@
       }
 
       function saveShapes() {
-        try {
-          localStorage.setItem(SHAPES_STORAGE_KEY, JSON.stringify(importedShapes));
-        } catch (err) {
-          console.warn("Aviso localStorage al guardar geometrías:", err);
-        }
-        if (idbInstance) {
-          Promise.all([syncShapesToIdb(importedShapes), persistFullPackageJsonToIdb()]).catch((err) => {
+        if (!idbInstance) {
+          try {
+            localStorage.setItem(SHAPES_STORAGE_KEY, JSON.stringify(importedShapes));
+          } catch (err) {
+            console.warn("Aviso localStorage al guardar geometrías:", err);
+          }
+        } else {
+          syncShapesToIdb(importedShapes).catch((err) => {
             console.error("Error guardando geometrías en IndexedDB:", err);
           });
         }
@@ -2871,14 +3013,20 @@
         });
       }
 
+      const pointIconCache = new Map();
       function createPointIcon(colorId, highlighted = false) {
         const cat = getCategory(colorId);
-        return L.divIcon({
+        const cacheKey = cat.id + (highlighted ? "!" : "");
+        let icon = pointIconCache.get(cacheKey);
+        if (icon) return icon;
+        icon = L.divIcon({
           className: "",
           html: `<div class="custom-pin ${highlighted ? "moving-active" : ""}" style="background:${cat.color}"><div class="custom-pin-inner">${treeIconSvg("#ffffff")}</div></div>`,
           iconSize: [32, 32],
           iconAnchor: [16, 32]
         });
+        pointIconCache.set(cacheKey, icon);
+        return icon;
       }
 
       function removeTempPreviewMarker() {
@@ -2922,7 +3070,7 @@
         movingCoordsPreview.textContent = `Lat: ${draftCoords.lat.toFixed(6)}, Lon: ${draftCoords.lng.toFixed(6)}`;
 
         if (activeEditingId && leafletMarkers.has(activeEditingId)) {
-          map.removeLayer(leafletMarkers.get(activeEditingId));
+          markerCluster.removeLayer(leafletMarkers.get(activeEditingId));
         }
 
         removeTempPreviewMarker();
@@ -2971,38 +3119,77 @@
           if (m.dragging) {
             m.dragging.disable();
           }
-          m.setLatLng([draftCoords.lat, draftCoords.lng]).addTo(map);
+          m.setLatLng([draftCoords.lat, draftCoords.lng]);
+          markerCluster.addLayer(m);
         }
       }
 
+      function buildPointMarker(pt) {
+        const marker = L.marker([pt.lat, pt.lng], {
+          icon: createPointIcon(pt.color),
+          draggable: false,
+          title: pt.name || "Punto"
+        });
+        marker.on("click", () => {
+          if (isMovingDraftPoint) return;
+          openPointSheetForEdit(pt.id);
+        });
+        return marker;
+      }
+
+      let markerRenderToken = 0;
+      const removedWhileRendering = new Set();
+
+      /* Repinta todos los marcadores por tandas, sin bloquear la interfaz */
       function renderAllMarkers() {
         try {
-          leafletMarkers.forEach((marker) => map.removeLayer(marker));
+          const token = ++markerRenderToken;
+          removedWhileRendering.clear();
+          markerCluster.clearLayers();
           leafletMarkers.clear();
 
-          points.forEach((pt) => {
-            if (!pt || typeof pt.lat !== "number" || typeof pt.lng !== "number") return;
-            const marker = L.marker([pt.lat, pt.lng], {
-              icon: createPointIcon(pt.color),
-              draggable: false,
-              title: pt.name || "Punto"
-            }).addTo(map);
-            if (marker.dragging) {
-              marker.dragging.disable();
+          const valid = points.filter(
+            (pt) => pt && typeof pt.lat === "number" && typeof pt.lng === "number"
+          );
+          const CHUNK = 2000;
+          let i = 0;
+          const step = () => {
+            if (token !== markerRenderToken) return;
+            const end = Math.min(i + CHUNK, valid.length);
+            const batch = [];
+            for (; i < end; i++) {
+              const pt = valid[i];
+              if (leafletMarkers.has(pt.id) || removedWhileRendering.has(pt.id)) continue;
+              const marker = buildPointMarker(pt);
+              leafletMarkers.set(pt.id, marker);
+              batch.push(marker);
             }
-
-            marker.on("click", () => {
-              if (isMovingDraftPoint) return;
-              openPointSheetForEdit(pt.id);
-            });
-
-            leafletMarkers.set(pt.id, marker);
-          });
-
+            if (batch.length) markerCluster.addLayers(batch);
+            if (i < valid.length) setTimeout(step, 0);
+          };
+          step();
           updateBadge();
         } catch (err) {
           console.error("Error renderizando marcadores:", err);
         }
+      }
+
+      /* Altas/ediciones de un solo punto: tocan solo su marcador */
+      function upsertPointMarker(pt) {
+        if (!pt || typeof pt.lat !== "number" || typeof pt.lng !== "number") return;
+        removedWhileRendering.delete(pt.id);
+        const old = leafletMarkers.get(pt.id);
+        if (old) markerCluster.removeLayer(old);
+        const marker = buildPointMarker(pt);
+        leafletMarkers.set(pt.id, marker);
+        markerCluster.addLayer(marker);
+      }
+
+      function removePointMarker(id) {
+        removedWhileRendering.add(id);
+        const old = leafletMarkers.get(id);
+        if (old) markerCluster.removeLayer(old);
+        leafletMarkers.delete(id);
       }
 
       function renderImportedShapes() {
@@ -3356,6 +3543,7 @@
           return;
         }
 
+        let touchedPoint = null;
         if (activeEditingId) {
           const idx = points.findIndex((p) => p.id === activeEditingId);
           if (idx !== -1) {
@@ -3371,9 +3559,10 @@
               updatedAt: new Date().toISOString()
             };
             fichaObj.puntoId = points[idx].puntoId;
+            touchedPoint = points[idx];
           }
           await putFichaToIdb(fichaObj);
-          if (savePoints()) showToast("✅ Punto y ficha guardados");
+          if (savePoints(touchedPoint ? { changed: touchedPoint } : {})) showToast("✅ Punto y ficha guardados");
           actualizarIndicadorEspacio();
         } else {
           const newPoint = {
@@ -3389,12 +3578,14 @@
             updatedAt: new Date().toISOString()
           };
           points.unshift(newPoint);
+          touchedPoint = newPoint;
           await putFichaToIdb(fichaObj);
-          if (savePoints()) showToast("📍 Punto y ficha guardados");
+          if (savePoints({ changed: newPoint })) showToast("📍 Punto y ficha guardados");
           actualizarIndicadorEspacio();
         }
 
-        renderAllMarkers();
+        if (touchedPoint) upsertPointMarker(touchedPoint);
+        else renderAllMarkers();
         closeAllSheets();
       });
 
@@ -3409,8 +3600,8 @@
         if (pidToRemove) {
           await deleteFichaFromIdb(pidToRemove);
         }
-        savePoints();
-        renderAllMarkers();
+        savePoints({ removedId: idToRemove });
+        removePointMarker(idToRemove);
         actualizarIndicadorEspacio();
         closeAllSheets();
         showToast("🗑️ Punto eliminado");
@@ -3516,10 +3707,58 @@ ${url}`;
         return meters >= 1000 ? `${(meters / 1000).toFixed(2)} km` : `${meters} m`;
       }
 
+      const LIST_PAGE_SIZE = 100;
+      const listCollator = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
+      let listFiltered = [];
+      let listShown = 0;
+
+      function buildPointCardHtml(pt) {
+        ensurePointHasStableId(pt);
+        const cat = getCategory(pt.color);
+        const dist = currentUserPos
+          ? formatDistance(haversineMeters(currentUserPos.lat, currentUserPos.lng, pt.lat, pt.lng))
+          : "";
+        const dateStr = pt.createdAt ? new Date(pt.createdAt).toLocaleDateString("es-ES") : "";
+        const ficha = fichasCache.get(pt.puntoId);
+        const revDate = getFichaReviewDate(ficha);
+        const revInfo = revDate ? `Rev: ${formatReviewDateEs(revDate)}` : "";
+        const codigoId = ficha?.identificacionUbicacion?.codigoId || "";
+        const riesgoInfo = ficha?.dictamenActuacion?.nivelRiesgoGlobal || ficha?.valoracionTraq?.nivelRiesgoTraq || "";
+
+        return `<div class="point-card" data-id="${escapeHtml(pt.id)}">
+            ${treeIconSvg(cat.color, 22)}
+            <div class="point-meta">
+              <div class="point-name">${escapeHtml(pt.name)} ${
+                codigoId ? `<span style="font-size:11px; color:var(--accent); font-weight:700;">${escapeHtml(codigoId)}</span>` : ""
+              } <span style="font-size:11px; color:var(--text-muted); font-weight:600;">[${escapeHtml(pt.puntoId)}]</span></div>
+              <div class="point-sub">${escapeHtml(ficha?.identificacionUbicacion?.especie || pt.description || "Sin descripción")}</div>
+              <div class="point-sub">📍 Lat: ${Number(pt.lat).toFixed(7)} | Lon: ${Number(pt.lng).toFixed(7)}</div>
+              <div class="point-sub">${[dateStr, revInfo, riesgoInfo, dist].filter(Boolean).join(" · ")}</div>
+            </div>
+          </div>`;
+      }
+
+      function appendListCards() {
+        const container = document.getElementById("pointsListContainer");
+        const oldBtn = container.querySelector(".list-more-btn");
+        if (oldBtn) oldBtn.remove();
+        const end = Math.min(listShown + LIST_PAGE_SIZE, listFiltered.length);
+        const html = [];
+        for (let i = listShown; i < end; i++) html.push(buildPointCardHtml(listFiltered[i]));
+        container.insertAdjacentHTML("beforeend", html.join(""));
+        listShown = end;
+        if (listShown < listFiltered.length) {
+          container.insertAdjacentHTML(
+            "beforeend",
+            `<button type="button" class="btn btn-outline list-more-btn" style="width:100%; min-height:40px; margin:8px 0; font-size:13px;">Mostrar más (${listFiltered.length - listShown} restantes)</button>`
+          );
+        }
+      }
+
       function renderPointsList(filterText = "") {
         const container = document.getElementById("pointsListContainer");
         const q = filterText.trim().toLowerCase();
-        const filtered = points.filter((p) => {
+        listFiltered = points.filter((p) => {
           if (!q) return true;
           const ficha = fichasCache.get(p.puntoId);
           const especie = ficha?.identificacionUbicacion?.especie || "";
@@ -3535,58 +3774,34 @@ ${url}`;
           );
         });
         // Ordenar alfabéticamente por nombre (A-Z)
-        filtered.sort((a, b) =>
-        String(a.name || "").localeCompare(
-        String(b.name || ""),
-        "es",
-       { numeric: true, sensitivity: "base" }
-        )
-       );
+        listFiltered.sort((a, b) => listCollator.compare(String(a.name || ""), String(b.name || "")));
         container.innerHTML = "";
-        if (!filtered.length) {
+        listShown = 0;
+        if (!listFiltered.length) {
           container.innerHTML = `<div class="empty-state">${
             points.length ? "Ningún punto coincide con la búsqueda." : "Aún no has guardado ningún punto."
           }</div>`;
           return;
         }
-
-        filtered.forEach((pt) => {
-          ensurePointHasStableId(pt);
-          const cat = getCategory(pt.color);
-          const dist = currentUserPos
-            ? formatDistance(haversineMeters(currentUserPos.lat, currentUserPos.lng, pt.lat, pt.lng))
-            : "";
-          const dateStr = pt.createdAt ? new Date(pt.createdAt).toLocaleDateString("es-ES") : "";
-          const ficha = fichasCache.get(pt.puntoId);
-          const revDate = getFichaReviewDate(ficha);
-          const revInfo = revDate ? `Rev: ${formatReviewDateEs(revDate)}` : "";
-          const codigoId = ficha?.identificacionUbicacion?.codigoId || "";
-          const riesgoInfo = ficha?.dictamenActuacion?.nivelRiesgoGlobal || ficha?.valoracionTraq?.nivelRiesgoTraq || "";
-
-          const card = document.createElement("div");
-          card.className = "point-card";
-          card.innerHTML = `
-            ${treeIconSvg(cat.color, 22)}
-            <div class="point-meta">
-              <div class="point-name">${escapeHtml(pt.name)} ${
-                codigoId ? `<span style="font-size:11px; color:var(--accent); font-weight:700;">${escapeHtml(codigoId)}</span>` : ""
-              } <span style="font-size:11px; color:var(--text-muted); font-weight:600;">[${escapeHtml(pt.puntoId)}]</span></div>
-              <div class="point-sub">${escapeHtml(ficha?.identificacionUbicacion?.especie || pt.description || "Sin descripción")}</div>
-              <div class="point-sub">📍 Lat: ${Number(pt.lat).toFixed(7)} | Lon: ${Number(pt.lng).toFixed(7)}</div>
-              <div class="point-sub">${[dateStr, revInfo, riesgoInfo, dist].filter(Boolean).join(" · ")}</div>
-            </div>
-          `;
-          card.addEventListener("click", () => {
-            closeAllSheets();
-            followUser = false;
-            followBtn.classList.remove("active");
-            refreshMapLayout();
-            map.setView([pt.lat, pt.lng], Math.max(map.getZoom(), 17), { animate: false });
-            openPointSheetForEdit(pt.id);
-          });
-          container.appendChild(card);
-        });
+        appendListCards();
       }
+
+      document.getElementById("pointsListContainer").addEventListener("click", (ev) => {
+        if (ev.target.closest(".list-more-btn")) {
+          appendListCards();
+          return;
+        }
+        const card = ev.target.closest(".point-card");
+        if (!card) return;
+        const pt = points.find((p) => p.id === card.dataset.id);
+        if (!pt) return;
+        closeAllSheets();
+        followUser = false;
+        followBtn.classList.remove("active");
+        refreshMapLayout();
+        map.setView([pt.lat, pt.lng], Math.max(map.getZoom(), 17), { animate: false });
+        openPointSheetForEdit(pt.id);
+      });
 
       document.getElementById("openListBtn").addEventListener("click", () => {
         document.getElementById("searchPointsInput").value = "";
@@ -3595,8 +3810,11 @@ ${url}`;
         openSheet("listSheet");
       });
 
+      let searchDebounce = null;
       document.getElementById("searchPointsInput").addEventListener("input", (e) => {
-        renderPointsList(e.target.value);
+        const value = e.target.value;
+        clearTimeout(searchDebounce);
+        searchDebounce = setTimeout(() => renderPointsList(value), 200);
       });
 
       document.getElementById("openDataBtn").addEventListener("click", () => {
@@ -3791,7 +4009,7 @@ ${url}`;
         };
         downloadFile(
           `paquete_geopgps_arbolado_${dateTimeStamp()}.json`,
-          JSON.stringify(bundle, null, 2),
+          JSON.stringify(bundle),
           "application/json;charset=utf-8"
         );
         showToast("📦 Paquete exportado");
@@ -3808,37 +4026,36 @@ ${url}`;
             const raw = String(ev.target.result || "");
             const data = JSON.parse(raw);
 
-            const getMaxUsedPtNumber = (extraIds = []) => {
-              let maxNum = 0;
-              const allIds = [
-                ...points.map((p) => p && p.puntoId),
-                ...Array.from(fichasCache.keys()),
-                ...extraIds
-              ];
-              for (const rawId of allIds) {
-                if (!rawId) continue;
-                const m = String(rawId).trim().match(/^pt_(\d+)$/i);
-                if (m) {
-                  const n = parseInt(m[1], 10);
-                  if (n > maxNum) maxNum = n;
-                }
+            // Índices para evitar búsquedas O(n) dentro de bucles de n elementos
+            const COORD_EPS = SAME_PLACE_EPS + 1e-12;
+            const coordIndex = createCoordIndex(COORD_EPS);
+            const usedPids = new Set();
+            let maxPtNum = 0;
+            const notePid = (rawId) => {
+              if (!rawId) return;
+              usedPids.add(rawId);
+              const m = String(rawId).trim().match(/^pt_(\d+)$/i);
+              if (m) {
+                const n = parseInt(m[1], 10);
+                if (n > maxPtNum) maxPtNum = n;
               }
-              return maxNum;
             };
+            for (const p of points) {
+              if (!p) continue;
+              notePid(p.puntoId);
+              if (typeof p.lat === "number" && typeof p.lng === "number") coordIndex.add(p.lat, p.lng);
+            }
+            for (const k of fichasCache.keys()) notePid(k);
 
             const idMap = new Map();
-            const assignedNewIds = [];
-            let nextPtSeq = getMaxUsedPtNumber() + 1;
+            let nextPtSeq = maxPtNum + 1;
 
             const allocateNextPtId = () => {
               while (true) {
                 const candidate = `pt_${String(nextPtSeq).padStart(5, "0")}`;
                 nextPtSeq += 1;
-                const usedInCurrent = points.some((p) => p && p.puntoId === candidate);
-                const usedInCache = fichasCache.has(candidate);
-                const usedInBatch = assignedNewIds.includes(candidate);
-                if (!usedInCurrent && !usedInCache && !usedInBatch) {
-                  assignedNewIds.push(candidate);
+                if (!usedPids.has(candidate)) {
+                  usedPids.add(candidate);
                   return candidate;
                 }
               }
@@ -3847,15 +4064,11 @@ ${url}`;
             const resolveMappedPuntoId = (oldPid) => {
               if (!oldPid) return allocateNextPtId();
               if (idMap.has(oldPid)) return idMap.get(oldPid);
-
-              const existsInPoints = points.some((p) => p && p.puntoId === oldPid);
-              const existsInCache = fichasCache.has(oldPid);
-              if (!existsInPoints && !existsInCache) {
+              if (!usedPids.has(oldPid)) {
                 idMap.set(oldPid, oldPid);
-                assignedNewIds.push(oldPid);
+                usedPids.add(oldPid);
                 return oldPid;
               }
-
               const newPid = allocateNextPtId();
               idMap.set(oldPid, newPid);
               return newPid;
@@ -3865,11 +4078,11 @@ ${url}`;
             const incomingFichas = Array.isArray(data.fichas) ? data.fichas : [];
 
             const normalizedIncomingPoints = [];
+            const newPtByPid = new Map();
             const omittedOriginalPids = new Set();
             let added = 0;
             let omittedByCoords = 0;
             let omittedByCodigo = 0;
-            const coordEps = SAME_PLACE_EPS + 1e-12;
 
             const codigoOfFicha = (f) =>
               normalizeCodigoId(f?.identificacionUbicacion?.codigoId ?? f?.codigoId);
@@ -3883,18 +4096,14 @@ ${url}`;
               if (f && f.puntoId) incomingFichaByPid.set(String(f.puntoId).trim(), f);
             }
 
-            const existsSameCoords = (lat, lng, list) =>
-              list.some(
-                (existing) =>
-                  Math.abs(existing.lat - lat) <= coordEps &&
-                  Math.abs(existing.lng - lng) <= coordEps
-              );
+            const idStamp = Date.now();
+            let idSeq = 0;
 
             for (const rawPt of incomingPoints) {
               if (!rawPt || typeof rawPt.lat !== "number" || typeof rawPt.lng !== "number") continue;
               const rawPid = String(rawPt.puntoId || "").trim();
 
-              if (existsSameCoords(rawPt.lat, rawPt.lng, [...points, ...normalizedIncomingPoints])) {
+              if (coordIndex.has(rawPt.lat, rawPt.lng)) {
                 omittedByCoords += 1;
                 if (rawPid) omittedOriginalPids.add(rawPid);
                 continue;
@@ -3911,15 +4120,20 @@ ${url}`;
               const resolvedPid = resolveMappedPuntoId(rawPid || null);
               const normalizedPt = {
                 ...rawPt,
-                id: "pt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+                id: `pt_${idStamp}_${idSeq++}_${Math.random().toString(36).slice(2, 7)}`,
                 puntoId: resolvedPid,
                 color: rawPt.color || CATEGORIES[0].id
               };
+              coordIndex.add(normalizedPt.lat, normalizedPt.lng);
               normalizedIncomingPoints.push(normalizedPt);
-              points.unshift(normalizedPt);
+              if (!newPtByPid.has(resolvedPid)) newPtByPid.set(resolvedPid, normalizedPt);
               added += 1;
             }
 
+            // Mismo orden que antes (cada punto nuevo iba al principio de la lista)
+            if (added) points = normalizedIncomingPoints.slice().reverse().concat(points);
+
+            const fichasToPut = [];
             for (const ficha of incomingFichas) {
               if (!ficha || !ficha.puntoId) continue;
               const rawFpid = String(ficha.puntoId).trim();
@@ -3929,7 +4143,7 @@ ${url}`;
                 typeof ficha.coords.lat === "number" &&
                 typeof ficha.coords.lng === "number" &&
                 !idMap.has(rawFpid) &&
-                existsSameCoords(ficha.coords.lat, ficha.coords.lng, points)
+                coordIndex.has(ficha.coords.lat, ficha.coords.lng)
               ) {
                 continue;
               }
@@ -3942,35 +4156,43 @@ ${url}`;
                 if (fichaCodigo) existingCodigos.add(fichaCodigo);
               }
               const resolvedFpid = resolveMappedPuntoId(rawFpid);
-              const matchedPt = normalizedIncomingPoints.find((p) => p.puntoId === resolvedFpid);
-              const updatedFicha = migrateFichaToV3(
-                {
-                  ...ficha,
-                  puntoId: resolvedFpid,
-                  coords: matchedPt
-                    ? { lat: matchedPt.lat, lng: matchedPt.lng, alt: matchedPt.alt ?? null }
-                    : ficha.coords || { lat: null, lng: null, alt: null },
-                  updatedAt: new Date().toISOString()
-                },
-                resolvedFpid,
-                matchedPt ? matchedPt.lat : ficha.coords?.lat ?? null,
-                matchedPt ? matchedPt.lng : ficha.coords?.lng ?? null,
-                matchedPt ? matchedPt.alt ?? null : ficha.coords?.alt ?? null
+              const matchedPt = newPtByPid.get(resolvedFpid);
+              fichasToPut.push(
+                migrateFichaToV3(
+                  {
+                    ...ficha,
+                    puntoId: resolvedFpid,
+                    coords: matchedPt
+                      ? { lat: matchedPt.lat, lng: matchedPt.lng, alt: matchedPt.alt ?? null }
+                      : ficha.coords || { lat: null, lng: null, alt: null },
+                    updatedAt: new Date().toISOString()
+                  },
+                  resolvedFpid,
+                  matchedPt ? matchedPt.lat : ficha.coords?.lat ?? null,
+                  matchedPt ? matchedPt.lng : ficha.coords?.lng ?? null,
+                  matchedPt ? matchedPt.alt ?? null : ficha.coords?.alt ?? null
+                )
               );
-              await putFichaToIdb(updatedFicha);
             }
 
+            const putPids = new Set(fichasToPut.map((f) => f.puntoId));
             for (const pt of normalizedIncomingPoints) {
-              if (!fichasCache.has(pt.puntoId)) {
-                const emptyFicha = createEmptyFicha(pt.puntoId, pt.lat, pt.lng, pt.alt ?? null);
-                await putFichaToIdb(emptyFicha);
+              if (!fichasCache.has(pt.puntoId) && !putPids.has(pt.puntoId)) {
+                putPids.add(pt.puntoId);
+                fichasToPut.push(
+                  migrateFichaToV3(
+                    createEmptyFicha(pt.puntoId, pt.lat, pt.lng, pt.alt ?? null),
+                    pt.puntoId,
+                    pt.lat,
+                    pt.lng,
+                    pt.alt ?? null
+                  )
+                );
               }
             }
+            await putFichasBatch(fichasToPut);
 
-            if (added) {
-              savePoints();
-              renderAllMarkers();
-            }
+            if (added) updateBadge();
 
             if (Array.isArray(data.shapes) && data.shapes.length) {
               const validShapes = data.shapes.filter(
@@ -3987,7 +4209,6 @@ ${url}`;
 
             await syncPointsToIdb(points);
             await syncShapesToIdb(importedShapes);
-            await persistFullPackageJsonToIdb();
             renderAllMarkers();
             renderImportedShapes();
 
@@ -4021,16 +4242,24 @@ ${url}`;
         let duplicatesCount = 0;
         const uniqueImportedPoints = [];
 
+        const kmlCoordIndex = createCoordIndex(SAME_PLACE_EPS + 1e-12);
+        const kmlKnownPids = new Set();
+        for (const p of points) {
+          if (!p) continue;
+          if (typeof p.lat === "number" && typeof p.lng === "number") kmlCoordIndex.add(p.lat, p.lng);
+          if (p.puntoId) kmlKnownPids.add(p.puntoId);
+        }
+
         for (const cand of importedPoints) {
-          const alreadyExists = isDuplicatePoint(cand.lat, cand.lng, cand.puntoId, [
-            ...points,
-            ...uniqueImportedPoints
-          ]);
+          const alreadyExists =
+            (cand.puntoId && kmlKnownPids.has(cand.puntoId)) || kmlCoordIndex.has(cand.lat, cand.lng);
           if (alreadyExists) {
             duplicatesCount += 1;
             continue;
           }
           uniqueImportedPoints.push(cand);
+          kmlCoordIndex.add(cand.lat, cand.lng);
+          if (cand.puntoId) kmlKnownPids.add(cand.puntoId);
         }
 
         if (uniqueImportedPoints.length) {
@@ -4143,6 +4372,14 @@ ${url}`;
         const importedPoints = [];
         const parsedShapes = [];
         let autoCounter = getNextAutoPointNumber();
+        let kmlMaxPtNum = 0;
+        for (const rawId of [...points.map((p) => p.puntoId), ...Array.from(fichasCache.keys())]) {
+          if (!rawId) continue;
+          const m = String(rawId).trim().match(/^pt_(\d+)$/i);
+          if (m) kmlMaxPtNum = Math.max(kmlMaxPtNum, parseInt(m[1], 10));
+        }
+        const kmlIdStamp = Date.now();
+        let kmlIdSeq = 0;
 
         placemarks.forEach((pm) => {
           const nameEl = pm.getElementsByTagName("name")[0];
@@ -4199,24 +4436,11 @@ ${url}`;
             const pt = parseCoordinateTuple(firstToken);
             if (!pt) return;
 
-            const existingIds = [
-              ...points.map((p) => p.puntoId),
-              ...Array.from(fichasCache.keys()),
-              ...importedPoints.map((p) => p.puntoId)
-            ];
-            let maxExistingNum = 0;
-            for (const rawId of existingIds) {
-              if (!rawId) continue;
-              const m = String(rawId).trim().match(/^pt_(\d+)$/i);
-              if (m) {
-                const n = parseInt(m[1], 10);
-                if (n > maxExistingNum) maxExistingNum = n;
-              }
-            }
-            const puntoId = `pt_${String(maxExistingNum + 1).padStart(5, "0")}`;
+            kmlMaxPtNum += 1;
+            const puntoId = `pt_${String(kmlMaxPtNum).padStart(5, "0")}`;
 
             importedPoints.push({
-              id: "pt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+              id: `pt_${kmlIdStamp}_${kmlIdSeq++}_${Math.random().toString(36).slice(2, 7)}`,
               puntoId,
               name: nameText,
               description: descClean,
@@ -4249,7 +4473,6 @@ ${url}`;
         if (idbInstance) {
           await syncPointsToIdb(points);
           await syncShapesToIdb(importedShapes);
-          await persistFullPackageJsonToIdb();
         }
         renderAllMarkers();
         renderImportedShapes();
@@ -4298,7 +4521,7 @@ ${url}`;
 
 
       // === Indicador compacto de espacio real de la BD en cabecera ===
-      const LIMITE_AVISO_BYTES = 20 * 1024 * 1024;
+      const LIMITE_AVISO_BYTES = 50 * 1024 * 1024;
       let aviso20MbMostrado = false;
 
       function formatearTamanoCorto(bytes) {
@@ -4341,12 +4564,22 @@ ${url}`;
         return total;
       }
 
+      async function obtenerBytesUsados() {
+        if (navigator.storage && typeof navigator.storage.estimate === "function") {
+          try {
+            const est = await navigator.storage.estimate();
+            if (est && est.usage) return est.usage;
+          } catch {}
+        }
+        return calcularBytesRealesIdb();
+      }
+
       async function actualizarIndicadorEspacio() {
         const badge = document.getElementById("idbSizeBadge");
         if (!badge) return;
 
         try {
-          const usado = await calcularBytesRealesIdb();
+          const usado = await obtenerBytesUsados();
           let libre = 0;
           if (navigator.storage && typeof navigator.storage.estimate === "function") {
             const est = await navigator.storage.estimate();
@@ -4365,7 +4598,7 @@ ${url}`;
             badge.style.borderColor = "#fca5a5";
             if (!aviso20MbMostrado) {
               aviso20MbMostrado = true;
-              showToast(`⚠️ Base de datos > 20 MB (${formatearTamanoCorto(usado)}). Exporta copia.`);
+              showToast(`⚠️ Base de datos > 50 MB (${formatearTamanoCorto(usado)}). Exporta copia.`);
             }
           } else {
             aviso20MbMostrado = false;
@@ -4389,7 +4622,7 @@ ${url}`;
         renderImportedShapes();
         checkUpcomingReviewAlerts();
         actualizarIndicadorEspacio();
-        setInterval(actualizarIndicadorEspacio, 15000);
+        setInterval(actualizarIndicadorEspacio, 60000);
         setTimeout(refreshMapLayout, 150);
         setTimeout(refreshMapLayout, 600);
       })();
