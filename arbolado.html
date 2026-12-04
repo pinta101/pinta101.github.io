@@ -2988,6 +2988,104 @@
         };
       }
 
+      function createCoordPointIndex(eps) {
+        const CELL = 1e-6;
+        const cells = new Map();
+        const ci = (v) => Math.floor(v / CELL);
+        return {
+          add(lat, lng, pt) {
+            const k = ci(lat) + "|" + ci(lng);
+            const arr = cells.get(k);
+            if (arr) arr.push({ lat, lng, pt });
+            else cells.set(k, [{ lat, lng, pt }]);
+          },
+          find(lat, lng) {
+            const a = ci(lat);
+            const b = ci(lng);
+            for (let i = -1; i <= 1; i++) {
+              for (let j = -1; j <= 1; j++) {
+                const arr = cells.get(a + i + "|" + (b + j));
+                if (!arr) continue;
+                for (const e of arr) {
+                  if (Math.abs(e.lat - lat) <= eps && Math.abs(e.lng - lng) <= eps) return e.pt;
+                }
+              }
+            }
+            return null;
+          }
+        };
+      }
+
+      function stableStringify(v) {
+        if (Array.isArray(v)) return "[" + v.map(stableStringify).join(",") + "]";
+        if (v && typeof v === "object") {
+          return (
+            "{" +
+            Object.keys(v)
+              .sort()
+              .map((k) => JSON.stringify(k) + ":" + stableStringify(v[k]))
+              .join(",") +
+            "}"
+          );
+        }
+        return JSON.stringify(v === undefined ? null : v);
+      }
+
+      function isEmptyIncomingValue(v) {
+        return v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
+      }
+
+      // Combina "incoming" sobre "existing": los valores vacíos del entrante no borran los existentes.
+      function mergeKeepingExisting(existing, incoming) {
+        if (Array.isArray(incoming)) return incoming.length ? incoming : existing;
+        if (incoming && typeof incoming === "object") {
+          const base = existing && typeof existing === "object" && !Array.isArray(existing) ? existing : {};
+          const out = { ...base };
+          for (const k of Object.keys(incoming)) {
+            const val = mergeKeepingExisting(base[k], incoming[k]);
+            if (val !== undefined) out[k] = val;
+          }
+          return out;
+        }
+        return isEmptyIncomingValue(incoming) ? existing : incoming;
+      }
+
+      const POINT_UPDATE_SKIP_KEYS = new Set(["id", "puntoId", "lat", "lng", "createdAt", "updatedAt"]);
+
+      function buildPointUpdate(exPt, rawPt, exFicha, incFicha) {
+        const ptPatch = {};
+        for (const k of Object.keys(rawPt)) {
+          if (POINT_UPDATE_SKIP_KEYS.has(k)) continue;
+          if (isEmptyIncomingValue(rawPt[k])) continue;
+          if (stableStringify(rawPt[k]) !== stableStringify(exPt[k])) ptPatch[k] = rawPt[k];
+        }
+
+        const alt = exPt.alt ?? null;
+        const exN = migrateFichaToV3(exFicha, exPt.puntoId, exPt.lat, exPt.lng, alt);
+        const incN = migrateFichaToV3(
+          { ...incFicha, puntoId: exPt.puntoId, coords: { lat: exPt.lat, lng: exPt.lng, alt } },
+          exPt.puntoId,
+          exPt.lat,
+          exPt.lng,
+          alt
+        );
+        const merged = mergeKeepingExisting(exN, incN);
+        merged.schemaVersion = 3;
+        merged.puntoId = exPt.puntoId;
+        merged.coords = exN.coords;
+        merged.identificacionUbicacion.codigoId = exN.identificacionUbicacion.codigoId;
+        merged.updatedAt = exN.updatedAt;
+        const fichaChanged = stableStringify(merged) !== stableStringify(exN);
+        if (fichaChanged) merged.updatedAt = new Date().toISOString();
+
+        return {
+          ptPatch,
+          ptChanged: Object.keys(ptPatch).length > 0,
+          fichaChanged,
+          newFicha: merged
+        };
+      }
+
       function ensurePointHasStableId(pt) {
         if (!pt.puntoId) {
           pt.puntoId = getNextPuntoId();
@@ -3097,7 +3195,7 @@
         toast.innerHTML = `${iconName ? uiIcon(iconName, 15) : ""}<span>${escapeHtml(msg)}</span>`;
         toast.classList.add("show");
         clearTimeout(toastTimers[slot]);
-        toastTimers[slot] = setTimeout(() => toast.classList.remove("show"), 5000);
+        toastTimers[slot] = setTimeout(() => toast.classList.remove("show"), 10000);
       }
 
       function loadPoints() {
@@ -4259,6 +4357,15 @@ ${url}`;
             let added = 0;
             let omittedByCoords = 0;
             let omittedByCodigo = 0;
+            let updated = 0;
+            const updatedPtIds = new Set();
+            const fichasUpdated = [];
+            const existingPtIndex = createCoordPointIndex(COORD_EPS);
+            for (const p of points) {
+              if (p && typeof p.lat === "number" && typeof p.lng === "number") {
+                existingPtIndex.add(p.lat, p.lng, p);
+              }
+            }
 
             const codigoOfFicha = (f) =>
               normalizeCodigoId(f?.identificacionUbicacion?.codigoId ?? f?.codigoId);
@@ -4280,6 +4387,26 @@ ${url}`;
               const rawPid = String(rawPt.puntoId || "").trim();
 
               if (coordIndex.has(rawPt.lat, rawPt.lng)) {
+                // Mismas coordenadas + mismo Código ID que un punto existente: actualizar si hay cambios
+                const exPt = existingPtIndex.find(rawPt.lat, rawPt.lng);
+                if (exPt && !updatedPtIds.has(exPt.id) && rawPid) {
+                  const incFicha = incomingFichaByPid.get(rawPid);
+                  const exFicha = fichasCache.get(exPt.puntoId);
+                  const incCodigo = codigoOfFicha(incFicha);
+                  if (incCodigo && incCodigo === codigoOfFicha(exFicha)) {
+                    const upd = buildPointUpdate(exPt, rawPt, exFicha, incFicha);
+                    if (upd.ptChanged || upd.fichaChanged) {
+                      if (upd.ptChanged) {
+                        Object.assign(exPt, upd.ptPatch, { updatedAt: new Date().toISOString() });
+                      }
+                      if (upd.fichaChanged) fichasUpdated.push(upd.newFicha);
+                      updated += 1;
+                      updatedPtIds.add(exPt.id);
+                      omittedOriginalPids.add(rawPid);
+                      continue;
+                    }
+                  }
+                }
                 omittedByCoords += 1;
                 if (rawPid) omittedOriginalPids.add(rawPid);
                 continue;
@@ -4365,9 +4492,10 @@ ${url}`;
                 );
               }
             }
+            if (fichasUpdated.length) fichasToPut.push(...fichasUpdated);
             await putFichasBatch(fichasToPut);
 
-            if (added) updateBadge();
+            if (added || updated) updateBadge();
 
             if (Array.isArray(data.shapes) && data.shapes.length) {
               const validShapes = data.shapes.filter(
@@ -4391,6 +4519,7 @@ ${url}`;
             checkUpcomingReviewAlerts();
             actualizarIndicadorEspacio();
             const summaryParts = [`${added} punto(s) nuevo(s)`];
+            if (updated) summaryParts.push(`${updated} punto(s) actualizado(s)`);
             if (omittedByCoords) summaryParts.push(`${omittedByCoords} repetido(s) omitido(s)`);
             if (omittedByCodigo) summaryParts.push(`${omittedByCodigo} omitido(s) por Código ID repetido`);
             showToast(`JSON importado: ${summaryParts.join(", ")}`, "packageIn");
