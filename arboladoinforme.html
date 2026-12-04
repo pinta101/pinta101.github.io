@@ -301,6 +301,16 @@ const SECCIONES = {
   dictamenActuacion:             'Dictamen y actuación'
 };
 
+/** Orden de campos dentro de Dictamen y actuación (PDF con tablas) */
+const ORDEN_DICTAMEN = [
+  'nivelRiesgoGlobal',
+  'actuacionPrescrita',
+  'riesgoResidual',
+  'prioridadEjecucion',
+  'proximaRevision',
+  'observacionesEspecificaciones'
+];
+
 const CAMPOS = {
   direccionEjemplar:       'Dirección del ejemplar',
   fechaInspeccion:         'Fecha de inspección',
@@ -695,6 +705,15 @@ $('clear').addEventListener('click', () => {
 // ---------- PDF ----------
 const limpia = s => String(s).replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2013\u2014]/g,'-').replace(/\u2026/g,'...').replace(/[^\x00-\xFF]/g,'?');
 
+/** Nombre de archivo: nombredelpunto-YYYY-MM-DD.pdf (siempre fecha de generación). Sin prefijos. */
+function nombreArchivoPDF(p) {
+  const base = (p.name || p.puntoId || 'punto')
+    .replace(/[^\w\-]+/g, '_')
+    .replace(/^_+|_+$/g, '') || 'punto';
+  const fechaStr = new Date().toISOString().slice(0, 10);
+  return `${base}-${fechaStr}.pdf`;
+}
+
 function dibujarFoto(doc, foto, nombreArchivo, M, maxW, y, verde, nueva){
   if (!foto) return y;
   const MAX_W = 120, MAX_H = 90;
@@ -763,10 +782,17 @@ async function generarPDF(x, omitir){
     let alguna=false;
     for(const [key,titulo] of Object.entries(SECCIONES)){
       const s=f[key]; if(!isObj(s)) continue;
-      const filas=Object.entries(s)
+      let filas=Object.entries(s)
         .filter(([k])=>!CAMPOS_BASE64.has(k) && !CAMPOS_NOMBRE_FOTO.has(k))
         .filter(([,v])=>!omitir||!vacio(v))
         .map(([k,v])=>[k, formatValor(k,v)]);
+      // Orden fijo en Dictamen: Nivel de riesgo global → Actuación prescrita → Riesgo residual → resto
+      if(key==='dictamenActuacion'){
+        filas.sort((a,b)=>{
+          const ia=ORDEN_DICTAMEN.indexOf(a[0]), ib=ORDEN_DICTAMEN.indexOf(b[0]);
+          return (ia<0?999:ia)-(ib<0?999:ib);
+        });
+      }
       const fotoInfo = fotos[`${key}.fotografiaEjemplarDataUrl`] || null;
       const nombreArchivo = s.fotografiaEjemplarNombre || '';
       if(!filas.length && !fotoInfo) continue;
@@ -803,8 +829,7 @@ async function generarPDF(x, omitir){
   for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(130);
     doc.text(limpia(p.name||p.puntoId),M,290); doc.text(`Pagina ${i} de ${n}`,W-M,290,{align:'right'}); }
 
-  const nombre=(p.name||p.puntoId).replace(/[^\w\-]+/g,'_').replace(/^_+|_+$/g,'');
-  doc.save(`ficha_${nombre}.pdf`);
+  doc.save(nombreArchivoPDF(p));
 }
 
 // ---------- PDF formato ficha (réplica del formulario en papel, con casillas marcadas) ----------
@@ -1086,8 +1111,7 @@ async function generarPDFFicha(x){
     doc.text(`Página ${i} de ${n}`,R,290,{align:'right'});
   }
 
-  const nombre=(p.name||p.puntoId).replace(/[^\w\-]+/g,'_').replace(/^_+|_+$/g,'');
-  doc.save(`ficha_formulario_${nombre}.pdf`);
+  doc.save(nombreArchivoPDF(p));
 }
 
 async function lanzarPDF(btn, fn){

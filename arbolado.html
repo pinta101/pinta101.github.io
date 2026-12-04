@@ -1649,7 +1649,7 @@
           <div class="ficha-block">
             <div class="ficha-sec-title">8. Dictamen y actuación</div>
             <div class="ficha-grid-2">
-              <div class="field-group">
+              <div class="field-group ficha-span-2">
                 <label class="field-label" for="f_nivelRiesgoGlobal">Nivel de riesgo global</label>
                 <select id="f_nivelRiesgoGlobal" class="select-control select-compact">
                   <option value="">— Seleccionar —</option>
@@ -1660,7 +1660,13 @@
                 </select>
               </div>
 
-              <div class="field-group">
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_actuacionPrescrita">Actuación prescrita</label>
+                <textarea id="f_actuacionPrescrita" class="textarea-control textarea-compact" placeholder="Ej.: poda de saneamiento, cableado, apeo, sin actuación"></textarea>
+                <span class="field-guide">Ej.: poda de saneamiento, cableado, apeo, sin actuación</span>
+              </div>
+
+              <div class="field-group ficha-span-2">
                 <label class="field-label" for="f_riesgoResidual">Riesgo residual</label>
                 <select id="f_riesgoResidual" class="select-control select-compact">
                   <option value="">— Seleccionar —</option>
@@ -1673,12 +1679,6 @@
               </div>
 
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_actuacionPrescrita">Actuación prescrita</label>
-                <textarea id="f_actuacionPrescrita" class="textarea-control textarea-compact" placeholder="Ej.: poda de saneamiento, cableado, apeo, sin actuación"></textarea>
-                <span class="field-guide">Ej.: poda de saneamiento, cableado, apeo, sin actuación</span>
-              </div>
-
-              <div class="field-group">
                 <label class="field-label" for="f_prioridadEjecucion">Prioridad de ejecución</label>
                 <select id="f_prioridadEjecucion" class="select-control select-compact">
                   <option value="">— Seleccionar —</option>
@@ -4067,7 +4067,7 @@ ${url}`;
           return;
         }
         const kml = buildKmlString();
-        downloadFile(`puntos_arbolado_${dateTimeStamp()}.kml`, kml, "application/vnd.google-earth.kml+xml;charset=utf-8");
+        downloadFile(`${dateTimeStamp()}-puntos_arbolado.kml`, kml, "application/vnd.google-earth.kml+xml;charset=utf-8");
         showToast("KML exportado", "globe");
       });
 
@@ -4085,7 +4085,7 @@ ${url}`;
           fichas: Array.from(fichasCache.values())
         };
         downloadFile(
-          `paquete_geopgps_arbolado_${dateTimeStamp()}.json`,
+          `${dateTimeStamp()}-paquete_geopgps_arbolado.json`,
           JSON.stringify(bundle),
           "application/json;charset=utf-8"
         );
