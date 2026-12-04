@@ -4373,17 +4373,18 @@ ${url}`;
         e.target.value = "";
         if (!file) return;
         // Android no reconoce .kml como tipo MIME y lo deja en gris si se usa "accept",
-        // así que se permite cualquier archivo y se valida aquí la extensión.
-        if (!/\.kml$/i.test(file.name)) {
-          showToast("Selecciona un archivo .kml");
-          return;
-        }
-
+        // y además puede cambiar el nombre del archivo (Drive, descargas...).
+        // Por eso se valida el CONTENIDO y no la extensión.
         const reader = new FileReader();
         reader.onload = (ev) => {
           const text = String(ev.target.result || "");
+          if (!/<kml[\s>]|<Placemark[\s>]/i.test(text)) {
+            showToast("El archivo no parece un KML válido");
+            return;
+          }
           applyImportedKmlText(text);
         };
+        reader.onerror = () => showToast("No se pudo leer el archivo");
         reader.readAsText(file);
       });
 
