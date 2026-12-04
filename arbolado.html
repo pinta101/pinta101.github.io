@@ -1829,7 +1829,7 @@
       const IDB_VERSION = 3;
       const IDB_STORE = "fichas_arbolado";
       const IDB_POINTS_STORE = "puntos_arbolado";
-      const IDB_SHAPES_STORE = "geometrias_arbolado";
+      const IDB_SHAPES_STORE = "geometrias_arbolado"; // obsoleto: solo se vacía si existe en bases antiguas
       const IDB_STATE_STORE = "estado_arbolado";
       const PACKAGE_DOC_KEY = "paquete_json_arbolado_v1";
 
@@ -2020,9 +2020,6 @@
             if (!db.objectStoreNames.contains(IDB_POINTS_STORE)) {
               const pStore = db.createObjectStore(IDB_POINTS_STORE, { keyPath: "id" });
               pStore.createIndex("by_puntoId", "puntoId", { unique: false });
-            }
-            if (!db.objectStoreNames.contains(IDB_SHAPES_STORE)) {
-              db.createObjectStore(IDB_SHAPES_STORE, { keyPath: "id" });
             }
             if (!db.objectStoreNames.contains(IDB_STATE_STORE)) {
               db.createObjectStore(IDB_STATE_STORE, { keyPath: "key" });
@@ -2330,7 +2327,6 @@
           exportedAt: new Date().toISOString(),
           kml: buildKmlString(),
           points,
-          shapes: importedShapes,
           fichas: Array.from(fichasCache.values())
         };
       }
@@ -2398,19 +2394,18 @@
         });
       }
 
-      async function syncShapesToIdb(shapesArr) {
-        if (!idbInstance) return;
-        await new Promise((resolve, reject) => {
-          const tx = idbInstance.transaction(IDB_SHAPES_STORE, "readwrite");
-          const store = tx.objectStore(IDB_SHAPES_STORE);
-          store.clear();
-          for (const shp of shapesArr) {
-            if (shp && shp.id) {
-              store.put(shp);
-            }
+      async function purgeLegacyShapesStore() {
+        // Las geometrías (líneas/polígonos) ya no se admiten: se vacía el almacén heredado si existe.
+        if (!idbInstance || !idbInstance.objectStoreNames.contains(IDB_SHAPES_STORE)) return;
+        await new Promise((resolve) => {
+          try {
+            const tx = idbInstance.transaction(IDB_SHAPES_STORE, "readwrite");
+            tx.objectStore(IDB_SHAPES_STORE).clear();
+            tx.oncomplete = resolve;
+            tx.onerror = resolve;
+          } catch {
+            resolve();
           }
-          tx.oncomplete = resolve;
-          tx.onerror = () => reject(tx.error);
         });
       }
 
@@ -2434,23 +2429,11 @@
         });
       }
 
-      async function getShapesFromIdb() {
-        if (!idbInstance) return [];
-        return new Promise((resolve, reject) => {
-          const tx = idbInstance.transaction(IDB_SHAPES_STORE, "readonly");
-          const req = tx.objectStore(IDB_SHAPES_STORE).getAll();
-          req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
-          req.onerror = () => reject(req.error);
-        });
-      }
-
       async function hydrateAllFromIdb() {
         const legacyPkg = await getPackageDocFromIdb();
         let idbPoints = await getPointsFromIdb();
-        let idbShapes = await getShapesFromIdb();
         const idbFichas = await loadAllFichasFromIdb();
         let needsPointSync = false;
-        let needsShapeSync = false;
 
         if (!idbPoints.length && legacyPkg && Array.isArray(legacyPkg.points) && legacyPkg.points.length) {
           idbPoints = legacyPkg.points;
@@ -2474,11 +2457,6 @@
           needsPointSync = idbPoints.length > 0;
         }
 
-        if (!idbShapes.length && legacyPkg && Array.isArray(legacyPkg.shapes) && legacyPkg.shapes.length) {
-          idbShapes = legacyPkg.shapes;
-          needsShapeSync = true;
-        }
-
         if (!idbPoints.length && !legacyPkg) {
           const lsPoints = loadPoints();
           if (lsPoints.length) {
@@ -2486,26 +2464,13 @@
             needsPointSync = true;
           }
         }
-        if (!idbShapes.length && !legacyPkg) {
-          const lsShapes = loadShapes();
-          if (lsShapes.length) {
-            idbShapes = lsShapes;
-            needsShapeSync = true;
-          }
-        }
-
         points = idbPoints.filter((p) => p && typeof p.lat === "number" && typeof p.lng === "number");
         if (points.some((p) => !p.puntoId)) needsPointSync = true;
         points.forEach(ensurePointHasStableId);
 
-        importedShapes = idbShapes.filter(
-          (s) => s && (s.type === "LineString" || s.type === "Polygon") && Array.isArray(s.coords)
-        );
-
         if (needsPointSync) await syncPointsToIdb(points);
-        if (needsShapeSync) await syncShapesToIdb(importedShapes);
-
         await purgeLegacyPackageDoc();
+        await purgeLegacyShapesStore();
         try {
           localStorage.removeItem(STORAGE_KEY);
           localStorage.removeItem(SHAPES_STORAGE_KEY);
@@ -3094,7 +3059,6 @@
       }
 
       let points = loadPoints().map(ensurePointHasStableId);
-      let importedShapes = loadShapes();
       let currentUserPos = null;
       let followUser = true;
       let activeEditingId = null;
@@ -3105,7 +3069,6 @@
       let moveSnapshotCoords = null;
       let tempPreviewMarker = null;
       const leafletMarkers = new Map();
-      const importedShapeLayerGroup = L.featureGroup();
 
       const map = L.map("map", {
         center: [37.7717, -1.5008],
@@ -3113,8 +3076,6 @@
         maxZoom: 21,
         zoomControl: true
       });
-
-      importedShapeLayerGroup.addTo(map);
 
       const markerCluster = L.markerClusterGroup({
         maxClusterRadius: 55,
@@ -3226,34 +3187,6 @@
           job.catch((err) => {
             console.error("Error guardando puntos en IndexedDB:", err);
             showToast("Error guardando en IndexedDB", "alert");
-          });
-        }
-        return true;
-      }
-
-      function loadShapes() {
-        try {
-          const raw = localStorage.getItem(SHAPES_STORAGE_KEY);
-          const parsed = raw ? JSON.parse(raw) : [];
-          return Array.isArray(parsed)
-            ? parsed.filter((s) => s && (s.type === "LineString" || s.type === "Polygon") && Array.isArray(s.coords))
-            : [];
-        } catch (err) {
-          console.error("Error leyendo geometrías KML:", err);
-          return [];
-        }
-      }
-
-      function saveShapes() {
-        if (!idbInstance) {
-          try {
-            localStorage.setItem(SHAPES_STORAGE_KEY, JSON.stringify(importedShapes));
-          } catch (err) {
-            console.warn("Aviso localStorage al guardar geometrías:", err);
-          }
-        } else {
-          syncShapesToIdb(importedShapes).catch((err) => {
-            console.error("Error guardando geometrías en IndexedDB:", err);
           });
         }
         return true;
@@ -3466,42 +3399,6 @@
         const old = leafletMarkers.get(id);
         if (old) markerCluster.removeLayer(old);
         leafletMarkers.delete(id);
-      }
-
-      function renderImportedShapes() {
-        importedShapeLayerGroup.clearLayers();
-        if (!Array.isArray(importedShapes) || !importedShapes.length) return;
-
-        importedShapes.forEach((shape) => {
-          if (!Array.isArray(shape.coords) || shape.coords.length < 2) return;
-          let layer = null;
-
-          if (shape.type === "Polygon" && shape.coords.length >= 3) {
-            layer = L.polygon(shape.coords, {
-              color: shape.color || "#2563eb",
-              weight: 3,
-              opacity: 0.9,
-              fillColor: shape.fillColor || "#3b82f6",
-              fillOpacity: 0.25
-            });
-          } else if (shape.type === "LineString") {
-            layer = L.polyline(shape.coords, {
-              color: shape.color || "#f97316",
-              weight: 4,
-              opacity: 0.9
-            });
-          }
-
-          if (layer) {
-            const popupParts = [];
-            if (shape.name) popupParts.push(`<strong>${escapeHtml(shape.name)}</strong>`);
-            if (shape.description) popupParts.push(`<div>${escapeHtml(shape.description)}</div>`);
-            if (popupParts.length) {
-              layer.bindPopup(popupParts.join(""));
-            }
-            importedShapeLayerGroup.addLayer(layer);
-          }
-        });
       }
 
       if ("geolocation" in navigator) {
@@ -4135,38 +4032,8 @@ ${url}`;
         return `${nLng},${nLat},${nAlt}`;
       }
 
-      function formatKmlCoordList(coords, closeRing = false) {
-        if (!Array.isArray(coords)) return "";
-        const tuples = coords
-          .map((pair) => (Array.isArray(pair) ? formatKmlCoordTuple(pair[0], pair[1], pair[2] ?? 0) : null))
-          .filter(Boolean);
-
-        if (closeRing && tuples.length >= 3 && tuples[0] !== tuples[tuples.length - 1]) {
-          tuples.push(tuples[0]);
-        }
-        return tuples.join(" ");
-      }
-
       function buildKmlString() {
-        const stylesXml = `
-      <Style id="style_line_default">
-        <LineStyle>
-          <color>ff1673f9</color>
-          <width>4</width>
-        </LineStyle>
-      </Style>
-      <Style id="style_polygon_default">
-        <LineStyle>
-          <color>ffeb6325</color>
-          <width>3</width>
-        </LineStyle>
-        <PolyStyle>
-          <color>40eb6325</color>
-          <fill>1</fill>
-          <outline>1</outline>
-        </PolyStyle>
-      </Style>` +
-          CATEGORIES.map(
+        const stylesXml = CATEGORIES.map(
             (c) => `
       <Style id="style_${c.id}">
         <IconStyle>
@@ -4205,61 +4072,16 @@ ${url}`;
           })
           .join("");
 
-        const shapePlacemarksXml = importedShapes
-          .map((shape) => {
-            if (!Array.isArray(shape.coords) || shape.coords.length < 2) return "";
-            const descClean = String(shape.description || "").trim();
-            const descXml = descClean
-              ? `
-      <description><![CDATA[${escapeHtml(descClean)}]]></description>`
-              : "";
-
-            if (shape.type === "Polygon" && shape.coords.length >= 3) {
-              const ringCoords = formatKmlCoordList(shape.coords, true);
-              if (!ringCoords) return "";
-              return `
-    <Placemark>
-      <name>${escapeXml(shape.name || "Polígono KML")}</name>
-      <styleUrl>#style_polygon_default</styleUrl>${descXml}
-      <Polygon>
-        <tessellate>1</tessellate>
-        <outerBoundaryIs>
-          <LinearRing>
-            <coordinates>${ringCoords}</coordinates>
-          </LinearRing>
-        </outerBoundaryIs>
-      </Polygon>
-    </Placemark>`;
-            }
-
-            if (shape.type === "LineString") {
-              const lineCoords = formatKmlCoordList(shape.coords, false);
-              if (!lineCoords) return "";
-              return `
-    <Placemark>
-      <name>${escapeXml(shape.name || "Ruta KML")}</name>
-      <styleUrl>#style_line_default</styleUrl>${descXml}
-      <LineString>
-        <tessellate>1</tessellate>
-        <coordinates>${lineCoords}</coordinates>
-      </LineString>
-    </Placemark>`;
-            }
-
-            return "";
-          })
-          .join("");
-
         return `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
   <Document>
-    <name>GeoPuntos Arbolado</name>${stylesXml}${pointPlacemarksXml}${shapePlacemarksXml}
+    <name>GeoPuntos Arbolado</name>${stylesXml}${pointPlacemarksXml}
   </Document>
 </kml>`;
       }
 
       document.getElementById("exportKmlBtn").addEventListener("click", () => {
-        if (!points.length && !importedShapes.length) {
+        if (!points.length) {
           showToast("No hay datos para exportar");
           return;
         }
@@ -4269,7 +4091,7 @@ ${url}`;
       });
 
       document.getElementById("exportBundleBtn").addEventListener("click", () => {
-        if (!points.length && !importedShapes.length && !fichasCache.size) {
+        if (!points.length && !fichasCache.size) {
           showToast("No hay datos para exportar");
           return;
         }
@@ -4279,7 +4101,6 @@ ${url}`;
           exportedAt: new Date().toISOString(),
           kml: buildKmlString(),
           points,
-          shapes: importedShapes,
           fichas: Array.from(fichasCache.values())
         };
         downloadFile(
@@ -4497,23 +4318,12 @@ ${url}`;
 
             if (added || updated) updateBadge();
 
-            if (Array.isArray(data.shapes) && data.shapes.length) {
-              const validShapes = data.shapes.filter(
-                (s) => s && (s.type === "LineString" || s.type === "Polygon") && Array.isArray(s.coords)
-              );
-              if (validShapes.length) {
-                importedShapes = [...validShapes, ...importedShapes];
-                saveShapes();
-                renderImportedShapes();
-              }
-            } else if (typeof data.kml === "string" && data.kml.trim()) {
-              applyImportedKmlText(data.kml, { onlyShapes: Array.isArray(data.points) });
+            if (!Array.isArray(data.points) && typeof data.kml === "string" && data.kml.trim()) {
+              applyImportedKmlText(data.kml);
             }
 
             await syncPointsToIdb(points);
-            await syncShapesToIdb(importedShapes);
             renderAllMarkers();
-            renderImportedShapes();
 
             closeAllSheets();
             checkUpcomingReviewAlerts();
@@ -4531,13 +4341,12 @@ ${url}`;
         reader.readAsText(file);
       });
 
-      function applyImportedKmlText(text, { onlyShapes = false } = {}) {
+      function applyImportedKmlText(text) {
         const parsedKml = parseKmlContent(text);
-        const importedPoints = onlyShapes ? [] : parsedKml.importedPoints;
-        const parsedShapes = parsedKml.parsedShapes;
+        const importedPoints = parsedKml.importedPoints;
 
-        if (!importedPoints.length && !parsedShapes.length) {
-          if (!onlyShapes) showToast("No se encontraron elementos válidos en el KML");
+        if (!importedPoints.length) {
+          showToast("No se encontraron puntos válidos en el KML");
           return;
         }
 
@@ -4570,27 +4379,10 @@ ${url}`;
           renderAllMarkers();
         }
 
-        if (parsedShapes.length) {
-          importedShapes = [...parsedShapes, ...importedShapes];
-          saveShapes();
-          renderImportedShapes();
-          followUser = false;
-          followBtn.classList.remove("active");
-          const bounds = importedShapeLayerGroup.getBounds();
-          if (bounds.isValid()) {
-            refreshMapLayout();
-            map.fitBounds(bounds, { padding: [28, 28], animate: false });
-          }
-        }
-
         closeAllSheets();
         actualizarIndicadorEspacio();
-        const linesCount = parsedShapes.filter((s) => s.type === "LineString").length;
-        const polysCount = parsedShapes.filter((s) => s.type === "Polygon").length;
         const partsMsg = [];
         if (uniqueImportedPoints.length) partsMsg.push(`${uniqueImportedPoints.length} punto(s)`);
-        if (linesCount) partsMsg.push(`${linesCount} ruta(s)`);
-        if (polysCount) partsMsg.push(`${polysCount} polígono(s)`);
         if (duplicatesCount) partsMsg.push(`${duplicatesCount} repetido(s) omitido(s)`);
         showToast(`Importado(s): ${partsMsg.join(", ")}`, "download");
       }
@@ -4620,18 +4412,6 @@ ${url}`;
           lng: Number(lng.toFixed(7)),
           alt: alt !== null && !Number.isNaN(alt) ? Number(alt.toFixed(1)) : null
         };
-      }
-
-      function parseCoordinateSequence(coordText) {
-        const tokens = String(coordText || "").trim().split(/\s+/).filter(Boolean);
-        const result = [];
-        tokens.forEach((tok) => {
-          const pt = parseCoordinateTuple(tok);
-          if (pt) {
-            result.push([pt.lat, pt.lng, pt.alt ?? 0]);
-          }
-        });
-        return result;
       }
 
       function cleanKmlDescription(descRaw) {
@@ -4672,7 +4452,6 @@ ${url}`;
         const doc = parser.parseFromString(xmlString, "text/xml");
         const placemarks = Array.from(doc.getElementsByTagName("Placemark"));
         const importedPoints = [];
-        const parsedShapes = [];
         let autoCounter = getNextAutoPointNumber();
         let kmlMaxPtNum = 0;
         for (const rawId of [...points.map((p) => p.puntoId), ...Array.from(fichasCache.keys())]) {
@@ -4684,6 +4463,8 @@ ${url}`;
         let kmlIdSeq = 0;
 
         placemarks.forEach((pm) => {
+          // Solo se admiten Placemark con <Point>; cualquier otro tipo de entidad se ignora.
+          if (!pm.getElementsByTagName("Point").length) return;
           const nameEl = pm.getElementsByTagName("name")[0];
           const rawName = nameEl ? nameEl.textContent.trim() : "";
           const nameText = rawName || `Punto ${autoCounter++}`;
@@ -4691,43 +4472,6 @@ ${url}`;
           const descClean = cleanKmlDescription(descEl ? descEl.textContent : "");
           const explicitPuntoId = extractPuntoIdFromPlacemark(pm);
           const parsedColor = extractColorFromPlacemark(pm);
-
-          const polygonEls = Array.from(pm.getElementsByTagName("Polygon"));
-          polygonEls.forEach((polyEl) => {
-            const outerEl = polyEl.getElementsByTagName("outerBoundaryIs")[0] || polyEl;
-            const ringEl = outerEl.getElementsByTagName("LinearRing")[0] || outerEl;
-            const coordEl = ringEl.getElementsByTagName("coordinates")[0];
-            if (!coordEl) return;
-            const ringCoords = parseCoordinateSequence(coordEl.textContent);
-            if (ringCoords.length >= 3) {
-              parsedShapes.push({
-                id: "shp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-                type: "Polygon",
-                name: rawName || "Polígono KML",
-                description: descClean,
-                coords: ringCoords,
-                color: "#2563eb",
-                fillColor: "#3b82f6"
-              });
-            }
-          });
-
-          const lineStrings = Array.from(pm.getElementsByTagName("LineString"));
-          lineStrings.forEach((ls) => {
-            const coordEl = ls.getElementsByTagName("coordinates")[0];
-            if (!coordEl) return;
-            const lineCoords = parseCoordinateSequence(coordEl.textContent);
-            if (lineCoords.length >= 2) {
-              parsedShapes.push({
-                id: "shp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-                type: "LineString",
-                name: rawName || "Ruta KML",
-                description: descClean,
-                coords: lineCoords,
-                color: "#f97316"
-              });
-            }
-          });
 
           const pointEls = Array.from(pm.getElementsByTagName("Point"));
           pointEls.forEach((ptEl) => {
@@ -4756,7 +4500,7 @@ ${url}`;
           });
         });
 
-        return { importedPoints, parsedShapes };
+        return { importedPoints };
       }
 
       const confirmClearBox = document.getElementById("confirmClearBox");
@@ -4768,16 +4512,12 @@ ${url}`;
       });
       document.getElementById("confirmClearBtn").addEventListener("click", async () => {
         points = [];
-        importedShapes = [];
         await clearFichasFromIdb();
         savePoints();
-        saveShapes();
         if (idbInstance) {
           await syncPointsToIdb(points);
-          await syncShapesToIdb(importedShapes);
         }
         renderAllMarkers();
-        renderImportedShapes();
         await actualizarIndicadorEspacio();
         closeAllSheets();
         showToast("Todos los puntos y fichas han sido borrados", "trash");
@@ -4840,12 +4580,11 @@ ${url}`;
       }
 
       function calcularBytesDatosApp() {
-        // Medición directa de lo que guarda esta app (puntos + geometrías + fichas).
+        // Medición directa de lo que guarda esta app (puntos + fichas).
         // Más fiable que navigator.storage.estimate() en Android/iOS, donde usage
         // suele ser 0, aproximado o del origen completo.
         let total = 0;
         total += medirBytesObjeto(points);
-        total += medirBytesObjeto(importedShapes);
         total += medirBytesObjeto(Array.from(fichasCache.values()));
         return total;
       }
@@ -4917,7 +4656,6 @@ ${url}`;
           console.error("Error iniciando IndexedDB:", err);
         }
         renderAllMarkers();
-        renderImportedShapes();
         checkUpcomingReviewAlerts();
         actualizarIndicadorEspacio();
         setTimeout(refreshMapLayout, 150);
