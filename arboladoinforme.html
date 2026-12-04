@@ -31,6 +31,7 @@ label.t{display:block;font-weight:600;margin-bottom:6px}
 input[type=file],select,input[type=text]{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
 button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:11px 18px;font:inherit;font-weight:600;cursor:pointer}
 button:disabled{opacity:.4;cursor:not-allowed}
+button.alt{background:transparent;color:var(--ac);border:2px solid var(--ac);padding:9px 16px}
 .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:14px}
 .chk{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:14px}
 .msg{color:var(--mut);font-size:13px;margin-top:8px}
@@ -76,7 +77,8 @@ dt{color:var(--mut)} dd{margin:0}
       <label class="chk"><input type="checkbox" id="omit"> Omitir campos vacíos</label>
     </div>
     <dl id="info" style="margin-top:14px"></dl>
-    <div class="row"><button id="gen">Generar PDF</button></div>
+    <div class="row"><button id="gen">PDF con tablas</button><button id="genFicha" class="alt">PDF formato ficha</button></div>
+    <div class="msg">«Formato ficha» reproduce el formulario en papel con las casillas marcadas; no usa la opción de omitir campos vacíos.</div>
   </div>
 </main>
 
@@ -711,28 +713,314 @@ async function generarPDF(x, omitir){
   doc.save(`ficha_${nombre}.pdf`);
 }
 
-$('gen').onclick = async () => {
+// ---------- PDF formato ficha (réplica del formulario en papel, con casillas marcadas) ----------
+async function generarPDFFicha(x){
+  const {jsPDF}=window.jspdf, doc=new jsPDF({unit:'mm',format:'a4'});
+  const p=x.punto, f=x.ficha||{};
+  const W=210, M=16, R=W-M, LH=6, FS=9.5, BOX=3.2, BOTTOM=280;
+  const id=f.identificacionUbicacion||{}, fis=f.caracteristicasFisicasEstado||{}, dba=f.desordenesBioticosAbioticos||{},
+        bio=f.biomecanicaEstatica||{}, dia=f.evaluacionDianas||{}, traq=f.valoracionTraq||{},
+        alarp=f.valoracionAlarp||{}, dic=f.dictamenActuacion||{};
+  const fotos=await precargarFotosFicha(f);
+  const foto=fotos['identificacionUbicacion.fotografiaEjemplarDataUrl']||null;
+
+  const INK=[20,60,140];      // color de lo rellenado
+  const GRIS=[120,120,120];
+  let y=18;
+  const nueva=()=>{ doc.addPage(); y=18; };
+  const asegurar=h=>{ if(y+h>BOTTOM) nueva(); };
+  const txt=s=>limpia(s==null?'':String(s));
+  const set=(style,size,color=[0,0,0])=>{ doc.setFont('helvetica',style); doc.setFontSize(size); doc.setTextColor(...color); };
+  const norm=s=>normaliza(s).replace(/\s+/g,'');
+
+  // --- casilla ☐ / ☒ dibujada (la fuente estándar de jsPDF no tiene el glifo) ---
+  function caja(cx,cy,on){
+    doc.setDrawColor(40); doc.setLineWidth(0.25); doc.rect(cx,cy-2.6,BOX,BOX);
+    if(on){
+      doc.setDrawColor(...INK); doc.setLineWidth(0.55);
+      doc.line(cx+0.6,cy-2.0,cx+BOX-0.6,cy);
+      doc.line(cx+BOX-0.6,cy-2.0,cx+0.6,cy);
+    }
+  }
+
+  // Lista de opciones -> piezas. Cada opción puede ser 'texto' o ['texto mostrado','valor guardado'].
+  const O=(lista,val)=>lista.map((it,i)=>{
+    const [d,v]=Array.isArray(it)?it:[it,it];
+    return { o:d, on:!vacio(val)&&norm(val)===norm(v), last:i===lista.length-1 };
+  });
+
+  // --- motor de línea: coloca piezas de izquierda a derecha con salto de línea ---
+  function flow(x0,piezas,maxX=R){
+    let cx=x0;
+    const nl=()=>{ y+=LH; if(y>BOTTOM) nueva(); cx=x0; };
+    asegurar(LH);
+    piezas.forEach(pz=>{
+      if(pz.o!==undefined){                       // opción con casilla
+        set(pz.on?'bold':'normal',FS);
+        const t=txt(pz.o);
+        const w=BOX+1.6+doc.getTextWidth(t)+(pz.last?0:5);
+        if(cx+w>maxX && cx>x0) nl();
+        caja(cx,y,pz.on);
+        set(pz.on?'bold':'normal',FS,pz.on?INK:[0,0,0]);
+        doc.text(t,cx+BOX+1.6,y);
+        if(!pz.last){ set('normal',FS,GRIS); doc.text('|',cx+w-3,y); }
+        cx+=w;
+      } else if(pz.c!==undefined){                // campo con subrayado (valor rellenado)
+        const v=txt(pz.c);
+        set('normal',FS,INK);
+        if(pz.w==='rest'){
+          if(maxX-cx<20 && cx>x0) nl();
+          let rest=v, primera=true;
+          do{
+            const aw=(primera?maxX-cx:maxX-x0)-1;
+            const ls=rest?doc.splitTextToSize(rest,aw):[''];
+            if(!primera) nl();
+            if(ls[0]) doc.text(ls[0],cx+0.5,y);
+            doc.setDrawColor(90); doc.setLineWidth(0.2); doc.line(cx,y+1,maxX,y+1);
+            rest=ls.slice(1).join(' ');
+            primera=false;
+          } while(rest);
+          cx=maxX;
+        } else {
+          const w=Math.max(pz.w,doc.getTextWidth(v)+2);
+          if(cx+w>maxX && cx>x0) nl();
+          if(v) doc.text(v,cx+0.5,y);
+          doc.setDrawColor(90); doc.setLineWidth(0.2); doc.line(cx,y+1,cx+w,y+1);
+          cx+=w+2;
+        }
+      } else {                                    // texto fijo
+        set(pz.b?'bold':pz.i?'italic':'normal',pz.s||FS,pz.col||[0,0,0]);
+        const t=txt(pz.t), w=doc.getTextWidth(t);
+        if(cx+w>maxX && cx>x0) nl();
+        doc.text(t,cx,y);
+        cx+=w;
+      }
+    });
+    y+=LH;
+  }
+
+  // líneas subrayadas para texto libre (mínimo n líneas)
+  function lineas(x0,valor,min=1){
+    const ls=valor?doc.splitTextToSize(txt(valor),R-x0-2):[];
+    const n=Math.max(ls.length,min);
+    for(let i=0;i<n;i++){
+      asegurar(LH);
+      if(ls[i]){ set('normal',FS,INK); doc.text(ls[i],x0+1,y); }
+      doc.setDrawColor(90); doc.setLineWidth(0.2); doc.line(x0,y+1,R,y+1);
+      y+=LH;
+    }
+  }
+
+  // elemento con viñeta ●  (nivel 1) u ○ (nivel 2)
+  function item(label,piezas,nivel=1,italic=false){
+    asegurar(LH+1);
+    const bx=M+(nivel===1?3:10);
+    doc.setDrawColor(0); doc.setFillColor(0); doc.setLineWidth(0.25);
+    if(nivel===1) doc.circle(bx,y-1.2,0.8,'F'); else doc.circle(bx,y-1.2,0.8,'S');
+    flow(bx+4,[{t:label+' ',b:!italic,i:italic},...piezas]);
+  }
+  // viñeta + etiqueta y, debajo, líneas de texto libre
+  function itemTexto(label,valor,nivel=1,min=1){
+    item(label,[]);
+    lineas(M+(nivel===1?7:14),valor,min);
+  }
+
+  function titulo(t){
+    asegurar(24); y+=3;
+    set('bold',10.5); doc.text(txt(t),M,y);
+    doc.setDrawColor(200); doc.setLineWidth(0.25); doc.line(M,y+2,R,y+2);
+    y+=8;
+  }
+  function subtitulo(t){ asegurar(14); y+=1; set('bold',10); doc.text(txt(t),M,y); y+=LH; }
+
+  function partesFecha(s){
+    const t=fechaES(s||''); const a=String(t).split('/');
+    return a.length===3?a:['','',String(t||'')];
+  }
+
+  // =============== CABECERA ===============
+  set('bold',13); doc.text('FICHA DE INSPECCIÓN Y EVALUACIÓN DE RIESGO DE ARBOLADO',M,y);
+  y+=10;
+  set('bold',9.5); doc.text('DATOS DE IDENTIFICACIÓN Y UBICACIÓN',M,y);
+  const BW=50, BH=56, BX=R-BW;
+  set('bold',9); doc.text('FOTOGRAFÍA DEL EJEMPLAR',BX+BW/2,y,{align:'center'});
+  doc.setDrawColor(200); doc.setLineWidth(0.25); doc.line(M,y+2,R,y+2);
+  y+=9;
+  const boxTop=y-4;
+
+  // caja de la fotografía
+  doc.setDrawColor(150); doc.setLineWidth(0.3); doc.rect(BX,boxTop,BW,BH);
+  if(foto){
+    const maxW=BW-4, maxH=BH-10;
+    let w=maxW, h=w*(foto.h/foto.w);
+    if(h>maxH){ h=maxH; w=h*(foto.w/foto.h); }
+    try{ doc.addImage(foto.dataUrl,foto.format,BX+(BW-w)/2,boxTop+2+(maxH-h)/2,w,h); }
+    catch(e){ set('italic',8.5,GRIS); doc.text('(No se pudo incrustar la imagen)',BX+BW/2,boxTop+BH/2,{align:'center'}); }
+  } else {
+    set('italic',9,GRIS);
+    doc.text('[ Espacio reservado',BX+BW/2,boxTop+BH/2-4,{align:'center'});
+    doc.text('para fotografía ]',BX+BW/2,boxTop+BH/2+1,{align:'center'});
+  }
+  set('italic',8.5,GRIS); doc.text('(Vista general)',BX+BW/2,boxTop+BH-2.5,{align:'center'});
+
+  const LX=BX-4; // límite derecho de los campos junto a la foto
+  flow(M,[{t:'Dirección del ejemplar: ',b:true},{c:id.direccionEjemplar,w:'rest'}],LX);
+  const fi=partesFecha(id.fechaInspeccion);
+  flow(M,[{t:'Fecha de inspección: ',b:true},{c:fi[0],w:8},{t:'/ '},{c:fi[1],w:8},{t:'/ '},{c:fi[2],w:12},
+          {t:'  |  Código ID: ',b:true},{c:id.codigoId||p.puntoId,w:'rest'}],LX);
+  flow(M,[{t:'Coordenadas GPS: ',b:true},{c:id.coordenadasGps||`${p.lat}, ${p.lng}`,w:'rest'}],LX);
+  flow(M,[{t:'Especie (Nombre científico / común): ',b:true},{c:id.especie,w:'rest'}],LX);
+  flow(M,[{t:'Edad cronológica: ',b:true},...O(['Joven','Adulto','Maduro','Añoso'],id.edadCronologica)],LX);
+  flow(M,[{t:'Fase o Nivel ',b:true},...O(['1','2'],id.faseONivel)],LX);
+  y=Math.max(y,boxTop+BH+4);
+
+  // =============== CARACTERÍSTICAS FÍSICAS ===============
+  titulo('CARACTERÍSTICAS FÍSICAS Y ESTADO FISIOLÓGICO');
+  item('Altura:',O([['0 - 5 m','0-5 m'],['5 - 10 m','5-10 m'],['10 - 15 m','10-15 m'],'+15 m'],fis.altura));
+  item('Perímetro del tronco (a 1,30 m):',O(['< 50 cm','50 a 100 cm','100 a 150 cm','+150 cm'],fis.perimetroTronco));
+  item('Diámetro de copa:',O(['< 5 m','5 a 10 m','10 a 15 m','15 a 20 m','+20 m'],fis.diametroCopa));
+  itemTexto('Historial del entorno (obras, zanjas, podas previas):',fis.historialEntorno);
+  item('Estado fisiológico:',O(['Normal','Alterado','Moribundo'],fis.estadoFisiologico));
+  item('Vitalidad:',O(['Normal','Baja','Muy baja'],fis.vitalidad));
+  item('Vegetación (densidad/color foliar):',O(['Normal','Baja','Muy baja'],fis.vegetacion));
+
+  // =============== DESÓRDENES ===============
+  titulo('DESÓRDENES BIÓTICOS Y ABIÓTICOS');
+  item('Desórdenes bióticos (plagas, enfermedades, hongos xilófagos):',[]);
+  item('Síntomas:',[{c:dba.desordenesBioticosSintomas,w:'rest'}],2,true);
+  item('Signos:',[{c:dba.desordenesBioticosSignos,w:'rest'}],2,true);
+  item('Desórdenes abióticos (estrés hídrico, compactación, heridas mecánicas, rayos):',[]);
+  item('Síntomas:',[{c:dba.desordenesAbioticosSintomas,w:'rest'}],2,true);
+  item('Signos:',[{c:dba.desordenesAbioticosSignos,w:'rest'}],2,true);
+
+  // =============== BIOMECÁNICA ===============
+  titulo('BIOMECÁNICA Y ESTÁTICA');
+  const C1=62, C2=(R-M)-62;
+  function filaTabla(a,b,cabecera){
+    // columna izquierda: siempre en negrita -> se mide en negrita
+    set('bold',9.5);
+    const la=doc.splitTextToSize(txt(a),C1-4);
+    // columna derecha: negrita en cabecera, normal en filas
+    set(cabecera?'bold':'normal',9.5);
+    const ls=b?doc.splitTextToSize(txt(b),C2-4):[''];
+    const h=Math.max(8,Math.max(ls.length,la.length)*4.6+4);
+    if(!cabecera && y+h>BOTTOM){ nueva(); filaTabla('Parte / Factor','Evaluación / Defectos observados',true); }
+    asegurar(h);
+    if(cabecera){ doc.setFillColor(238,242,240); doc.rect(M,y-5.2,C1+C2,h,'F'); }
+    doc.setDrawColor(150); doc.setLineWidth(0.25);
+    doc.rect(M,y-5.2,C1,h); doc.rect(M+C1,y-5.2,C2,h);
+    set('bold',9.5);
+    la.forEach((l,i)=>doc.text(l,cabecera?M+C1/2:M+2,y+i*4.6,cabecera?{align:'center'}:undefined));
+    set(cabecera?'bold':'normal',9.5,cabecera?[0,0,0]:INK);
+    if(cabecera) doc.text(txt(b),M+C1+C2/2,y,{align:'center'});
+    else ls.forEach((l,i)=>doc.text(l,M+C1+2,y+i*4.6));
+    y+=h;
+  }
+  filaTabla('Parte / Factor','Evaluación / Defectos observados',true);
+  filaTabla('Suelo (grietas, levantamiento)',bio.suelo);
+  filaTabla('Cuello radicular (pudriciones, estrangulamiento)',bio.cuelloRadicular);
+  filaTabla('Tronco (cavidades, fisuras, corteza incluida)',bio.tronco);
+  filaTabla('Cruz (horquillas en V, uniones débiles)',bio.cruz);
+  filaTabla('Copa (ramas secas, descompensación)',bio.copa);
+  y+=3;
+
+  item('Exposición al viento:',O(['Baja','Media','Alta'],bio.exposicionViento));
+  item('Carga:',O(['Baja','Alta','Muy alta'],bio.carga));
+  item('Palanca:',O(['Baja','Alta','Muy alta'],bio.palanca));
+  item('Excentricidad:',O(['Normal','Alta','Extrema'],bio.excentricidad));
+  item('Inclinación del tronco:',[
+    ...O(['No'],bio.inclinacionTronco).map(o=>({...o,last:false})),
+    {o:'Sí',on:norm(bio.inclinacionTronco)==='si',last:true},
+    {t:' (Grados: '},{c:bio.inclinacionGrados,w:12},{t:'°)  -  ¿Corregida en copa?: ',b:true},
+    ...O(['Sí','No'],bio.corregidaEnCopa)
+  ]);
+  itemTexto('Cambios en la dinámica del viento (talas cercanas, nuevas edificaciones):',bio.cambiosDinamicaViento);
+
+  // =============== DIANAS ===============
+  titulo('EVALUACIÓN DE DIANAS (OBJETIVOS)');
+  item('Dianas fijas (edificios, mobiliario, vehículos estacionados):',[{c:dia.dianasFijas,w:'rest'}]);
+  item('Dianas movibles (contenedores, terrazas, parques infantiles):',[{c:dia.dianasMoviblesTexto,w:'rest'}]);
+  item('Dianas móviles:',O(['Peatones','Automóviles','Peatones y automóviles'],dia.dianasMoviblesTipo));
+  const niv=['Extraña','Esporádica','Ocasional','Frecuente','Constante'];
+  item('Niveles de permanencia humana:',O(niv,dia.nivelesPermanenciaHumana));
+  item('Frecuencia de paso humano:',O(niv,dia.frecuenciaPasoHumano));
+  item('Frecuencia de paso de vehículos:',O(niv,dia.frecuenciaPasoVehiculos));
+  const eq=Array.isArray(dia.equipoEmpleado)?dia.equipoEmpleado:[];
+  const eqOn=n=>eq.some(e=>norm(e)===norm(n));
+  item('Equipo empleado:',[
+    ...['Mazo de goma','Sonda o punzón','Inclinómetro'].map(n=>({o:n,on:eqOn(n),last:false})),
+    {o:'Otro:',on:eqOn('Otro')||!vacio(dia.equipoOtro),last:true},
+    {c:dia.equipoOtro,w:'rest'}
+  ]);
+
+  // =============== VALORACIÓN DE RIESGO ===============
+  titulo('VALORACIÓN DE RIESGO');
+  subtitulo('A. Valoración Cualitativa (Método TRAQ)');
+  item('Probabilidad de Fallo:',O(['Improbable','Posible','Probable','Inminente'],traq.probabilidadFallo));
+  item('Probabilidad de Impacto (Diana):',O(['Muy baja','Baja','Media','Alta'],traq.probabilidadImpacto));
+  item('Consecuencias del Fallo:',O(['Insignificante','Menor','Significativa','Severa'],traq.consecuenciasFallo));
+  item('NIVEL DE RIESGO TRAQ:',O([['BAJO','Bajo'],['MODERADO','Moderado'],['ALTO','Alto'],['EXTREMO','Extremo']],traq.nivelRiesgoTraq));
+
+  subtitulo('B. Valoración Cuantitativa (Criterios ALARP)');
+  item('Factor Diana:',O([['3','3'],['30','30'],['300','300'],['3.000','3000']],alarp.factorDiana));
+  item('Factor Tamaño:',O(['1','4','25','450'],alarp.factorTamano));
+  item('Factor Fallo:',O([['3','3'],['30','30'],['300','300'],['3.000','3000']],alarp.factorFallo));
+  item('Riesgo de Daño (ALARP):',[{c:alarp.riesgoDanoAlarp,w:40}]);
+  item('Resultado ALARP:',[]);
+  item('',[{o:'< 10.000 (Riesgo No Tolerable)',on:norm(alarp.resultadoAlarp)==='<10.000',last:true}],2);
+  item('',[{o:'> 10.000 (Riesgo Tolerable - Aplica criterio de conservación)',on:norm(alarp.resultadoAlarp)==='>10.000',last:true}],2);
+
+  // =============== DICTAMEN ===============
+  titulo('DICTAMEN Y ACTUACIÓN');
+  const r4=['Bajo','Moderado','Alto','Extremo'];
+  item('Nivel de Riesgo Global:',O(r4,dic.nivelRiesgoGlobal));
+  item('Riesgo Residual (tras actuación):',O(r4,dic.riesgoResidual));
+  itemTexto('Actuación Prescrita (Ej. Poda de saneamiento, cableado, apeo, sin actuación):',dic.actuacionPrescrita);
+  item('Prioridad de ejecución:',O(['Baja','Media','Alta','Muy alta','Inminente'],dic.prioridadEjecucion));
+  const pr=partesFecha(dic.proximaRevision||f.fechaRevision);
+  item('Próxima Revisión:',[{c:pr[0],w:8},{t:'/ '},{c:pr[1],w:8},{t:'/ '},{c:pr[2],w:12}]);
+  item('Observaciones / Especificaciones:',[]);
+  lineas(M+7,dic.observacionesEspecificaciones,4);
+
+  // =============== PIE DE PÁGINA ===============
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){
+    doc.setPage(i);
+    doc.setDrawColor(190); doc.setLineWidth(0.25); doc.line(M,285,R,285);
+    set('normal',8,[130,130,130]);
+    doc.text(txt(p.name||p.puntoId),M,290);
+    doc.text(`Página ${i} de ${n}`,R,290,{align:'right'});
+  }
+
+  const nombre=(p.name||p.puntoId).replace(/[^\w\-]+/g,'_').replace(/^_+|_+$/g,'');
+  doc.save(`ficha_formulario_${nombre}.pdf`);
+}
+
+async function lanzarPDF(btn, fn){
   if (seleccionado == null) {
     $('status').className = 'msg err';
     $('status').textContent = 'Primero elige un punto de la lista.';
     return;
   }
   const x = lista[seleccionado];
-  const btn = $('gen');
+  const botones = [$('gen'), $('genFicha')];
   const txtOriginal = btn.textContent;
-  btn.disabled = true;
+  botones.forEach(b => b.disabled = true);
   btn.textContent = 'Generando…';
   try {
-    await generarPDF(x, $('omit').checked);
+    await fn(x);
   } catch (err) {
     console.error(err);
     $('status').className = 'msg err';
     $('status').textContent = 'Error al generar el PDF: ' + (err.message || err);
   } finally {
-    btn.disabled = false;
+    botones.forEach(b => b.disabled = false);
     btn.textContent = txtOriginal;
   }
-};
+}
+
+$('gen').onclick = () => lanzarPDF($('gen'), x => generarPDF(x, $('omit').checked));
+$('genFicha').onclick = () => lanzarPDF($('genFicha'), x => generarPDFFicha(x));
 </script>
 </body>
 </html>
