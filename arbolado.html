@@ -1823,13 +1823,11 @@
   <script>
     (() => {
       const STORAGE_KEY = "geopgps_arbolado_points_v1";
-      const SHAPES_STORAGE_KEY = "geopgps_arbolado_shapes_v1";
       const LAYER_KEY = "geopgps_arbolado_layer_v1";
       const IDB_NAME = "geopgps_arbolado_fichas_db";
       const IDB_VERSION = 3;
       const IDB_STORE = "fichas_arbolado";
       const IDB_POINTS_STORE = "puntos_arbolado";
-      const IDB_SHAPES_STORE = "geometrias_arbolado"; // obsoleto: solo se vacía si existe en bases antiguas
       const IDB_STATE_STORE = "estado_arbolado";
       const PACKAGE_DOC_KEY = "paquete_json_arbolado_v1";
 
@@ -2394,21 +2392,6 @@
         });
       }
 
-      async function purgeLegacyShapesStore() {
-        // Las geometrías (líneas/polígonos) ya no se admiten: se vacía el almacén heredado si existe.
-        if (!idbInstance || !idbInstance.objectStoreNames.contains(IDB_SHAPES_STORE)) return;
-        await new Promise((resolve) => {
-          try {
-            const tx = idbInstance.transaction(IDB_SHAPES_STORE, "readwrite");
-            tx.objectStore(IDB_SHAPES_STORE).clear();
-            tx.oncomplete = resolve;
-            tx.onerror = resolve;
-          } catch {
-            resolve();
-          }
-        });
-      }
-
       async function getPackageDocFromIdb() {
         if (!idbInstance) return null;
         return new Promise((resolve, reject) => {
@@ -2470,10 +2453,8 @@
 
         if (needsPointSync) await syncPointsToIdb(points);
         await purgeLegacyPackageDoc();
-        await purgeLegacyShapesStore();
         try {
           localStorage.removeItem(STORAGE_KEY);
-          localStorage.removeItem(SHAPES_STORAGE_KEY);
         } catch {}
       }
 
