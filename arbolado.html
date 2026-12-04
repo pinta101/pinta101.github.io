@@ -1780,7 +1780,7 @@
         <label class="data-card-btn" style="cursor:pointer;">
           <span class="data-card-icon" data-icon="download" data-size="20"></span>
           <span>Importar KML</span>
-          <input id="importFileInput" type="file" accept=".kml,application/vnd.google-earth.kml+xml" hidden />
+          <input id="importFileInput" type="file" accept="*/*" hidden />
         </label>
         <button id="exportBundleBtn" class="data-card-btn" type="button">
           <span class="data-card-icon" data-icon="packageOut" data-size="20"></span>
@@ -4372,6 +4372,12 @@ ${url}`;
         const file = e.target.files[0];
         e.target.value = "";
         if (!file) return;
+        // Android no reconoce .kml como tipo MIME y lo deja en gris si se usa "accept",
+        // así que se permite cualquier archivo y se valida aquí la extensión.
+        if (!/\.kml$/i.test(file.name)) {
+          showToast("Selecciona un archivo .kml");
+          return;
+        }
 
         const reader = new FileReader();
         reader.onload = (ev) => {
