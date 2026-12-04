@@ -58,12 +58,17 @@ dt{color:var(--mut)} dd{margin:0}
 <body>
 <main>
   <h1>Informe PDF por punto</h1>
-  <p class="sub">Carga el archivo paquete JSON exportado desde GeoPuntos Arbolado para generar el informe PDF.</p>
+  <p class="sub">Lee los puntos directamente de la base de datos de GeoPuntos Arbolado o carga un paquete JSON exportado.</p>
 
   <div class="card">
-    <label class="t" for="file">1. Selecciona el archivo paquete JSON</label>
+    <label class="t">1. Origen de los datos</label>
+    <div class="row" style="margin-top:0">
+      <button id="loadDb" class="alt" type="button">Cargar desde la base de datos de la app</button>
+    </div>
+    <div class="msg" id="dbStatus"></div>
+    <label class="t" for="file" style="margin-top:16px">o selecciona un archivo paquete JSON</label>
     <input type="file" id="file" accept=".json,application/json">
-    <div class="msg" id="status">Ningún archivo JSON cargado.</div>
+    <div class="msg" id="status">Ningún dato cargado.</div>
   </div>
 
   <div class="card" id="step2" hidden>
@@ -537,9 +542,98 @@ function cargar(json, origen = 'del archivo JSON'){
 $('file').addEventListener('change',e=>{
   const f=e.target.files[0]; if(!f) return;
   const r=new FileReader();
-  r.onload=()=>{ try{ cargar(JSON.parse(r.result), `desde “${f.name}”`); }catch(err){ $('status').className='msg err'; $('status').textContent='JSON no válido: '+err.message; } };
+  r.onload=()=>{ try{ cargar(JSON.parse(r.result), `desde “${f.name}”`); origenActual='json'; }catch(err){ $('status').className='msg err'; $('status').textContent='JSON no válido: '+err.message; } };
   r.readAsText(f,'utf-8');
 });
+
+// ---------- Conexión con la base de datos de GeoPuntos Arbolado (IndexedDB) ----------
+// Solo lectura. Funciona si esta página y la app se abren desde el MISMO origen
+// (mismo dominio/protocolo/puerto): IndexedDB no se comparte entre orígenes distintos.
+const APP_DB = { name:'geopgps_arbolado_fichas_db', puntos:'puntos_arbolado', fichas:'fichas_arbolado' };
+let origenActual = null;   // 'bd' | 'json' | null
+
+async function abrirBdApp(){
+  if(!('indexedDB' in window)) throw new Error('IndexedDB no disponible en este navegador.');
+  // Si el navegador permite listar las bases, se comprueba antes y NO se llama a open()
+  // cuando no existe: así esta página nunca puede crear una base de datos.
+  if(typeof indexedDB.databases==='function'){
+    try{
+      const existentes=await indexedDB.databases();
+      if(!existentes.some(d=>d.name===APP_DB.name)) throw new Error('NO_BD');
+    }catch(e){ if(e.message==='NO_BD') throw e; /* si no se puede listar, se usa el método de respaldo */ }
+  }
+  return abrirBdExistente();
+}
+
+function abrirBdExistente(){
+  return new Promise((resolve,reject)=>{
+    let req, creada=false;
+    try{ req = indexedDB.open(APP_DB.name); }catch(e){ return reject(e); }
+    // Sin versión: abre la que exista y nunca la actualiza. Si la BD no existía,
+    // se cancela la creación para no dejar una base vacía que estorbe a la app.
+    req.onupgradeneeded = ev => { if(ev.oldVersion===0){ creada=true; ev.target.transaction.abort(); } };
+    req.onsuccess = () => {
+      const db=req.result;
+      db.onversionchange = () => db.close();   // no bloquear una actualización de la app
+      resolve(db);
+    };
+    req.onerror = () => reject(creada ? new Error('NO_BD') : (req.error||new Error('No se pudo abrir la base de datos.')));
+    req.onblocked = () => reject(new Error('La base de datos está bloqueada por otra pestaña.'));
+  });
+}
+
+function leerStore(db,nombre){
+  return new Promise((resolve,reject)=>{
+    if(!db.objectStoreNames.contains(nombre)) return resolve([]);
+    const r=db.transaction(nombre,'readonly').objectStore(nombre).getAll();
+    r.onsuccess=()=>resolve(Array.isArray(r.result)?r.result:[]);
+    r.onerror=()=>reject(r.error);
+  });
+}
+
+async function leerBdApp(){
+  const db=await abrirBdApp();
+  try{
+    const [points,fichas]=await Promise.all([leerStore(db,APP_DB.puntos),leerStore(db,APP_DB.fichas)]);
+    return {
+      app:'GeoPuntos Arbolado',
+      points:points.filter(p=>p && typeof p.lat==='number' && typeof p.lng==='number'),
+      fichas:fichas.filter(f=>f && f.puntoId)
+    };
+  } finally { db.close(); }
+}
+
+async function cargarDesdeBd(silencioso=false){
+  const btn=$('loadDb'), txtBtn=btn.textContent;
+  btn.disabled=true; btn.textContent='Leyendo…';
+  const puntoPrevio = lista[seleccionado]?.punto?.puntoId;
+  try{
+    const json=await leerBdApp();
+    if(!json.points.length){
+      $('status').className='msg';
+      $('status').textContent='La base de datos de la app está vacía. Guarda algún punto en la app o carga un JSON.';
+      return;
+    }
+    cargar(json,'desde la base de datos de la app');
+    origenActual='bd';
+    $('dbStatus').textContent='Última lectura: '+new Date().toLocaleTimeString('es-ES');
+    if(puntoPrevio){                      // conserva el punto elegido al refrescar
+      const i=lista.findIndex(x=>x.punto.puntoId===puntoPrevio);
+      if(i>=0) seleccionar(i);
+    }
+  }catch(e){
+    $('status').className = silencioso ? 'msg' : 'msg err';
+    $('status').textContent = e.message==='NO_BD'
+      ? 'No se encontró la base de datos de la app en este origen. Abre esta página desde la misma dirección web que la app, o carga un JSON.'
+      : 'No se pudo leer la base de datos: '+(e.message||e);
+  }finally{
+    btn.disabled=false; btn.textContent=txtBtn;
+  }
+}
+
+$('loadDb').addEventListener('click',()=>cargarDesdeBd(false));
+// al volver a esta pestaña, si los datos vienen de la app, se refrescan
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden && origenActual==='bd') cargarDesdeBd(true); });
 
 const q = $('q');
 q.addEventListener('input', () => {
@@ -1021,6 +1115,9 @@ async function lanzarPDF(btn, fn){
 
 $('gen').onclick = () => lanzarPDF($('gen'), x => generarPDF(x, $('omit').checked));
 $('genFicha').onclick = () => lanzarPDF($('genFicha'), x => generarPDFFicha(x));
+
+// Al abrir la página intenta leer la base de datos de la app (si no existe, sigue disponible el JSON)
+cargarDesdeBd(true);
 </script>
 </body>
 </html>
