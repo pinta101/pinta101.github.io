@@ -2306,8 +2306,11 @@
           version: 3,
           exportedAt: new Date().toISOString(),
           kml: buildKmlString(),
-          points,
-          fichas: Array.from(fichasCache.values())
+          points: points.map((p) => ({ ...p, alt: 0 })),
+          fichas: Array.from(fichasCache.values()).map((f) => ({
+            ...f,
+            coords: f && f.coords ? { ...f.coords, alt: 0 } : f.coords
+          }))
         };
       }
 
@@ -2978,7 +2981,7 @@
         return isEmptyIncomingValue(incoming) ? existing : incoming;
       }
 
-      const POINT_UPDATE_SKIP_KEYS = new Set(["id", "puntoId", "lat", "lng", "createdAt", "updatedAt"]);
+      const POINT_UPDATE_SKIP_KEYS = new Set(["id", "puntoId", "lat", "lng", "alt", "createdAt", "updatedAt"]);
 
       function buildPointUpdate(exPt, rawPt, exFicha, incFicha) {
         const ptPatch = {};
@@ -3700,8 +3703,7 @@
       function updateCoordsUi(lat, lng, alt) {
         const latFixed = Number(lat).toFixed(6);
         const lngFixed = Number(lng).toFixed(6);
-        const altPart = alt !== null && alt !== undefined ? ` · Alt: ${alt}m` : "";
-        document.getElementById("coordsText").textContent = `Lat: ${latFixed}, Lon: ${lngFixed}${altPart}`;
+        document.getElementById("coordsText").textContent = `Lat: ${latFixed}, Lon: ${lngFixed}`;
         document.getElementById("gmapsRouteLink").href = `https://maps.google.com/?q=${latFixed},${lngFixed}`;
       }
 
@@ -4112,7 +4114,7 @@ ${url}`;
         const pointPlacemarksXml = points
           .map((pt) => {
             ensurePointHasStableId(pt);
-            const coordStr = formatKmlCoordTuple(pt.lat, pt.lng, pt.alt ?? 0);
+            const coordStr = formatKmlCoordTuple(pt.lat, pt.lng, 0);
             if (!coordStr) return "";
             const descClean = String(pt.description || "").trim();
             const descXml = descClean
@@ -4163,8 +4165,11 @@ ${url}`;
           version: 3,
           exportedAt: new Date().toISOString(),
           kml: buildKmlString(),
-          points,
-          fichas: Array.from(fichasCache.values())
+          points: points.map((p) => ({ ...p, alt: 0 })),
+          fichas: Array.from(fichasCache.values()).map((f) => ({
+            ...f,
+            coords: f && f.coords ? { ...f.coords, alt: 0 } : f.coords
+          }))
         };
         downloadFile(
           `${dateTimeStamp()}-paquete_geopgps_arbolado.json`,
@@ -4184,6 +4189,15 @@ ${url}`;
           try {
             const raw = String(ev.target.result || "");
             const data = JSON.parse(raw);
+            // La altitud del JSON importado se ignora: siempre 0
+            if (data && Array.isArray(data.points)) {
+              data.points.forEach((p) => { if (p && typeof p === "object") p.alt = 0; });
+            }
+            if (data && Array.isArray(data.fichas)) {
+              data.fichas.forEach((f) => {
+                if (f && f.coords && typeof f.coords === "object") f.coords.alt = 0;
+              });
+            }
 
             const COORD_EPS = SAME_PLACE_EPS + 1e-12;
             const coordIndex = createCoordIndex(COORD_EPS);
@@ -4475,12 +4489,11 @@ ${url}`;
         if (parts.length < 2) return null;
         const lng = Number(parts[0]);
         const lat = Number(parts[1]);
-        const alt = parts[2] !== undefined ? Number(parts[2]) : null;
         if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
         return {
           lat: Number(lat.toFixed(7)),
           lng: Number(lng.toFixed(7)),
-          alt: alt !== null && !Number.isNaN(alt) ? Number(alt.toFixed(1)) : null
+          alt: 0 // la altitud del KML se ignora: siempre 0
         };
       }
 
