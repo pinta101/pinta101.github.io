@@ -1263,7 +1263,7 @@
 
               <div class="field-group">
                 <label class="field-label" for="f_codigoId">Código ID</label>
-                <input id="f_codigoId" class="input-control input-compact" type="text" placeholder="Ej. ARB-001" />
+                <input id="f_codigoId" class="input-control input-compact" type="text" placeholder="Se genera con el nombre" />
               </div>
 
               <div class="field-group">
@@ -3700,6 +3700,32 @@
         return `Punto ${nextNum} - ${hh}:${mm}`;
       }
 
+      /* ---------- Código ID automático a partir del nombre ---------- */
+      // Sin espacios, tildes ni caracteres raros (se conservan letras, números, "-" y "_")
+      function codigoFromName(name) {
+        return String(name || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^A-Za-z0-9_-]/g, "")
+          .replace(/-{2,}/g, "-")
+          .replace(/^[-_]+|[-_]+$/g, "");
+      }
+
+      let codigoIdManual = false; // true si el usuario escribe el Código ID a mano
+
+      function syncCodigoFromName() {
+        const nameVal = document.getElementById("pointNameInput").value.trim();
+        document.getElementById("f_codigoId").value = codigoFromName(nameVal) || activePuntoId || "";
+      }
+
+      document.getElementById("pointNameInput").addEventListener("input", () => {
+        codigoIdManual = false;
+        syncCodigoFromName();
+      });
+      document.getElementById("f_codigoId").addEventListener("input", () => {
+        codigoIdManual = true;
+      });
+
       function updateCoordsUi(lat, lng, alt) {
         const latFixed = Number(lat).toFixed(6);
         const lngFixed = Number(lng).toFixed(6);
@@ -3728,6 +3754,8 @@
           draftCoords.lat,
           draftCoords.lng
         );
+        codigoIdManual = false;
+        syncCodigoFromName();
         updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
         openSheet("pointSheet");
       }
@@ -3752,6 +3780,8 @@
           fichasCache.get(activePuntoId) ||
           createEmptyFicha(activePuntoId, draftCoords.lat, draftCoords.lng, draftCoords.alt);
         fillFichaInputs(existingFicha, draftCoords.lat, draftCoords.lng);
+        codigoIdManual = false;
+        syncCodigoFromName();
 
         updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
         openSheet("pointSheet");
@@ -3765,6 +3795,10 @@
         const descVal = document.getElementById("pointDescInput").value.trim();
         const puntoIdFinal = activePuntoId || getNextPuntoId();
         draftCoords.alt = 0; // se guarda siempre con altitud 0
+        const codigoInputEl = document.getElementById("f_codigoId");
+        if (!codigoIdManual || !codigoInputEl.value.trim()) {
+          codigoInputEl.value = codigoFromName(nameVal) || puntoIdFinal;
+        }
         const fichaObj = readFichaFromInputs(puntoIdFinal, draftCoords.lat, draftCoords.lng, draftCoords.alt);
 
         const codigoIdVal = fichaObj.identificacionUbicacion.codigoId;
