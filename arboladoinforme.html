@@ -50,6 +50,14 @@ dt{color:var(--mut)} dd{margin:0}
 .combo-list .opt .noficha{color:#c47f00;font-size:12px}
 .combo-list mark{background:var(--hl);color:inherit;border-radius:2px;padding:0 1px}
 .combo-list .empty{padding:12px;color:var(--mut);font-size:13px;text-align:center}
+
+/* --- Datos del firmante --- */
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fgrid .full{grid-column:1/-1}
+@media (max-width:560px){.fgrid{grid-template-columns:1fr}}
+.fgrid label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+.firma-prev{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.firma-prev img{max-height:70px;max-width:220px;background:#fff;border:1px dashed var(--bd);border-radius:6px;padding:4px;display:none}
 </style>
 </head>
 <body>
@@ -68,8 +76,29 @@ dt{color:var(--mut)} dd{margin:0}
     <div class="msg" id="status">Ningún dato cargado.</div>
   </div>
 
+  <div class="card" id="firmaCard">
+    <label class="t">2. Datos del firmante (opcional)</label>
+    <div class="fgrid">
+      <div><label for="fNombre">Nombre</label><input type="text" id="fNombre" autocomplete="off"></div>
+      <div><label for="fDenom">Denominación</label><input type="text" id="fDenom" placeholder="Ej.: Ingeniero Técnico Forestal" autocomplete="off"></div>
+      <div class="full">
+        <label for="fFirma">Firma (imagen)</label>
+        <div class="firma-prev">
+          <input type="file" id="fFirma" accept="image/*" style="flex:1;min-width:200px">
+          <img id="fFirmaImg" alt="Vista previa de la firma">
+          <button id="fFirmaDel" class="alt" type="button" hidden>Quitar firma</button>
+        </div>
+      </div>
+      <div class="full"><label for="fLugar">Lugar</label><input type="text" id="fLugar" autocomplete="off"></div>
+    </div>
+    <div class="row">
+      <button id="fBorrar" class="alt" type="button">Borrar todos los datos</button>
+    </div>
+    <div class="msg" id="firmaMsg">Se guardan en este navegador y se añaden al final de ambos PDF junto con la fecha de generación.</div>
+  </div>
+
   <div class="card" id="step2" hidden>
-    <label class="t" for="q">2. Elige el punto (escribe para buscar)</label>
+    <label class="t" for="q">3. Elige el punto (escribe para buscar)</label>
     <div class="combo" id="combo">
       <input type="text" id="q" placeholder="Buscar por nombre o ID…" autocomplete="off" spellcheck="false">
       <button class="clear" id="clear" type="button" title="Limpiar">✕</button>
@@ -512,6 +541,99 @@ $('clear').addEventListener('click', () => {
   $('q').focus();
 });
 
+
+// ---------- Datos del firmante (guardados en localStorage del navegador) ----------
+const FIRMANTE_KEY = 'geopuntos.informe.firmante.v1';
+let firmante = { nombre:'', denominacion:'', lugar:'', firma:'' };
+
+function guardarFirmante(){
+  try { localStorage.setItem(FIRMANTE_KEY, JSON.stringify(firmante)); }
+  catch(e){
+    $('firmaMsg').className = 'msg err';
+    $('firmaMsg').textContent = 'No se pudo guardar en este navegador (almacenamiento bloqueado o lleno). Los datos valdrán solo mientras no cierres la página.';
+  }
+}
+function pintarFirmante(){
+  $('fNombre').value = firmante.nombre;
+  $('fDenom').value  = firmante.denominacion;
+  $('fLugar').value  = firmante.lugar;
+  const img = $('fFirmaImg');
+  if (firmante.firma) { img.src = firmante.firma; img.style.display = 'block'; }
+  else { img.removeAttribute('src'); img.style.display = 'none'; }
+  $('fFirmaDel').hidden = !firmante.firma;
+}
+function cargarFirmante(){
+  try {
+    const raw = localStorage.getItem(FIRMANTE_KEY);
+    if (raw) firmante = Object.assign(firmante, JSON.parse(raw));
+  } catch(e){ /* sin almacenamiento: se empieza en blanco */ }
+  pintarFirmante();
+}
+$('fNombre').addEventListener('input', e => { firmante.nombre = e.target.value; guardarFirmante(); });
+$('fDenom').addEventListener('input',  e => { firmante.denominacion = e.target.value; guardarFirmante(); });
+$('fLugar').addEventListener('input',  e => { firmante.lugar = e.target.value; guardarFirmante(); });
+
+/** Reduce la imagen de la firma (máx. 700×300 px) y la guarda como PNG para no llenar el almacenamiento. */
+$('fFirma').addEventListener('change', e => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 700 / im.naturalWidth, 300 / im.naturalHeight);
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.naturalWidth * k));
+      c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      firmante.firma = c.toDataURL('image/png');
+      guardarFirmante(); pintarFirmante();
+      $('fFirma').value = '';
+    };
+    im.onerror = () => { $('firmaMsg').className = 'msg err'; $('firmaMsg').textContent = 'No se pudo leer la imagen de la firma.'; };
+    im.src = rd.result;
+  };
+  rd.readAsDataURL(file);
+});
+$('fFirmaDel').onclick = () => { firmante.firma = ''; guardarFirmante(); pintarFirmante(); };
+$('fBorrar').onclick = () => {
+  firmante = { nombre:'', denominacion:'', lugar:'', firma:'' };
+  try { localStorage.removeItem(FIRMANTE_KEY); } catch(e){}
+  pintarFirmante();
+  $('firmaMsg').className = 'msg';
+  $('firmaMsg').textContent = 'Datos borrados.';
+};
+cargarFirmante();
+
+/** Bloque final del PDF: Nombre, Denominación, Firma, Lugar y fecha de generación. Devuelve la nueva y. */
+async function dibujarFirma(doc, y, M){
+  const CX = doc.internal.pageSize.getWidth() / 2;   // centro horizontal de la página
+  const nombre = (firmante.nombre||'').trim(), denom = (firmante.denominacion||'').trim(), lugar = (firmante.lugar||'').trim();
+  if (!nombre && !denom && !lugar && !firmante.firma) return y;   // nada rellenado: no se dibuja nada
+
+  let info = null;
+  if (firmante.firma) { try { info = await precargarImagen(firmante.firma); } catch(e){ info = null; } }
+  let iw = 0, ih = 0;
+  if (info) { const r = Math.min(60 / info.w, 25 / info.h); iw = info.w * r; ih = info.h * r; }
+
+  const denomLn = denom ? doc.splitTextToSize(limpia(denom), 100) : [];
+  const alto = 6 + (nombre ? 6 : 0) + denomLn.length * 5 + (info ? ih + 4 : 0) + 8;
+  if (y + alto > 280) { doc.addPage(); y = 18; } else { y += 8; }
+
+  doc.setTextColor(0);
+  if (nombre) { doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.text(limpia(nombre), CX, y, {align:'center'}); y += 6; }
+  if (denomLn.length) {
+    doc.setFont('helvetica','normal'); doc.setFontSize(10);
+    denomLn.forEach(l => { doc.text(l, CX, y, {align:'center'}); y += 5; });
+  }
+  if (info) { y += 1; doc.addImage(info.dataUrl, info.format, CX - iw / 2, y, iw, ih); y += ih + 4; }
+
+  const fecha = new Date().toLocaleDateString('es-ES', { day:'numeric', month:'long', year:'numeric' });
+  doc.setFont('helvetica','normal'); doc.setFontSize(10);
+  doc.text(limpia(lugar ? `${lugar}, ${fecha}` : fecha), CX, y, {align:'center'});
+  return y + 6;
+}
+
 // ---------- PDF ----------
 const limpia = s => String(s).replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2013\u2014]/g,'-').replace(/\u2026/g,'...').replace(/[^\x00-\xFF]/g,'?');
 
@@ -648,6 +770,8 @@ async function generarPDF(x, omitir){
       doc.splitTextToSize(limpia(f.fotosNotas),maxW-4).forEach(l=>{ if(y>280) nueva(); doc.text(l,M+2,y); y+=4.6; });
     }
   }
+
+  y = await dibujarFirma(doc, y, M);
 
   const n=doc.getNumberOfPages();
   for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(130);
@@ -925,6 +1049,9 @@ async function generarPDFFicha(x){
   item('Próxima Revisión:',[{c:pr[0],w:8},{t:'/ '},{c:pr[1],w:8},{t:'/ '},{c:pr[2],w:12}]);
   item('Observaciones / Especificaciones:',[]);
   lineas(M+7,dic.observacionesEspecificaciones,4);
+
+  // =============== FIRMA ===============
+  y = await dibujarFirma(doc, y, M);
 
   // =============== PIE DE PÁGINA ===============
   const n=doc.getNumberOfPages();
