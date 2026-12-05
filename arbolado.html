@@ -3067,6 +3067,8 @@
       let lastRealGps = null;    // última lectura real del GPS
       let manualMode = false;
       let followUser = true;
+      let followCenteredOnce = false;      // ¿ya se centró el mapa con el primer fix GPS?
+      const FOLLOW_DEADZONE = 0.25;        // margen (25 % por lado): el mapa solo se mueve al salir de la zona central
       let activeEditingId = null;
       let activePuntoId = null;
       let draftCoords = null;
@@ -3478,7 +3480,17 @@
         updateGpsPill(fix.accuracy, fix.alt);
         if (followUser && !isMovingDraftPoint) {
           if (relayout) refreshMapLayout();
-          map.setView(latLng, Math.max(map.getZoom(), zoomMin), { animate: false });
+          /* Solo se recentra el mapa si: es el primer fix, es una lectura fresca pedida por el usuario,
+             el zoom es menor al mínimo, o el punto azul se ha acercado al borde de la pantalla.
+             Mientras esté en la zona central, se mueve solo el punto azul (como en iOS). */
+          const size = map.getSize();
+          const px = map.latLngToContainerPoint(latLng);
+          const mx = size.x * FOLLOW_DEADZONE, my = size.y * FOLLOW_DEADZONE;
+          const fueraZonaCentral = px.x < mx || px.x > size.x - mx || px.y < my || px.y > size.y - my;
+          if (!followCenteredOnce || relayout || map.getZoom() < zoomMin || fueraZonaCentral) {
+            map.setView(latLng, Math.max(map.getZoom(), zoomMin), { animate: false });
+            followCenteredOnce = true;
+          }
         }
       }
 
