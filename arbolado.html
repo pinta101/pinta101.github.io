@@ -3423,8 +3423,7 @@
         if (acc <= 15) gpsDot.classList.add("good");
         else if (acc <= 40) gpsDot.classList.add("fair");
         else gpsDot.classList.add("poor");
-        const altStr = alt !== null && alt !== undefined ? ` · Alt ${alt}m` : "";
-        gpsText.textContent = `GPS ±${acc}m${altStr}`;
+        gpsText.textContent = `GPS ±${acc}m`;
       }
 
       function showRealGps(fix, zoomMin, relayout) {
