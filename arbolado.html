@@ -1864,6 +1864,10 @@
           <span data-icon="alert" data-size="18"></span>
           <span>Borrar todos los puntos</span>
         </button>
+        <button id="exportGpkgBtn" class="data-card-btn wide-card" type="button" style="flex-direction:row; justify-content:center;">
+          <span class="data-card-icon" data-icon="globe" data-size="20"></span>
+          <span id="exportGpkgLabel">Exportar GeoPackage (QGIS)</span>
+        </button>
       </div>
 
       <div id="confirmClearBox" style="display:none; background:#fef2f2; border:1px solid #fecaca; border-radius:14px; padding:14px; flex-direction:column; gap:10px;">
@@ -4193,6 +4197,244 @@ ${url}`;
   </Document>
 </kml>`;
       }
+
+      /* ---------- Exportar GeoPackage (QGIS) ---------- */
+      const SQLJS_BASE = "https://unpkg.com/sql.js@1.13.0/dist/";
+      let sqlJsPromise = null;
+
+      // SQLite (WebAssembly) se descarga solo la primera vez que se exporta
+      function loadSqlJs() {
+        if (sqlJsPromise) return sqlJsPromise;
+        const init = () => window.initSqlJs({ locateFile: (f) => SQLJS_BASE + f });
+        sqlJsPromise = new Promise((resolve, reject) => {
+          if (window.initSqlJs) {
+            init().then(resolve, reject);
+            return;
+          }
+          const s = document.createElement("script");
+          s.src = SQLJS_BASE + "sql-wasm.js";
+          s.async = true;
+          s.crossOrigin = "anonymous";
+          s.onload = () => init().then(resolve, reject);
+          s.onerror = () => reject(new Error("No se pudo cargar SQLite"));
+          document.head.appendChild(s);
+        });
+        sqlJsPromise.catch(() => {
+          sqlJsPromise = null;
+        });
+        return sqlJsPromise;
+      }
+
+      function gpkgSnake(key) {
+        return String(key)
+          .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+          .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
+          .toLowerCase()
+          .replace(/[^a-z0-9_]/g, "_");
+      }
+
+      function gpkgDataUrlToBytes(dataUrl) {
+        const m = /^data:[^;,]*(;base64)?,/i.exec(String(dataUrl || ""));
+        if (!m) return null;
+        const payload = String(dataUrl).slice(m[0].length);
+        try {
+          if (m[1]) {
+            const bin = atob(payload);
+            const out = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+            return out;
+          }
+          return new TextEncoder().encode(decodeURIComponent(payload));
+        } catch {
+          return null;
+        }
+      }
+
+      // Cabecera GeoPackage (GP, versión 0, little-endian, EPSG:4326) + WKB Point
+      function gpkgPointBlob(lng, lat) {
+        const buf = new ArrayBuffer(8 + 21);
+        const dv = new DataView(buf);
+        dv.setUint8(0, 0x47);
+        dv.setUint8(1, 0x50);
+        dv.setUint8(2, 0);
+        dv.setUint8(3, 0x01);
+        dv.setInt32(4, 4326, true);
+        dv.setUint8(8, 0x01);
+        dv.setUint32(9, 1, true);
+        dv.setFloat64(13, lng, true);
+        dv.setFloat64(21, lat, true);
+        return new Uint8Array(buf);
+      }
+
+      function gpkgScalar(v) {
+        if (v === undefined || v === null) return null;
+        if (Array.isArray(v)) return v.every((x) => x === null || typeof x !== "object") ? v.join("; ") : JSON.stringify(v);
+        if (typeof v === "object") return JSON.stringify(v);
+        if (typeof v === "boolean") return v ? "true" : "false";
+        return v;
+      }
+
+      function buildGeoPackageBytes(SQL) {
+        const used = new Set();
+        const colName = (base) => {
+          let n = gpkgSnake(base) || "campo";
+          while (used.has(n.toLowerCase())) n += "_2";
+          used.add(n.toLowerCase());
+          return n;
+        };
+
+        // Columnas fijas del punto
+        const cols = [];
+        const add = (name, type, get) => cols.push({ name: colName(name), type, get });
+        add("punto_id", "TEXT", (c) => c.pt.puntoId);
+        add("nombre", "TEXT", (c) => c.pt.name || "");
+        add("descripcion", "TEXT", (c) => c.pt.description || "");
+        add("categoria", "TEXT", (c) => (c.cat ? c.cat.label : c.pt.color || ""));
+        add("color", "TEXT", (c) => c.pt.color || "");
+        add("color_hex", "TEXT", (c) => (c.cat ? c.cat.color : ""));
+        add("lat", "REAL", (c) => c.lat);
+        add("lng", "REAL", (c) => c.lng);
+        add("alt", "REAL", () => 0);
+        add("creado", "TEXT", (c) => c.pt.createdAt || null);
+        add("modificado", "TEXT", (c) => c.pt.updatedAt || null);
+
+        // Columnas de la ficha: esquema vigente + cualquier campo extra que traigan las fichas
+        const template = createEmptyFicha("", null, null, null);
+        const schema = []; // { block, key }
+        const seen = new Set();
+        const pushKey = (block, key) => {
+          const id = block + "\u0000" + key;
+          if (!seen.has(id)) {
+            seen.add(id);
+            schema.push({ block, key });
+          }
+        };
+        const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+        const SKIP_TOP = new Set(["puntoId", "coords"]);
+        const scan = (f) => {
+          Object.keys(f || {}).forEach((k) => {
+            if (SKIP_TOP.has(k)) return;
+            if (isObj(f[k])) Object.keys(f[k]).forEach((kk) => pushKey(k, kk));
+            else pushKey("", k);
+          });
+        };
+        scan(template);
+        fichasCache.forEach((f) => scan(f));
+
+        const TOP_NAMES = { updatedAt: "ficha_actualizada", schemaVersion: "ficha_version" };
+        schema.forEach(({ block, key }) => {
+          const base = block ? key : TOP_NAMES[key] || key;
+          const get = (c) => {
+            if (!c.ficha) return null;
+            const src = block ? c.ficha[block] : c.ficha;
+            return gpkgScalar(src ? src[key] : undefined);
+          };
+          add(base, "TEXT", get);
+          if (/DataUrl$/.test(key)) {
+            add(base.replace(/(_?data_?url)$/i, "") + "_imagen", "BLOB", (c) => {
+              const v = get(c);
+              return typeof v === "string" && v ? gpkgDataUrlToBytes(v) : null;
+            });
+          }
+        });
+
+        const db = new SQL.Database();
+        db.run("PRAGMA application_id = 1196444487;");
+        db.run("PRAGMA user_version = 10200;");
+        db.run(`
+          CREATE TABLE gpkg_spatial_ref_sys (
+            srs_name TEXT NOT NULL, srs_id INTEGER PRIMARY KEY, organization TEXT NOT NULL,
+            organization_coordsys_id INTEGER NOT NULL, definition TEXT NOT NULL, description TEXT);
+          CREATE TABLE gpkg_contents (
+            table_name TEXT NOT NULL PRIMARY KEY, data_type TEXT NOT NULL, identifier TEXT UNIQUE,
+            description TEXT DEFAULT '',
+            last_change DATETIME NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            min_x DOUBLE, min_y DOUBLE, max_x DOUBLE, max_y DOUBLE, srs_id INTEGER,
+            CONSTRAINT fk_gc_r_srs_id FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys(srs_id));
+          CREATE TABLE gpkg_geometry_columns (
+            table_name TEXT NOT NULL, column_name TEXT NOT NULL, geometry_type_name TEXT NOT NULL,
+            srs_id INTEGER NOT NULL, z TINYINT NOT NULL, m TINYINT NOT NULL,
+            CONSTRAINT pk_geom_cols PRIMARY KEY (table_name, column_name),
+            CONSTRAINT uk_gc_table_name UNIQUE (table_name),
+            CONSTRAINT fk_gc_tn FOREIGN KEY (table_name) REFERENCES gpkg_contents(table_name),
+            CONSTRAINT fk_gc_srs FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys (srs_id));
+        `);
+        const ins = db.prepare("INSERT INTO gpkg_spatial_ref_sys VALUES (?,?,?,?,?,?)");
+        ins.run(["Undefined Cartesian SRS", -1, "NONE", -1, "undefined", "undefined Cartesian coordinate reference system"]);
+        ins.run(["Undefined geographic SRS", 0, "NONE", 0, "undefined", "undefined geographic coordinate reference system"]);
+        ins.run([
+          "WGS 84 geodetic", 4326, "EPSG", 4326,
+          'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563,AUTHORITY["EPSG","7030"]],AUTHORITY["EPSG","6326"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AUTHORITY["EPSG","4326"]]',
+          "longitude/latitude coordinates in decimal degrees on the WGS 84 spheroid"
+        ]);
+        ins.free();
+
+        const TABLE = "puntos_arbolado";
+        const colDefs = cols.map((c) => `"${c.name}" ${c.type}`).join(", ");
+        db.run(`CREATE TABLE "${TABLE}" (fid INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, geom POINT, ${colDefs});`);
+
+        const stmt = db.prepare(
+          `INSERT INTO "${TABLE}" (geom, ${cols.map((c) => `"${c.name}"`).join(", ")}) VALUES (${new Array(cols.length + 1).fill("?").join(",")})`
+        );
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, n = 0;
+        db.run("BEGIN");
+        points.forEach((pt) => {
+          const lat = Number(pt.lat);
+          const lng = Number(pt.lng);
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+          ensurePointHasStableId(pt);
+          const ctx = {
+            pt, lat, lng,
+            cat: CATEGORIES.find((x) => x.id === pt.color) || null,
+            ficha: fichasCache.get(pt.puntoId) || null
+          };
+          stmt.run([gpkgPointBlob(lng, lat), ...cols.map((c) => c.get(ctx))]);
+          minX = Math.min(minX, lng); maxX = Math.max(maxX, lng);
+          minY = Math.min(minY, lat); maxY = Math.max(maxY, lat);
+          n++;
+        });
+        db.run("COMMIT");
+        stmt.free();
+
+        db.run(
+          "INSERT INTO gpkg_contents (table_name, data_type, identifier, description, min_x, min_y, max_x, max_y, srs_id) VALUES (?,?,?,?,?,?,?,?,?)",
+          [TABLE, "features", TABLE, "GeoPuntos Arbolado", n ? minX : null, n ? minY : null, n ? maxX : null, n ? maxY : null, 4326]
+        );
+        db.run("INSERT INTO gpkg_geometry_columns VALUES (?,?,?,?,?,?)", [TABLE, "geom", "POINT", 4326, 0, 0]);
+
+        const bytes = db.export();
+        db.close();
+        return bytes;
+      }
+
+      document.getElementById("exportGpkgBtn").addEventListener("click", async () => {
+        const btn = document.getElementById("exportGpkgBtn");
+        const label = document.getElementById("exportGpkgLabel");
+        if (btn.disabled) return;
+        if (!points.length) {
+          showToast("No hay datos para exportar");
+          return;
+        }
+        const originalText = label.textContent;
+        btn.disabled = true;
+        label.textContent = "Generando GeoPackage…";
+        try {
+          const SQL = await loadSqlJs();
+          await new Promise((r) => setTimeout(r, 30)); // deja repintar el botón
+          const bytes = buildGeoPackageBytes(SQL);
+          downloadFile(
+            `${dateTimeStamp()}-puntos_arbolado.gpkg`,
+            new Blob([bytes], { type: "application/geopackage+sqlite3" })
+          );
+          showToast("GeoPackage exportado", "globe");
+        } catch (err) {
+          console.error(err);
+          showToast("No se pudo generar el GeoPackage. La primera vez hace falta conexión para cargar SQLite.");
+        } finally {
+          btn.disabled = false;
+          label.textContent = originalText;
+        }
+      });
 
       document.getElementById("exportKmlBtn").addEventListener("click", () => {
         if (!points.length) {
