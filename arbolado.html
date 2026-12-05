@@ -2024,7 +2024,7 @@
         const todayIso = new Date().toISOString().slice(0, 10);
         const coordsStr =
           typeof lat === "number" && typeof lng === "number"
-            ? `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}`
+            ? `${Number(lat).toFixed(7)}, ${Number(lng).toFixed(7)}`
             : "";
         return {
           schemaVersion: 3,
@@ -2107,6 +2107,16 @@
         };
       }
 
+      /* Coordenadas: 7 decimales en todas partes (~1 cm). Si el texto es un par "lat, lon"
+         que coincide con las coordenadas reales, se muestra con 7 decimales. */
+      function normalizeCoordText(text, lat, lng) {
+        const t = String(text || "").trim();
+        const m = t.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+        if (!m || typeof lat !== "number" || typeof lng !== "number") return text || "";
+        if (Math.abs(Number(m[1]) - lat) > 6e-7 || Math.abs(Number(m[2]) - lng) > 6e-7) return text;
+        return `${lat.toFixed(7)}, ${lng.toFixed(7)}`;
+      }
+
       function migrateFichaToV3(raw, fallbackPuntoId = "", fallbackLat = null, fallbackLng = null, fallbackAlt = null) {
         const base = createEmptyFicha(
           (raw && raw.puntoId) || fallbackPuntoId,
@@ -2134,7 +2144,7 @@
 
         const defaultCoordText =
           typeof base.coords.lat === "number" && typeof base.coords.lng === "number"
-            ? `${Number(base.coords.lat).toFixed(6)}, ${Number(base.coords.lng).toFixed(6)}`
+            ? `${Number(base.coords.lat).toFixed(7)}, ${Number(base.coords.lng).toFixed(7)}`
             : "";
 
         return {
@@ -2306,10 +2316,16 @@
           exportedAt: new Date().toISOString(),
           kml: buildKmlString(),
           points: points.map((p) => ({ ...p, alt: 0 })),
-          fichas: Array.from(fichasCache.values()).map((f) => ({
-            ...f,
-            coords: f && f.coords ? { ...f.coords, alt: 0 } : f.coords
-          }))
+          fichas: Array.from(fichasCache.values()).map((f) => {
+            const g = { ...f, coords: f && f.coords ? { ...f.coords, alt: 0 } : f.coords };
+            if (g.identificacionUbicacion && g.coords) {
+              g.identificacionUbicacion = {
+                ...g.identificacionUbicacion,
+                coordenadasGps: normalizeCoordText(g.identificacionUbicacion.coordenadasGps, g.coords.lat, g.coords.lng)
+              };
+            }
+            return g;
+          })
         };
       }
 
@@ -2486,9 +2502,9 @@
         document.getElementById("f_codigoId").value = idUb.codigoId || f.puntoId || "";
         const coordFallback =
           typeof fallbackLat === "number" && typeof fallbackLng === "number"
-            ? `${Number(fallbackLat).toFixed(6)}, ${Number(fallbackLng).toFixed(6)}`
+            ? `${Number(fallbackLat).toFixed(7)}, ${Number(fallbackLng).toFixed(7)}`
             : "";
-        document.getElementById("f_coordenadasGps").value = idUb.coordenadasGps || coordFallback;
+        document.getElementById("f_coordenadasGps").value = normalizeCoordText(idUb.coordenadasGps || coordFallback, fallbackLat, fallbackLng);
         document.getElementById("f_especie").value = idUb.especie || "";
         document.getElementById("f_edadCronologica").value = idUb.edadCronologica || "";
         document.getElementById("f_faseONivel").value = idUb.faseONivel || "";
@@ -2560,7 +2576,7 @@
         const coordsInputVal = document.getElementById("f_coordenadasGps").value.trim();
         const defaultCoordsVal =
           typeof lat === "number" && typeof lng === "number"
-            ? `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}`
+            ? `${Number(lat).toFixed(7)}, ${Number(lng).toFixed(7)}`
             : "";
 
         return {
@@ -3224,10 +3240,10 @@
         updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
         const gpsField = document.getElementById("f_coordenadasGps");
         if (gpsField) {
-          gpsField.value = `${draftCoords.lat.toFixed(6)}, ${draftCoords.lng.toFixed(6)}`;
+          gpsField.value = `${draftCoords.lat.toFixed(7)}, ${draftCoords.lng.toFixed(7)}`;
         }
         if (movingCoordsPreview) {
-          movingCoordsPreview.textContent = `Lat: ${draftCoords.lat.toFixed(6)}, Lon: ${draftCoords.lng.toFixed(6)}`;
+          movingCoordsPreview.textContent = `Lat: ${draftCoords.lat.toFixed(7)}, Lon: ${draftCoords.lng.toFixed(7)}`;
         }
         if (tempPreviewMarker) {
           tempPreviewMarker.setLatLng([draftCoords.lat, draftCoords.lng]);
@@ -3246,7 +3262,7 @@
 
         pointSheet.classList.add("picking-mode");
         backdrop.classList.add("picking-mode");
-        movingCoordsPreview.textContent = `Lat: ${draftCoords.lat.toFixed(6)}, Lon: ${draftCoords.lng.toFixed(6)}`;
+        movingCoordsPreview.textContent = `Lat: ${draftCoords.lat.toFixed(7)}, Lon: ${draftCoords.lng.toFixed(7)}`;
 
         if (activeEditingId && leafletMarkers.has(activeEditingId)) {
           markerCluster.removeLayer(leafletMarkers.get(activeEditingId));
@@ -3287,7 +3303,7 @@
           updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
           const gpsField = document.getElementById("f_coordenadasGps");
           if (gpsField) {
-            gpsField.value = `${draftCoords.lat.toFixed(6)}, ${draftCoords.lng.toFixed(6)}`;
+            gpsField.value = `${draftCoords.lat.toFixed(7)}, ${draftCoords.lng.toFixed(7)}`;
           }
         }
         moveSnapshotCoords = null;
@@ -3415,7 +3431,7 @@
       const gpsCoords = document.getElementById("gpsCoords");
       function updateCoordsPill() {
         gpsCoords.textContent = currentUserPos
-          ? `${currentUserPos.lat.toFixed(6)}, ${currentUserPos.lng.toFixed(6)}`
+          ? `${currentUserPos.lat.toFixed(7)}, ${currentUserPos.lng.toFixed(7)}`
           : "Sin posición todavía";
       }
 
@@ -3726,8 +3742,8 @@
       });
 
       function updateCoordsUi(lat, lng, alt) {
-        const latFixed = Number(lat).toFixed(6);
-        const lngFixed = Number(lng).toFixed(6);
+        const latFixed = Number(lat).toFixed(7);
+        const lngFixed = Number(lng).toFixed(7);
         document.getElementById("coordsText").textContent = `Lat: ${latFixed}, Lon: ${lngFixed}`;
         document.getElementById("gmapsRouteLink").href = `https://maps.google.com/?q=${latFixed},${lngFixed}`;
       }
@@ -4199,10 +4215,16 @@ ${url}`;
           exportedAt: new Date().toISOString(),
           kml: buildKmlString(),
           points: points.map((p) => ({ ...p, alt: 0 })),
-          fichas: Array.from(fichasCache.values()).map((f) => ({
-            ...f,
-            coords: f && f.coords ? { ...f.coords, alt: 0 } : f.coords
-          }))
+          fichas: Array.from(fichasCache.values()).map((f) => {
+            const g = { ...f, coords: f && f.coords ? { ...f.coords, alt: 0 } : f.coords };
+            if (g.identificacionUbicacion && g.coords) {
+              g.identificacionUbicacion = {
+                ...g.identificacionUbicacion,
+                coordenadasGps: normalizeCoordText(g.identificacionUbicacion.coordenadasGps, g.coords.lat, g.coords.lng)
+              };
+            }
+            return g;
+          })
         };
         downloadFile(
           `${dateTimeStamp()}-paquete_geopgps_arbolado.json`,

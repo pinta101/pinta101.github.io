@@ -177,6 +177,16 @@ const CAMPOS_NOMBRE_FOTO = new Set(['fotografiaEjemplarNombre']);
 const camel = k => CAMPOS[k] || SECCIONES[k] || k.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase());
 const isObj = v => v && typeof v==='object' && !Array.isArray(v);
 const vacio = v => v==null || (Array.isArray(v)&&v.length===0) || String(v).trim()==='';
+/* Coordenadas siempre con 7 decimales (~1 cm) */
+const fc7 = n => (typeof n === 'number' && isFinite(n)) ? n.toFixed(7) : String(n);
+const coordTxt = (txt, lat, lng) => {
+  const t = String(txt || '').trim();
+  const m = t.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+  if (!m) return txt || '';
+  if (typeof lat !== 'number' || typeof lng !== 'number') return txt;
+  if (Math.abs(Number(m[1]) - lat) > 6e-7 || Math.abs(Number(m[2]) - lng) > 6e-7) return txt;
+  return fc7(lat) + ', ' + fc7(lng);
+};
 const fechaES = s => { if(!s) return ''; const d=new Date(s); if(isNaN(d)) return s;
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.split('-').reverse().join('/') : d.toLocaleDateString('es-ES'); };
 
@@ -322,7 +332,7 @@ function info(){
     tot++; if(!vacio(v)) lleno++;
   }
   $('info').innerHTML = `<dt>ID</dt><dd>${esc(p.puntoId)}</dd>
-    <dt>Coordenadas</dt><dd>${p.lat}, ${p.lng}</dd>
+    <dt>Coordenadas</dt><dd>${fc7(p.lat)}, ${fc7(p.lng)}</dd>
     <dt>Fecha de revisión</dt><dd>${f?esc(fechaES(f.fechaRevision)||'—'):'—'}</dd>
     <dt>Campos rellenos</dt><dd>${f?`${lleno} de ${tot}`:'Sin ficha'}</dd>`;
 }
@@ -514,6 +524,42 @@ function nombreArchivoPDF(p) {
   return `${base}-${fechaStr}.pdf`;
 }
 
+function dibujarCabeceraResumen(doc, p, f, W, M, maxW, VX, _color){
+  const grisEncabezado = [95, 102, 99]; // Gris oscuro/neutro con buen contraste para texto blanco
+
+  doc.setFont('helvetica','bold'); doc.setFontSize(19);
+  const titLines = doc.splitTextToSize(limpia(p.name||p.puntoId), maxW);
+  const titH = titLines.length * 7.2;
+  const headerH = Math.max(34, 15 + titH + 14);
+
+  doc.setFillColor(...grisEncabezado); doc.rect(0,0,W,headerH,'F');
+  doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(19);
+  titLines.forEach((l, i) => doc.text(l, M, 15 + i * 7.2));
+
+  const subY = 15 + titH + 1.5;
+  doc.setFont('helvetica','normal'); doc.setFontSize(9.5);
+  doc.text(limpia(`Ficha de arbolado  |  ${(datos && datos.app) || 'GeoPuntos Arbolado'}`), M, subY);
+  doc.text('Generado el ' + new Date().toLocaleDateString('es-ES'), M, subY + 5.5);
+
+  let y = headerH + 10;
+  const url = `https://www.google.com/maps?q=${p.lat},${p.lng}`;
+  const tieneAlt = p.alt != null && Number(p.alt) !== 0;
+  const meta = [
+    ['ID del punto', p.puntoId],
+    ['Coordenadas (lat, lng)', `${fc7(p.lat)}, ${fc7(p.lng)}` + (tieneAlt ? `  |  Alt. ${p.alt} m` : '')],
+    ['Fecha de revisión', f && f.fechaRevision ? fechaES(f.fechaRevision) : '—'],
+    ['Punto creado', p.createdAt ? new Date(p.createdAt).toLocaleString('es-ES') : '—'],
+    ['Última modificación', (f && f.updatedAt) || p.updatedAt ? new Date((f && f.updatedAt) || p.updatedAt).toLocaleString('es-ES') : '—']
+  ];
+  doc.setFillColor(238,244,240); doc.roundedRect(M, y-5, maxW, meta.length*6+9, 2, 2, 'F');
+  meta.forEach(([k,v])=>{
+    doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.setTextColor(60,75,68); doc.text(limpia(k), M+3, y);
+    doc.setFont('helvetica','normal'); doc.setTextColor(25,35,30); doc.text(limpia(String(v||'—')), VX, y); y += 6;
+  });
+  doc.setFontSize(9); doc.setTextColor(30,90,190); doc.textWithLink('Abrir ubicacion en Google Maps', M+3, y, {url});
+  return y + 11;
+}
+
 function dibujarFoto(doc, foto, nombreArchivo, M, maxW, y, verde, nueva){
   if (!foto) return y;
   const MAX_W = 120, MAX_H = 90;
@@ -551,29 +597,7 @@ async function generarPDF(x, omitir){
   const nueva=()=>{doc.addPage();y=18;};
 
   const fotos = await precargarFotosFicha(f);
-
-  doc.setFillColor(...verde); doc.rect(0,0,W,34,'F');
-  doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(19);
-  doc.text(limpia(p.name||p.puntoId),M,16);
-  doc.setFont('helvetica','normal'); doc.setFontSize(9.5);
-  doc.text(limpia(`Ficha de arbolado  |  ${datos.app||''}`),M,24);
-  doc.text('Generado el '+new Date().toLocaleDateString('es-ES'),M,29.5);
-  y=44;
-
-  const url=`https://www.google.com/maps?q=${p.lat},${p.lng}`;
-  const meta=[
-    ['ID del punto',p.puntoId],
-    ['Coordenadas (lat, lng)',`${p.lat}, ${p.lng}`+(p.alt!=null?`  |  Alt. ${p.alt} m`:'')],
-    ['Fecha de revisión',f?fechaES(f.fechaRevision):'—'],
-    ['Punto creado',p.createdAt?new Date(p.createdAt).toLocaleString('es-ES'):'—'],
-    ['Última modificación',(f&&f.updatedAt)||p.updatedAt?new Date((f&&f.updatedAt)||p.updatedAt).toLocaleString('es-ES'):'—']
-  ];
-  doc.setFillColor(238,244,240); doc.roundedRect(M,y-5,maxW,meta.length*6+9,2,2,'F');
-  meta.forEach(([k,v])=>{
-    doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.setTextColor(60,75,68); doc.text(limpia(k),M+3,y);
-    doc.setFont('helvetica','normal'); doc.setTextColor(25,35,30); doc.text(limpia(String(v||'—')),VX,y); y+=6;
-  });
-  doc.setFontSize(9); doc.setTextColor(30,90,190); doc.textWithLink('Abrir ubicacion en Google Maps',M+3,y,{url}); y+=11;
+  y = dibujarCabeceraResumen(doc, p, f, W, M, maxW, VX, verde);
 
   if(!f){
     doc.setFont('helvetica','italic'); doc.setFontSize(11); doc.setTextColor(120);
@@ -636,7 +660,8 @@ async function generarPDF(x, omitir){
 async function generarPDFFicha(x){
   const {jsPDF}=window.jspdf, doc=new jsPDF({unit:'mm',format:'a4'});
   const p=x.punto, f=x.ficha||{};
-  const W=210, M=16, R=W-M, LH=6, FS=9.5, BOX=3.2, BOTTOM=280;
+  const W=210, M=16, R=W-M, maxW=W-2*M, LW=58, VX=M+LW+2, LH=6, FS=9.5, BOX=3.2, BOTTOM=280;
+  const verde=[26,122,74];
   const id=f.identificacionUbicacion||{}, fis=f.caracteristicasFisicasEstado||{}, dba=f.desordenesBioticosAbioticos||{},
         bio=f.biomecanicaEstatica||{}, dia=f.evaluacionDianas||{}, traq=f.valoracionTraq||{},
         alarp=f.valoracionAlarp||{}, dic=f.dictamenActuacion||{};
@@ -645,7 +670,7 @@ async function generarPDFFicha(x){
 
   const INK=[20,60,140];      // color de lo rellenado
   const GRIS=[120,120,120];
-  let y=18;
+  let y = dibujarCabeceraResumen(doc, p, x.ficha, W, M, maxW, VX, verde);
   const nueva=()=>{ doc.addPage(); y=18; };
   const asegurar=h=>{ if(y+h>BOTTOM) nueva(); };
   const txt=s=>limpia(s==null?'':String(s));
@@ -787,7 +812,7 @@ async function generarPDFFicha(x){
   const fi=partesFecha(id.fechaInspeccion);
   flow(M,[{t:'Fecha de inspección: ',b:true},{c:fi[0],w:8},{t:'/ '},{c:fi[1],w:8},{t:'/ '},{c:fi[2],w:12},
           {t:'  |  Código ID: ',b:true},{c:id.codigoId||p.puntoId,w:'rest'}],LX);
-  flow(M,[{t:'Coordenadas GPS: ',b:true},{c:id.coordenadasGps||`${p.lat}, ${p.lng}`,w:'rest'}],LX);
+  flow(M,[{t:'Coordenadas GPS: ',b:true},{c:coordTxt(id.coordenadasGps,p.lat,p.lng)||`${fc7(p.lat)}, ${fc7(p.lng)}`,w:'rest'}],LX);
   flow(M,[{t:'Especie (Nombre científico / común): ',b:true},{c:id.especie,w:'rest'}],LX);
   flow(M,[{t:'Edad cronológica: ',b:true},...O(['Joven','Adulto','Maduro','Añoso'],id.edadCronologica)],LX);
   flow(M,[{t:'Fase o Nivel ',b:true},...O(['1','2'],id.faseONivel)],LX);
