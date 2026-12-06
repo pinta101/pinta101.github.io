@@ -274,6 +274,20 @@
       transform: scale(0.93);
     }
 
+    /* Pantalla siempre encendida: a la derecha, a media altura entre el botón de los 3 puntos (arriba) y el de capas (abajo).
+       La posición exacta se recalcula en JS (positionWakeFab); esta fórmula es solo el valor inicial. */
+    .wake-fab {
+      position: fixed;
+      right: calc(14px + var(--safe-right));
+      top: calc((100% + 56px + var(--safe-top) - 268px - var(--safe-bottom)) / 2 - 24px);
+      z-index: 500;
+      opacity: 0.45; /* atenuado = desactivado */
+    }
+
+    .wake-fab.active {
+      opacity: 1; /* encendido = activado */
+    }
+
     .db-floating-badge {
       position: fixed;
       left: calc(14px + var(--safe-left));
@@ -857,6 +871,51 @@
       transform: translateX(-50%) translateY(0);
     }
 
+    /* Aviso con botón "Deshacer" tras borrar un punto */
+    .undo-toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(24px + var(--safe-bottom));
+      transform: translateX(-50%) translateY(16px);
+      background: rgba(15, 23, 42, 0.96);
+      color: #fff;
+      padding: 6px 6px 6px 16px;
+      border-radius: 22px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 1100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      max-width: 92vw;
+      box-shadow: var(--shadow);
+    }
+    .undo-toast span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .undo-toast.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+    .undo-toast button {
+      border: 0;
+      border-radius: 16px;
+      background: #fff;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 700;
+      min-height: 36px;
+      padding: 0 16px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
     .user-location-dot {
       width: 16px;
       height: 16px;
@@ -1161,6 +1220,10 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="toastLow" class="toast toast-low" role="status" aria-live="polite"></div>
+  <div id="undoToast" class="undo-toast" role="status" aria-live="polite">
+    <span id="undoToastText">Punto eliminado</span>
+    <button id="undoToastBtn" type="button">Deshacer</button>
+  </div>
 
   <header class="top-bar">
     <div id="gpsPill" class="gps-pill" title="Estado del GPS">
@@ -1196,6 +1259,10 @@
       <span class="layer-check-slot"></span>
     </button>
   </div>
+
+  <button id="wakeLockBtn" class="fab-secondary wake-fab active" type="button" style="display:none;" title="Pantalla siempre encendida" aria-label="Pantalla siempre encendida" aria-pressed="true">
+    <span data-icon="sun" data-size="21"></span>
+  </button>
 
   <div class="fab-stack-right">
     <button id="layerBtn" class="fab-secondary" type="button" title="Cambiar capa de Google Maps" aria-label="Cambiar capa de mapa">
@@ -1907,13 +1974,17 @@
           <span>Importar JSON</span>
           <input id="importBundleInput" type="file" accept=".json,application/json" hidden />
         </label>
-        <button id="clearAllBtn" class="data-card-btn danger-card" type="button">
-          <span data-icon="alert" data-size="18"></span>
-          <span>Borrar todos los puntos</span>
+        <button id="shareBundleBtn" class="data-card-btn wide-card" type="button" style="flex-direction:row; justify-content:center;">
+          <span class="data-card-icon" data-icon="share" data-size="20"></span>
+          <span>Compartir JSON (correo, WhatsApp, Drive…)</span>
         </button>
         <button id="exportGpkgBtn" class="data-card-btn wide-card" type="button" style="flex-direction:row; justify-content:center;">
           <span class="data-card-icon" data-icon="globe" data-size="20"></span>
           <span id="exportGpkgLabel">Exportar GeoPackage (QGIS)</span>
+        </button>
+        <button id="clearAllBtn" class="data-card-btn danger-card" type="button">
+          <span data-icon="alert" data-size="18"></span>
+          <span>Borrar todos los puntos</span>
         </button>
       </div>
 
@@ -1979,6 +2050,7 @@
         move: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 2 12 5 15"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/></svg>`,
         route: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 21 3 13 21 11 13 3 11"/></svg>`,
         share: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg>`,
+        sun: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.9" y1="4.9" x2="6.3" y2="6.3"/><line x1="17.7" y1="17.7" x2="19.1" y2="19.1"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.9" y1="19.1" x2="6.3" y2="17.7"/><line x1="17.7" y1="6.3" x2="19.1" y2="4.9"/></svg>`,
         trash: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>`,
         save: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>`,
         close: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
@@ -3949,6 +4021,9 @@
         const idToRemove = activeEditingId;
         const ptFound = points.find((p) => p.id === idToRemove);
         const pidToRemove = (ptFound && ptFound.puntoId) || activePuntoId;
+        // Copia en memoria para poder deshacer el borrado
+        const removedPoint = ptFound ? { ...ptFound } : null;
+        const removedFicha = pidToRemove && fichasCache.get(pidToRemove) ? fichasCache.get(pidToRemove) : null;
         activeEditingId = null;
         activePuntoId = null;
         points = points.filter((p) => p.id !== idToRemove);
@@ -3959,7 +4034,63 @@
         removePointMarker(idToRemove);
         actualizarIndicadorEspacio();
         closeAllSheets();
-        showToast("Punto eliminado", "trash");
+        if (removedPoint) pushUndoDelete(removedPoint, removedFicha);
+        else showToast("Punto eliminado", "trash");
+      });
+
+      /* ---------- Deshacer borrado de un punto ---------- */
+      const UNDO_DELETE_MS = 8000;
+      const undoDeleteStack = [];
+      let undoDeleteTimer = null;
+      const undoToastEl = document.getElementById("undoToast");
+      const undoToastTextEl = document.getElementById("undoToastText");
+
+      function hideUndoToast() {
+        clearTimeout(undoDeleteTimer);
+        undoToastEl.classList.remove("show");
+      }
+
+      function refreshUndoToast() {
+        const n = undoDeleteStack.length;
+        if (!n) { hideUndoToast(); return; }
+        const top = undoDeleteStack[n - 1].pt;
+        undoToastTextEl.textContent = n > 1 ? `${n} puntos eliminados` : `«${top.name || "Punto"}» eliminado`;
+        undoToastEl.classList.add("show");
+        clearTimeout(undoDeleteTimer);
+        undoDeleteTimer = setTimeout(() => {
+          undoDeleteStack.length = 0;
+          hideUndoToast();
+        }, UNDO_DELETE_MS);
+      }
+
+      function pushUndoDelete(pt, ficha) {
+        undoDeleteStack.push({ pt, ficha });
+        if (undoDeleteStack.length > 10) undoDeleteStack.shift();
+        refreshUndoToast();
+      }
+
+      document.getElementById("undoToastBtn").addEventListener("click", async () => {
+        const item = undoDeleteStack.pop();
+        if (!item) return;
+        const { pt, ficha } = item;
+        // Si entretanto se ha creado otro punto con el mismo id, no se puede restaurar sin pisarlo
+        const clash = points.some((p) => p.id === pt.id || (pt.puntoId && p.puntoId === pt.puntoId));
+        if (clash) {
+          showToast("No se puede deshacer: ya existe otro punto con ese identificador", "alert");
+        } else {
+          try {
+            points.push(pt);
+            if (ficha) await putFichaToIdb(ficha);
+            savePoints({ changed: pt });
+            upsertPointMarker(pt);
+            actualizarIndicadorEspacio();
+            showToast("Punto restaurado", "trash");
+          } catch (err) {
+            console.error("Error restaurando el punto:", err);
+            showToast("No se pudo restaurar el punto", "alert");
+          }
+        }
+        refreshUndoToast();
       });
 
       document.getElementById("copyCoordsBtn").addEventListener("click", async () => {
@@ -4559,6 +4690,37 @@ ${url}`;
         showToast("JSON exportado", "packageOut");
       });
 
+      /* ---------- Compartir JSON (hoja de compartir del móvil) ---------- */
+      document.getElementById("shareBundleBtn").addEventListener("click", async () => {
+        if (!points.length && !fichasCache.size) {
+          showToast("No hay datos para exportar");
+          return;
+        }
+        const filename = `${dateTimeStamp()}-paquete_geopgps_arbolado.json`;
+        let file;
+        try {
+          // Mismo contenido que "Exportar JSON"
+          file = new File([JSON.stringify(buildFullPackageJsonObject())], filename, { type: "application/json" });
+        } catch (err) {
+          console.error("Error preparando el JSON para compartir:", err);
+          showToast("No se pudo preparar el archivo", "alert");
+          return;
+        }
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], title: filename });
+            showToast("JSON compartido", "packageOut");
+          } catch (err) {
+            if (err && err.name === "AbortError") return; // el usuario cerró la hoja de compartir
+            console.error("Error compartiendo el JSON:", err);
+            showToast("No se pudo compartir el JSON", "alert");
+          }
+        } else {
+          downloadFile(filename, file, "application/json;charset=utf-8");
+          showToast("Este navegador no permite compartir archivos.\nSe ha descargado el JSON", "packageOut");
+        }
+      });
+
       document.getElementById("importBundleInput").addEventListener("change", (e) => {
         const file = e.target.files[0];
         e.target.value = "";
@@ -5006,6 +5168,8 @@ ${url}`;
       });
 
       async function clearAllPointsAfterBackup() {
+        undoDeleteStack.length = 0;
+        hideUndoToast();
         points = [];
         await clearFichasFromIdb();
         savePoints();
@@ -5060,8 +5224,99 @@ ${url}`;
         setTimeout(syncMapHeightToVisualViewport, 300);
       });
 
+      /* ---------- Pantalla siempre encendida (Screen Wake Lock) ---------- */
+      const WAKE_LOCK_KEY = "geopgps_arbolado_wakelock_v1";
+      const wakeLockSupported = "wakeLock" in navigator;
+      let wakeLockSentinel = null;
+      const wakeLockBtn = document.getElementById("wakeLockBtn");
+
+      function wakeLockWanted() {
+        try {
+          return localStorage.getItem(WAKE_LOCK_KEY) !== "0"; // activada por defecto
+        } catch (_) {
+          return true;
+        }
+      }
+
+      function updateWakeLockUi() {
+        const on = wakeLockWanted();
+        wakeLockBtn.classList.toggle("active", on);
+        wakeLockBtn.setAttribute("aria-pressed", on ? "true" : "false");
+        const txt = on
+          ? "Pantalla siempre encendida: activada (pulsa para desactivar)"
+          : "Pantalla siempre encendida: desactivada (pulsa para activar)";
+        wakeLockBtn.title = txt;
+        wakeLockBtn.setAttribute("aria-label", txt);
+      }
+
+      // Centra el botón entre el de los 3 puntos (arriba) y el de capas (abajo)
+      function positionWakeFab() {
+        const above = document.getElementById("openDataBtn");
+        const below = document.getElementById("layerBtn");
+        if (!above || !below || wakeLockBtn.style.display === "none") return;
+        const a = above.getBoundingClientRect();
+        const b = below.getBoundingClientRect();
+        if (!a.height || !b.height) return;
+        const h = wakeLockBtn.getBoundingClientRect().height || 48;
+        wakeLockBtn.style.top = `${(a.bottom + b.top) / 2 - h / 2}px`;
+      }
+
+      async function requestWakeLock() {
+        if (!wakeLockSupported || !wakeLockWanted() || document.hidden || wakeLockSentinel) return;
+        try {
+          const sentinel = await navigator.wakeLock.request("screen");
+          wakeLockSentinel = sentinel;
+          sentinel.addEventListener("release", () => {
+            if (wakeLockSentinel === sentinel) wakeLockSentinel = null;
+          });
+        } catch (err) {
+          wakeLockSentinel = null; // sin permiso, batería baja, etc.
+        }
+      }
+
+      async function releaseWakeLock() {
+        const s = wakeLockSentinel;
+        wakeLockSentinel = null;
+        if (s) {
+          try {
+            await s.release();
+          } catch (_) {}
+        }
+      }
+
+      if (wakeLockSupported) {
+        wakeLockBtn.style.display = "flex";
+        updateWakeLockUi();
+        positionWakeFab();
+        window.addEventListener("resize", positionWakeFab);
+        window.addEventListener("orientationchange", () => setTimeout(positionWakeFab, 300));
+        window.addEventListener("pageshow", () => setTimeout(positionWakeFab, 100));
+        if (window.visualViewport) window.visualViewport.addEventListener("resize", positionWakeFab);
+        if (window.ResizeObserver) new ResizeObserver(positionWakeFab).observe(document.querySelector(".top-bar"));
+        setTimeout(positionWakeFab, 300);
+        setTimeout(positionWakeFab, 1200);
+        wakeLockBtn.addEventListener("click", async () => {
+          const next = !wakeLockWanted();
+          try {
+            localStorage.setItem(WAKE_LOCK_KEY, next ? "1" : "0");
+          } catch (_) {}
+          updateWakeLockUi();
+          if (next) {
+            await requestWakeLock();
+            showToast(wakeLockSentinel ? "La pantalla no se apagará mientras uses la app" : "No se pudo activar", wakeLockSentinel ? "" : "alert");
+          } else {
+            await releaseWakeLock();
+            showToast("La pantalla se apagará con normalidad");
+          }
+        });
+        requestWakeLock();
+        // Algunos navegadores solo conceden el bloqueo tras un gesto del usuario: se reintenta hasta lograrlo
+        document.addEventListener("pointerdown", () => requestWakeLock(), { passive: true });
+      }
+
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) {
+          requestWakeLock(); // el navegador libera el bloqueo al ocultar la pestaña
           setTimeout(syncMapHeightToVisualViewport, 50);
           setTimeout(syncMapHeightToVisualViewport, 300);
         }
