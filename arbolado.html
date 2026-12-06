@@ -274,12 +274,13 @@
       transform: scale(0.93);
     }
 
-    /* Pantalla siempre encendida: a la derecha, a media altura entre el botón de los 3 puntos (arriba) y el de capas (abajo).
-       La posición exacta se recalcula en JS (positionWakeFab); esta fórmula es solo el valor inicial. */
+    /* Pantalla siempre encendida: a la izquierda, a media altura entre los botones de zoom (+/-, arriba) y el indicador
+       de espacio de la base de datos (abajo). La posición exacta se recalcula en JS (positionWakeFab);
+       esta fórmula es solo el valor inicial. */
     .wake-fab {
       position: fixed;
-      right: calc(14px + var(--safe-right));
-      top: calc((100% + 56px + var(--safe-top) - 268px - var(--safe-bottom)) / 2 - 24px);
+      left: calc(14px + var(--safe-left));
+      top: calc((100% + 38px + var(--safe-top) - var(--safe-bottom)) / 2 - 24px);
       z-index: 500;
       opacity: 0.45; /* atenuado = desactivado */
     }
@@ -5249,10 +5250,10 @@ ${url}`;
         wakeLockBtn.setAttribute("aria-label", txt);
       }
 
-      // Centra el botón entre el de los 3 puntos (arriba) y el de capas (abajo)
+      // Centra el botón entre los controles de zoom (+/-, arriba) y el indicador de espacio de la BD (abajo)
       function positionWakeFab() {
-        const above = document.getElementById("openDataBtn");
-        const below = document.getElementById("layerBtn");
+        const above = document.querySelector(".leaflet-control-zoom");
+        const below = document.getElementById("idbSizeBadge");
         if (!above || !below || wakeLockBtn.style.display === "none") return;
         const a = above.getBoundingClientRect();
         const b = below.getBoundingClientRect();
@@ -5292,7 +5293,10 @@ ${url}`;
         window.addEventListener("orientationchange", () => setTimeout(positionWakeFab, 300));
         window.addEventListener("pageshow", () => setTimeout(positionWakeFab, 100));
         if (window.visualViewport) window.visualViewport.addEventListener("resize", positionWakeFab);
-        if (window.ResizeObserver) new ResizeObserver(positionWakeFab).observe(document.querySelector(".top-bar"));
+        if (window.ResizeObserver) {
+          const badge = document.getElementById("idbSizeBadge");
+          if (badge) new ResizeObserver(positionWakeFab).observe(badge);
+        }
         setTimeout(positionWakeFab, 300);
         setTimeout(positionWakeFab, 1200);
         wakeLockBtn.addEventListener("click", async () => {
