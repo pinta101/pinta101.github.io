@@ -4722,16 +4722,81 @@ ${url}`;
         }
       });
 
+      // Una importación a la vez: también se bloquea el borrado durante la copia previa.
+      let importInProgress = false;
+
+      function updateImportControls() {
+        const busy = importInProgress || document.getElementById("confirmClearBtn").disabled;
+        for (const id of ["importFileInput", "importBundleInput"]) {
+          const input = document.getElementById(id);
+          input.disabled = busy;
+          const label = input.closest("label");
+          label.setAttribute("aria-disabled", String(busy));
+          label.style.opacity = busy ? "0.5" : "";
+          label.style.cursor = busy ? "not-allowed" : "pointer";
+        }
+        document.getElementById("clearAllBtn").disabled = busy;
+      }
+
+      function setImportInProgress(value) {
+        importInProgress = value;
+        updateImportControls();
+      }
+
+      // No abrir el selector de archivos durante una operación pendiente.
+      for (const id of ["importFileInput", "importBundleInput"]) {
+        document.getElementById(id).closest("label").addEventListener("click", (e) => {
+          if (importInProgress || document.getElementById("confirmClearBtn").disabled) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        });
+      }
+
+      async function backupBeforeImport() {
+        if (!points.length && !fichasCache.size) return true;
+        try {
+          const backupJson = JSON.stringify(buildFullPackageJsonObject());
+          const backupBlob = new Blob([backupJson], { type: "application/json;charset=utf-8" });
+          if (!backupBlob.size) throw new Error("Copia de seguridad vacía");
+          downloadFile(
+            `${dateTimeStamp()}-ESTADO_ANTES_IMPORTADO_paquete_geopgps_arbolado.json`,
+            backupBlob,
+            "application/json;charset=utf-8"
+          );
+          showToast("Estado anterior a la importación exportado", "packageOut");
+          // Igual que al borrar: 1,2 s antes de cambiar datos; la URL dura 60 s.
+          await new Promise((r) => setTimeout(r, 1200));
+          return true;
+        } catch (err) {
+          console.error("Error creando la copia previa a la importación:", err);
+          showToast("No se pudo exportar la copia de seguridad.\nNo se ha importado nada.", "alert");
+          return false;
+        }
+      }
+
       document.getElementById("importBundleInput").addEventListener("change", (e) => {
         const file = e.target.files[0];
         e.target.value = "";
         if (!file) return;
+        if (importInProgress || document.getElementById("confirmClearBtn").disabled) {
+          showToast("Espera a que termine la operación en curso", "alert");
+          return;
+        }
+        setImportInProgress(true);
 
         const reader = new FileReader();
         reader.onload = async (ev) => {
           try {
             const raw = String(ev.target.result || "");
             const data = JSON.parse(raw);
+            if (!data || typeof data !== "object" || Array.isArray(data) ||
+                (!Array.isArray(data.points) && !Array.isArray(data.fichas) &&
+                 !(typeof data.kml === "string" && data.kml.trim()))) {
+              throw new Error("El JSON no es un paquete de GeoPuntos Arbolado");
+            }
+            // Antes de cualquier actualización en memoria o en IndexedDB.
+            if (!await backupBeforeImport()) return;
             // La altitud del JSON importado se ignora: siempre 0
             if (data && Array.isArray(data.points)) {
               data.points.forEach((p) => { if (p && typeof p === "object") p.alt = 0; });
@@ -4939,7 +5004,7 @@ ${url}`;
             if (added || updated) updateBadge();
 
             if (!Array.isArray(data.points) && typeof data.kml === "string" && data.kml.trim()) {
-              applyImportedKmlText(data.kml);
+              await applyImportedKmlText(data.kml, false);
             }
 
             await syncPointsToIdb(points);
@@ -4956,12 +5021,23 @@ ${url}`;
           } catch (err) {
             console.error("Error importando JSON:", err);
             showToast("No se pudo leer el JSON", "alert");
+          } finally {
+            setImportInProgress(false);
           }
         };
-        reader.readAsText(file);
+        reader.onerror = () => {
+          setImportInProgress(false);
+          showToast("No se pudo leer el archivo", "alert");
+        };
+        try {
+          reader.readAsText(file);
+        } catch (err) {
+          setImportInProgress(false);
+          showToast("No se pudo leer el archivo", "alert");
+        }
       });
 
-      function applyImportedKmlText(text) {
+      async function applyImportedKmlText(text, createBackup = true) {
         const parsedKml = parseKmlContent(text);
         const importedPoints = parsedKml.importedPoints;
 
@@ -4969,6 +5045,9 @@ ${url}`;
           showToast("No se encontraron puntos válidos en el KML");
           return;
         }
+
+        // El JSON con KML embebido ya ha realizado una única copia completa.
+        if (createBackup && !await backupBeforeImport()) return;
 
         let duplicatesCount = 0;
         const uniqueImportedPoints = [];
@@ -4995,7 +5074,12 @@ ${url}`;
 
         if (uniqueImportedPoints.length) {
           points = [...uniqueImportedPoints, ...points];
-          savePoints();
+          if (idbInstance) {
+            await syncPointsToIdb(points);
+            updateBadge();
+          } else {
+            savePoints();
+          }
           renderAllMarkers();
         }
 
@@ -5011,20 +5095,40 @@ ${url}`;
         const file = e.target.files[0];
         e.target.value = "";
         if (!file) return;
+        if (importInProgress || document.getElementById("confirmClearBtn").disabled) {
+          showToast("Espera a que termine la operación en curso", "alert");
+          return;
+        }
+        setImportInProgress(true);
         // Android no reconoce .kml como tipo MIME y lo deja en gris si se usa "accept",
         // y además puede cambiar el nombre del archivo (Drive, descargas...).
         // Por eso se valida el CONTENIDO y no la extensión.
         const reader = new FileReader();
-        reader.onload = (ev) => {
-          const text = String(ev.target.result || "");
-          if (!/<kml[\s>]|<Placemark[\s>]/i.test(text)) {
-            showToast("El archivo no parece un KML válido");
-            return;
+        reader.onload = async (ev) => {
+          try {
+            const text = String(ev.target.result || "");
+            if (!/<kml[\s>]|<Placemark[\s>]/i.test(text)) {
+              showToast("El archivo no parece un KML válido");
+              return;
+            }
+            await applyImportedKmlText(text);
+          } catch (err) {
+            console.error("Error importando KML:", err);
+            showToast("No se pudo leer el KML", "alert");
+          } finally {
+            setImportInProgress(false);
           }
-          applyImportedKmlText(text);
         };
-        reader.onerror = () => showToast("No se pudo leer el archivo");
-        reader.readAsText(file);
+        reader.onerror = () => {
+          setImportInProgress(false);
+          showToast("No se pudo leer el archivo", "alert");
+        };
+        try {
+          reader.readAsText(file);
+        } catch (err) {
+          setImportInProgress(false);
+          showToast("No se pudo leer el archivo", "alert");
+        }
       });
 
       function parseCoordinateTuple(token) {
@@ -5139,7 +5243,12 @@ ${url}`;
       document.getElementById("confirmClearBtn").addEventListener("click", async () => {
         const confirmBtn = document.getElementById("confirmClearBtn");
         if (confirmBtn.disabled) return;
+        if (importInProgress) {
+          showToast("Espera a que termine la importación", "alert");
+          return;
+        }
         confirmBtn.disabled = true;
+        updateImportControls();
         try {
           // 1) Copia de seguridad previa (mismo JSON que "Exportar JSON"). Si falla, NO se borra nada.
           if (points.length || fichasCache.size) {
@@ -5165,6 +5274,7 @@ ${url}`;
           await clearAllPointsAfterBackup();
         } finally {
           confirmBtn.disabled = false;
+          updateImportControls();
         }
       });
 
