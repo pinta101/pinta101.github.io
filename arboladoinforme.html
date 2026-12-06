@@ -667,13 +667,12 @@ function dibujarCabeceraResumen(doc, p, f, W, M, maxW, VX, _color){
   const url = `https://www.google.com/maps?q=${p.lat},${p.lng}`;
   const tieneAlt = p.alt != null && Number(p.alt) !== 0;
   const meta = [
-    ['ID del punto', p.puntoId],
-    ['Coordenadas (lat, lng)', `${fc7(p.lat)}, ${fc7(p.lng)}` + (tieneAlt ? `  |  Alt. ${p.alt} m` : '')],
-    ['Fecha de revisión', f && f.fechaRevision ? fechaES(f.fechaRevision) : '—'],
+    ['Coordenadas', `${fc7(p.lat)}, ${fc7(p.lng)}` + (tieneAlt ? `  |  Alt. ${p.alt} m` : '')],
+    ['Fecha próxima revisión', f && f.fechaRevision ? fechaES(f.fechaRevision) : '—'],
     ['Punto creado', p.createdAt ? new Date(p.createdAt).toLocaleString('es-ES') : '—'],
     ['Última modificación', (f && f.updatedAt) || p.updatedAt ? new Date((f && f.updatedAt) || p.updatedAt).toLocaleString('es-ES') : '—']
   ];
-  doc.setFillColor(238,244,240); doc.roundedRect(M, y-5, maxW, meta.length*6+9, 2, 2, 'F');
+  doc.setFillColor(240,240,240); doc.roundedRect(M, y-5, maxW, meta.length*6+9, 2, 2, 'F');
   meta.forEach(([k,v])=>{
     doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.setTextColor(60,75,68); doc.text(limpia(k), M+3, y);
     doc.setFont('helvetica','normal'); doc.setTextColor(25,35,30); doc.text(limpia(String(v||'—')), VX, y); y += 6;
@@ -715,7 +714,7 @@ function dibujarFoto(doc, foto, nombreArchivo, M, maxW, y, verde, nueva){
 async function generarPDF(x, omitir){
   const {jsPDF}=window.jspdf, doc=new jsPDF({unit:'mm',format:'a4'});
   const p=x.punto, f=x.ficha, W=210, M=16, maxW=W-2*M, LW=58, VX=M+LW+2;
-  const verde=[26,122,74]; let y=0;
+  const verde=[95,102,99]; let y=0; // mismo gris que el encabezado
   const nueva=()=>{doc.addPage();y=18;};
 
   const fotos = await precargarFotosFicha(f);
@@ -751,7 +750,7 @@ async function generarPDF(x, omitir){
         const lines=doc.splitTextToSize(limpia(vacio(v)?'-':v),maxW-LW-4);
         const h=Math.max(lines.length*4.6,4.6)+2.6;
         if(y+h>280){ nueva(); }
-        if(i%2===0){ doc.setFillColor(246,249,247); doc.rect(M,y-4,maxW,h,'F'); }
+        if(i%2===0){ doc.setFillColor(246,246,246); doc.rect(M,y-4,maxW,h,'F'); }
         doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.setTextColor(60,75,68);
         doc.splitTextToSize(limpia(camel(k)),LW-2).forEach((l,j)=>doc.text(l,M+2,y+j*4.6));
         doc.setFont('helvetica','normal'); doc.setTextColor(vacio(v)?160:25, vacio(v)?160:35, vacio(v)?160:30);
@@ -762,13 +761,6 @@ async function generarPDF(x, omitir){
       y+=5;
     }
     if(!isObj(f)||!alguna){ doc.setFont('helvetica','italic'); doc.setFontSize(11); doc.setTextColor(120); doc.text('La ficha no tiene campos rellenados.',M,y); y+=8; }
-    if(!vacio(f.fotosNotas)){
-      if(y>250) nueva();
-      doc.setFillColor(...verde); doc.rect(M,y-4.5,maxW,7,'F');
-      doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(255); doc.text('Fotos y notas',M+2,y); y+=8;
-      doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(25,35,30);
-      doc.splitTextToSize(limpia(f.fotosNotas),maxW-4).forEach(l=>{ if(y>280) nueva(); doc.text(l,M+2,y); y+=4.6; });
-    }
   }
 
   y = await dibujarFirma(doc, y, M);
@@ -785,7 +777,7 @@ async function generarPDFFicha(x){
   const {jsPDF}=window.jspdf, doc=new jsPDF({unit:'mm',format:'a4'});
   const p=x.punto, f=x.ficha||{};
   const W=210, M=16, R=W-M, maxW=W-2*M, LW=58, VX=M+LW+2, LH=6, FS=9.5, BOX=3.2, BOTTOM=280;
-  const verde=[26,122,74];
+  const verde=[95,102,99]; // mismo gris que el encabezado
   const id=f.identificacionUbicacion||{}, fis=f.caracteristicasFisicasEstado||{}, dba=f.desordenesBioticosAbioticos||{},
         bio=f.biomecanicaEstatica||{}, dia=f.evaluacionDianas||{}, traq=f.valoracionTraq||{},
         alarp=f.valoracionAlarp||{}, dic=f.dictamenActuacion||{};
@@ -974,7 +966,7 @@ async function generarPDFFicha(x){
     const h=Math.max(8,Math.max(ls.length,la.length)*4.6+4);
     if(!cabecera && y+h>BOTTOM){ nueva(); filaTabla('Parte / Factor','Evaluación / Defectos observados',true); }
     asegurar(h);
-    if(cabecera){ doc.setFillColor(238,242,240); doc.rect(M,y-5.2,C1+C2,h,'F'); }
+    if(cabecera){ doc.setFillColor(240,240,240); doc.rect(M,y-5.2,C1+C2,h,'F'); }
     doc.setDrawColor(150); doc.setLineWidth(0.25);
     doc.rect(M,y-5.2,C1,h); doc.rect(M+C1,y-5.2,C2,h);
     set('bold',9.5);
