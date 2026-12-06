@@ -1973,7 +1973,7 @@
         <label class="data-card-btn" style="cursor:pointer;">
           <span class="data-card-icon" data-icon="packageIn" data-size="20"></span>
           <span>Importar JSON</span>
-          <input id="importBundleInput" type="file" accept=".json,application/json" hidden />
+          <input id="importBundleInput" type="file" accept=".json,.txt,application/json,text/plain" hidden />
         </label>
         <button id="shareBundleBtn" class="data-card-btn wide-card" type="button" style="flex-direction:row; justify-content:center;">
           <span class="data-card-icon" data-icon="share" data-size="20"></span>
@@ -4698,26 +4698,41 @@ ${url}`;
           return;
         }
         const filename = `${dateTimeStamp()}-paquete_geopgps_arbolado.json`;
-        let file;
+        let json;
         try {
           // Mismo contenido que "Exportar JSON"
-          file = new File([JSON.stringify(buildFullPackageJsonObject())], filename, { type: "application/json" });
+          json = JSON.stringify(buildFullPackageJsonObject());
         } catch (err) {
           console.error("Error preparando el JSON para compartir:", err);
           showToast("No se pudo preparar el archivo", "alert");
           return;
         }
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        // Chrome y Edge (Android incluido) solo dejan compartir ciertos tipos de archivo: .json / application/json NO está
+        // permitido, pero texto plano (.txt / text/plain) sí. Primero se prueba el JSON tal cual (por si el navegador lo admite,
+        // como Safari) y, si no, se comparte el mismo contenido como "…json.txt".
+        let file = new File([json], filename, { type: "application/json" });
+        let asText = false;
+        const canShareFiles = (f) => !!(navigator.canShare && navigator.canShare({ files: [f] }));
+        if (!canShareFiles(file)) {
+          const txtFile = new File([json], `${filename}.txt`, { type: "text/plain" });
+          if (canShareFiles(txtFile)) {
+            file = txtFile;
+            asText = true;
+          }
+        }
+        if (canShareFiles(file)) {
           try {
-            await navigator.share({ files: [file], title: filename });
-            showToast("JSON compartido", "packageOut");
+            await navigator.share({ files: [file], title: file.name });
+            showToast(asText ? "JSON compartido como .json.txt" : "JSON compartido", "packageOut");
           } catch (err) {
             if (err && err.name === "AbortError") return; // el usuario cerró la hoja de compartir
             console.error("Error compartiendo el JSON:", err);
-            showToast("No se pudo compartir el JSON", "alert");
+            // Si el sistema rechaza el archivo, se ofrece la descarga normal para no perder la copia
+            downloadFile(filename, new Blob([json], { type: "application/json;charset=utf-8" }), "application/json;charset=utf-8");
+            showToast("No se pudo compartir.\nSe ha descargado el JSON", "alert");
           }
         } else {
-          downloadFile(filename, file, "application/json;charset=utf-8");
+          downloadFile(filename, new Blob([json], { type: "application/json;charset=utf-8" }), "application/json;charset=utf-8");
           showToast("Este navegador no permite compartir archivos.\nSe ha descargado el JSON", "packageOut");
         }
       });
@@ -4753,26 +4768,13 @@ ${url}`;
         });
       }
 
-      async function backupBeforeImport() {
-        if (!points.length && !fichasCache.size) return true;
-        try {
-          const backupJson = JSON.stringify(buildFullPackageJsonObject());
-          const backupBlob = new Blob([backupJson], { type: "application/json;charset=utf-8" });
-          if (!backupBlob.size) throw new Error("Copia de seguridad vacía");
-          downloadFile(
-            `${dateTimeStamp()}-ESTADO_ANTES_IMPORTADO_paquete_geopgps_arbolado.json`,
-            backupBlob,
-            "application/json;charset=utf-8"
-          );
-          showToast("Estado anterior a la importación exportado", "packageOut");
-          // Igual que al borrar: 1,2 s antes de cambiar datos; la URL dura 60 s.
-          await new Promise((r) => setTimeout(r, 1200));
-          return true;
-        } catch (err) {
-          console.error("Error creando la copia previa a la importación:", err);
-          showToast("No se pudo exportar la copia de seguridad.\nNo se ha importado nada.", "alert");
-          return false;
-        }
+      // Copia previa a importar: usa la misma función común que el borrado total (createSafetyBackup).
+      function backupBeforeImport() {
+        return createSafetyBackup({
+          tag: "ESTADO_ANTES_IMPORTADO",
+          okMsg: "Estado anterior a la importación exportado",
+          abortMsg: "No se ha importado nada."
+        });
       }
 
       document.getElementById("importBundleInput").addEventListener("change", (e) => {
@@ -5251,25 +5253,12 @@ ${url}`;
         updateImportControls();
         try {
           // 1) Copia de seguridad previa (mismo JSON que "Exportar JSON"). Si falla, NO se borra nada.
-          if (points.length || fichasCache.size) {
-            try {
-              const backupJson = JSON.stringify(buildFullPackageJsonObject());
-              const backupBlob = new Blob([backupJson], { type: "application/json;charset=utf-8" });
-              if (!backupBlob.size) throw new Error("Copia de seguridad vacía");
-              downloadFile(
-                `${dateTimeStamp()}-BORRADO_paquete_geopgps_arbolado.json`,
-                backupBlob,
-                "application/json;charset=utf-8"
-              );
-              showToast("Copia de seguridad exportada", "packageOut");
-              // Pequeña espera para que el navegador inicie la descarga antes de borrar
-              await new Promise((r) => setTimeout(r, 1200));
-            } catch (err) {
-              console.error("Error creando la copia de seguridad:", err);
-              showToast("No se pudo exportar la copia de seguridad.\nNo se ha borrado nada.", "alert");
-              return;
-            }
-          }
+          const backupOk = await createSafetyBackup({
+            tag: "BORRADO",
+            okMsg: "Copia de seguridad exportada",
+            abortMsg: "No se ha borrado nada."
+          });
+          if (!backupOk) return;
           // 2) Borrado
           await clearAllPointsAfterBackup();
         } finally {
@@ -5277,6 +5266,32 @@ ${url}`;
           updateImportControls();
         }
       });
+
+      /* Copia de seguridad automática, común al borrado total y a las importaciones.
+         Genera el mismo JSON que "Exportar JSON", lo descarga como AAAA-MM-DD_HH-MM-<tag>_paquete_geopgps_arbolado.json
+         y espera 1,2 s para que el navegador inicie la descarga (la URL temporal dura 60 s en downloadFile).
+         Devuelve true si se puede continuar (copia lanzada o no hay datos que copiar) y false si falló. */
+      const SAFETY_BACKUP_WAIT_MS = 1200;
+      async function createSafetyBackup({ tag, okMsg, abortMsg }) {
+        if (!points.length && !fichasCache.size) return true;
+        try {
+          const backupJson = JSON.stringify(buildFullPackageJsonObject());
+          const backupBlob = new Blob([backupJson], { type: "application/json;charset=utf-8" });
+          if (!backupBlob.size) throw new Error("Copia de seguridad vacía");
+          downloadFile(
+            `${dateTimeStamp()}-${tag}_paquete_geopgps_arbolado.json`,
+            backupBlob,
+            "application/json;charset=utf-8"
+          );
+          showToast(okMsg, "packageOut");
+          await new Promise((r) => setTimeout(r, SAFETY_BACKUP_WAIT_MS));
+          return true;
+        } catch (err) {
+          console.error("Error creando la copia de seguridad:", err);
+          showToast(`No se pudo exportar la copia de seguridad.\n${abortMsg}`, "alert");
+          return false;
+        }
+      }
 
       async function clearAllPointsAfterBackup() {
         undoDeleteStack.length = 0;
