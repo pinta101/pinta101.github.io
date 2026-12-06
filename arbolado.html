@@ -459,6 +459,28 @@
       font-weight: 700;
     }
 
+    .sheet-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .btn-save-header {
+      flex: none;
+      margin: 0 auto;
+      min-height: 36px;
+      padding: 0 12px;
+      font-size: 14px;
+      border-radius: 12px;
+      white-space: nowrap;
+    }
+
+    .bottom-sheet.picking-mode .btn-save-header {
+      display: none;
+    }
+
     .close-btn {
       width: 36px;
       height: 36px;
@@ -1207,9 +1229,15 @@
     </div>
     <div class="sheet-header">
       <h2 id="pointSheetTitle" class="sheet-title">Nuevo punto</h2>
-      <button class="close-btn" type="button" data-close-sheet="pointSheet" aria-label="Cerrar">
-        <span data-icon="close" data-size="18"></span>
-      </button>
+      <div class="sheet-header-actions">
+        <button id="savePointHeaderBtn" class="btn btn-save btn-save-header" type="button">
+          <span data-icon="save" data-size="16"></span>
+          <span>Guardar punto</span>
+        </button>
+        <button class="close-btn" type="button" data-close-sheet="pointSheet" aria-label="Cerrar">
+          <span data-icon="close" data-size="18"></span>
+        </button>
+      </div>
     </div>
     <div class="sheet-body">
       <div id="moveAdjustPanel" class="move-adjust-panel">
@@ -3836,6 +3864,10 @@
         updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
         openSheet("pointSheet");
       }
+
+      document.getElementById("savePointHeaderBtn").addEventListener("click", () => {
+        document.getElementById("savePointBtn").click();
+      });
 
       document.getElementById("savePointBtn").addEventListener("click", async () => {
         if (isMovingDraftPoint) {
