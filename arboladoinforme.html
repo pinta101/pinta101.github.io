@@ -142,6 +142,7 @@ const ORDEN_DICTAMEN = [
 
 const CAMPOS = {
   direccionEjemplar:       'Dirección del ejemplar',
+  municipioEjemplar:       'Municipio',
   fechaInspeccion:         'Fecha de inspección',
   codigoId:                'Código / ID',
   coordenadasGps:          'Coordenadas GPS',
@@ -924,7 +925,15 @@ async function generarPDFFicha(x){
   set('italic',8.5,GRIS); doc.text('(Vista general)',BX+BW/2,boxTop+BH-2.5,{align:'center'});
 
   const LX=BX-4; // límite derecho de los campos junto a la foto
-  flow(M,[{t:'Dirección del ejemplar: ',b:true},{c:id.direccionEjemplar,w:'rest'}],LX);
+  const dirTxt = (() => {
+    const d = String(id.direccionEjemplar || '').trim();
+    const m = String(id.municipioEjemplar || '').trim();
+    if (d && m) return `${d}  (${m})`;
+    if (d) return d;
+    if (m) return `(${m})`;
+    return '';
+  })();
+  flow(M,[{t:'Dirección del ejemplar: ',b:true},{c:dirTxt,w:'rest'}],LX);
   const fi=partesFecha(id.fechaInspeccion);
   flow(M,[{t:'Fecha de inspección: ',b:true},{c:fi[0],w:8},{t:'/ '},{c:fi[1],w:8},{t:'/ '},{c:fi[2],w:12},
           {t:'  |  Código ID: ',b:true},{c:id.codigoId||p.puntoId,w:'rest'}],LX);

@@ -1331,6 +1331,7 @@
           <span id="pointIdBadge" style="font-family: ui-monospace, monospace; font-size:11px; color:var(--text-muted);"></span>
         </label>
         <input id="pointNameInput" class="input-control" type="text" placeholder="Ej. Parque Municipal - Ejemplar 1" maxlength="120" />
+        <div id="lastPointNameHint" class="field-guide" style="display:none; margin-top:4px;"></div>
       </div>
 
       <div class="field-group">
@@ -1365,9 +1366,14 @@
           <div class="ficha-block">
             <div class="ficha-sec-title">1. Datos de identificación y ubicación</div>
             <div class="ficha-grid-2">
-              <div class="field-group ficha-span-2">
+              <div class="field-group">
                 <label class="field-label" for="f_direccionEjemplar">Dirección del ejemplar</label>
                 <input id="f_direccionEjemplar" class="input-control input-compact" type="text" placeholder="Calle, plaza, parque o paraje" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f_municipioEjemplar">Municipio</label>
+                <input id="f_municipioEjemplar" class="input-control input-compact" type="text" placeholder="Municipio" />
               </div>
 
               <div class="field-group">
@@ -2157,6 +2163,7 @@
           coords: { lat, lng, alt },
           identificacionUbicacion: {
             direccionEjemplar: "",
+            municipioEjemplar: "",
             fechaInspeccion: todayIso,
             codigoId: puntoId || "",
             coordenadasGps: coordsStr,
@@ -2282,6 +2289,7 @@
           },
           identificacionUbicacion: {
             direccionEjemplar: idUb.direccionEjemplar || raw.direccionEjemplar || "",
+            municipioEjemplar: idUb.municipioEjemplar || raw.municipioEjemplar || "",
             fechaInspeccion: legacyInspeccion,
             codigoId: idUb.codigoId || raw.codigoId || raw.puntoId || fallbackPuntoId || "",
             coordenadasGps: idUb.coordenadasGps || defaultCoordText,
@@ -2622,6 +2630,7 @@
         const dict = f.dictamenActuacion;
 
         document.getElementById("f_direccionEjemplar").value = idUb.direccionEjemplar || "";
+        document.getElementById("f_municipioEjemplar").value = idUb.municipioEjemplar || "";
         document.getElementById("f_fechaInspeccion").value = normalizeDateForInput(idUb.fechaInspeccion) || "";
         document.getElementById("f_codigoId").value = idUb.codigoId || f.puntoId || "";
         const coordFallback =
@@ -2710,6 +2719,7 @@
           coords: { lat, lng, alt },
           identificacionUbicacion: {
             direccionEjemplar: document.getElementById("f_direccionEjemplar").value.trim(),
+            municipioEjemplar: document.getElementById("f_municipioEjemplar").value.trim(),
             fechaInspeccion: document.getElementById("f_fechaInspeccion").value.trim(),
             codigoId: document.getElementById("f_codigoId").value.trim(),
             coordenadasGps: coordsInputVal || defaultCoordsVal,
@@ -3106,28 +3116,48 @@
       }
 
       // Combina "incoming" sobre "existing": los valores vacíos del entrante no borran los existentes.
-      function mergeKeepingExisting(existing, incoming) {
-        if (Array.isArray(incoming)) return incoming.length ? incoming : existing;
+      // Si overwriteEmpty es true, los valores vacíos ("" o []) del entrante SÍ sustituyen a los
+      // existentes. null/undefined nunca borran nada.
+      function mergeKeepingExisting(existing, incoming, overwriteEmpty = false) {
+        if (Array.isArray(incoming)) return incoming.length || overwriteEmpty ? incoming : existing;
         if (incoming && typeof incoming === "object") {
           const base = existing && typeof existing === "object" && !Array.isArray(existing) ? existing : {};
           const out = { ...base };
           for (const k of Object.keys(incoming)) {
-            const val = mergeKeepingExisting(base[k], incoming[k]);
+            const val = mergeKeepingExisting(base[k], incoming[k], overwriteEmpty);
             if (val !== undefined) out[k] = val;
           }
           return out;
         }
+        if (overwriteEmpty && incoming === "") return incoming;
         return isEmptyIncomingValue(incoming) ? existing : incoming;
       }
 
       const POINT_UPDATE_SKIP_KEYS = new Set(["id", "puntoId", "lat", "lng", "alt", "createdAt", "updatedAt"]);
 
+      // Campos del punto que nunca se vacían al importar (aunque el archivo los traiga vacíos).
+      const POINT_NEVER_BLANK_KEYS = new Set(["color"]);
+
+      // Al importar un punto que ya existe (mismas coordenadas y mismo Código ID) se aplica
+      // SIEMPRE lo que sea distinto en el archivo. No se mira ninguna fecha: ni updatedAt ni la
+      // fecha del archivo.
+      //   true  -> un campo vacío ("" o []) del archivo también vacía el dato del dispositivo
+      //            (en las fichas solo si el archivo trae schemaVersion >= 3, para que un campo
+      //            que falta en un archivo antiguo no se confunda con uno vaciado a propósito).
+      //   false -> los vacíos del archivo nunca borran datos del dispositivo.
+      const IMPORT_EMPTY_CLEARS = true;
+
       function buildPointUpdate(exPt, rawPt, exFicha, incFicha) {
         const ptPatch = {};
         for (const k of Object.keys(rawPt)) {
           if (POINT_UPDATE_SKIP_KEYS.has(k)) continue;
-          if (isEmptyIncomingValue(rawPt[k])) continue;
-          if (stableStringify(rawPt[k]) !== stableStringify(exPt[k])) ptPatch[k] = rawPt[k];
+          const v = rawPt[k];
+          if (isEmptyIncomingValue(v)) {
+            // Solo "" o [] pueden vaciar; null/undefined nunca borran nada.
+            const blankable = v === "" || (Array.isArray(v) && v.length === 0);
+            if (!(IMPORT_EMPTY_CLEARS && blankable && !POINT_NEVER_BLANK_KEYS.has(k))) continue;
+          }
+          if (stableStringify(v) !== stableStringify(exPt[k])) ptPatch[k] = v;
         }
 
         const alt = exPt.alt ?? null;
@@ -3139,7 +3169,8 @@
           exPt.lng,
           alt
         );
-        const merged = mergeKeepingExisting(exN, incN);
+        const overwriteEmpty = IMPORT_EMPTY_CLEARS && Number(incFicha && incFicha.schemaVersion) >= 3;
+        const merged = mergeKeepingExisting(exN, incN, overwriteEmpty);
         merged.schemaVersion = 3;
         merged.puntoId = exPt.puntoId;
         merged.coords = exN.coords;
@@ -3152,7 +3183,8 @@
           ptPatch,
           ptChanged: Object.keys(ptPatch).length > 0,
           fichaChanged,
-          newFicha: merged
+          newFicha: merged,
+          ptUpdatedAt: new Date().toISOString()
         };
       }
 
@@ -3851,6 +3883,33 @@
         return `Punto ${nextNum} - ${hh}:${mm}`;
       }
 
+      function getLastPointName() {
+        if (!points.length) return "";
+        let last = points[0];
+        for (const p of points) {
+          if ((p.createdAt || "") > (last.createdAt || "")) last = p;
+        }
+        return (last.name || "").trim();
+      }
+
+      function updateLastPointNameHint(show) {
+        const el = document.getElementById("lastPointNameHint");
+        if (!el) return;
+        if (!show) {
+          el.style.display = "none";
+          el.textContent = "";
+          return;
+        }
+        const name = getLastPointName();
+        if (name) {
+          el.textContent = `Último Registro: ${name}`;
+          el.style.display = "block";
+        } else {
+          el.style.display = "none";
+          el.textContent = "";
+        }
+      }
+
       /* ---------- Código ID automático a partir del nombre ---------- */
       // Sin espacios, tildes ni caracteres raros (se conservan letras, números, "-" y "_")
       function codigoFromName(name) {
@@ -3908,6 +3967,7 @@
         codigoIdManual = false;
         syncCodigoFromName();
         updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
+        updateLastPointNameHint(true);
         openSheet("pointSheet");
       }
 
@@ -3935,6 +3995,7 @@
         syncCodigoFromName();
 
         updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
+        updateLastPointNameHint(false);
         openSheet("pointSheet");
       }
 
@@ -4251,13 +4312,15 @@ ${url}`;
           const especie = ficha?.identificacionUbicacion?.especie || "";
           const codigoId = ficha?.identificacionUbicacion?.codigoId || "";
           const direccion = ficha?.identificacionUbicacion?.direccionEjemplar || "";
+          const municipio = ficha?.identificacionUbicacion?.municipioEjemplar || "";
           return (
             (p.name || "").toLowerCase().includes(q) ||
             (p.description || "").toLowerCase().includes(q) ||
             (p.puntoId || "").toLowerCase().includes(q) ||
             especie.toLowerCase().includes(q) ||
             codigoId.toLowerCase().includes(q) ||
-            direccion.toLowerCase().includes(q)
+            direccion.toLowerCase().includes(q) ||
+            municipio.toLowerCase().includes(q)
           );
         });
         listFiltered.sort((a, b) => listCollator.compare(String(a.name || ""), String(b.name || "")));
@@ -4875,12 +4938,28 @@ ${url}`;
               }
             }
 
-            const codigoOfFicha = (f) =>
-              normalizeCodigoId(f?.identificacionUbicacion?.codigoId ?? f?.codigoId);
+            // Devuelve el codigoId normalizado, o "" si está vacío / solo espacios.
+            // Un codigoId vacío NUNCA cuenta como duplicado.
+            // Los códigos autogenerados a partir del puntoId (pt_00005) son marcadores
+            // internos, no códigos reales: pueden repetirse al reasignar puntoId, así que
+            // nunca se tratan como duplicados.
+            const isAutoCodigo = (c) => /^pt[_-]?\d+$/i.test(c);
+            // Código normalizado tal cual (vacío si no hay texto)
+            const rawCodigoOfFicha = (f) => {
+              const raw = f?.identificacionUbicacion?.codigoId ?? f?.codigoId;
+              if (typeof raw !== "string" && typeof raw !== "number") return "";
+              const txt = String(raw);
+              return txt.trim() !== "" ? normalizeCodigoId(txt) : "";
+            };
+            // Código válido para detectar duplicados (excluye vacíos y autogenerados)
+            const codigoOfFicha = (f) => {
+              const norm = rawCodigoOfFicha(f);
+              return isAutoCodigo(norm) ? "" : norm;
+            };
             const existingCodigos = new Set(
               Array.from(fichasCache.values())
                 .map((f) => codigoOfFicha(f))
-                .filter(Boolean)
+                .filter((c) => c !== "")
             );
             const incomingFichaByPid = new Map();
             for (const f of incomingFichas) {
@@ -4900,12 +4979,16 @@ ${url}`;
                 if (exPt && !updatedPtIds.has(exPt.id) && rawPid) {
                   const incFicha = incomingFichaByPid.get(rawPid);
                   const exFicha = fichasCache.get(exPt.puntoId);
-                  const incCodigo = codigoOfFicha(incFicha);
-                  if (incCodigo && incCodigo === codigoOfFicha(exFicha)) {
+                  const incCodigo = rawCodigoOfFicha(incFicha);
+                  const exCodigo = rawCodigoOfFicha(exFicha);
+                  // Mismo punto: mismas coordenadas y mismo Código ID (los dos rellenos).
+                  // No se mira ninguna fecha.
+                  const sameCodigo = exCodigo !== "" && incCodigo === exCodigo;
+                  if (sameCodigo) {
                     const upd = buildPointUpdate(exPt, rawPt, exFicha, incFicha);
                     if (upd.ptChanged || upd.fichaChanged) {
                       if (upd.ptChanged) {
-                        Object.assign(exPt, upd.ptPatch, { updatedAt: new Date().toISOString() });
+                        Object.assign(exPt, upd.ptPatch, { updatedAt: upd.ptUpdatedAt });
                       }
                       if (upd.fichaChanged) fichasUpdated.push(upd.newFicha);
                       updated += 1;
@@ -4921,12 +5004,12 @@ ${url}`;
               }
 
               const incomingCodigo = codigoOfFicha(incomingFichaByPid.get(rawPid));
-              if (incomingCodigo && existingCodigos.has(incomingCodigo)) {
+              if (incomingCodigo !== "" && existingCodigos.has(incomingCodigo)) {
                 omittedByCodigo += 1;
                 if (rawPid) omittedOriginalPids.add(rawPid);
                 continue;
               }
-              if (incomingCodigo) existingCodigos.add(incomingCodigo);
+              if (incomingCodigo !== "") existingCodigos.add(incomingCodigo);
 
               const resolvedPid = resolveMappedPuntoId(rawPid || null);
               const normalizedPt = {
@@ -4959,18 +5042,26 @@ ${url}`;
               }
               if (!idMap.has(rawFpid)) {
                 const fichaCodigo = codigoOfFicha(ficha);
-                if (fichaCodigo && existingCodigos.has(fichaCodigo)) {
+                if (fichaCodigo !== "" && existingCodigos.has(fichaCodigo)) {
                   omittedByCodigo += 1;
                   continue;
                 }
-                if (fichaCodigo) existingCodigos.add(fichaCodigo);
+                if (fichaCodigo !== "") existingCodigos.add(fichaCodigo);
               }
               const resolvedFpid = resolveMappedPuntoId(rawFpid);
               const matchedPt = newPtByPid.get(resolvedFpid);
+              const rawFichaCodigo = String(
+                ficha?.identificacionUbicacion?.codigoId ?? ficha?.codigoId ?? ""
+              ).trim();
+              const fichaIdUb =
+                rawFichaCodigo !== "" && isAutoCodigo(rawFichaCodigo.toLowerCase())
+                  ? { ...(ficha.identificacionUbicacion || {}), codigoId: resolvedFpid }
+                  : ficha.identificacionUbicacion;
               fichasToPut.push(
                 migrateFichaToV3(
                   {
                     ...ficha,
+                    ...(fichaIdUb ? { identificacionUbicacion: fichaIdUb } : {}),
                     puntoId: resolvedFpid,
                     coords: matchedPt
                       ? { lat: matchedPt.lat, lng: matchedPt.lng, alt: matchedPt.alt ?? null }
