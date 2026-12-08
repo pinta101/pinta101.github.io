@@ -122,7 +122,7 @@ const $ = id => document.getElementById(id);
 const SECCIONES = {
   identificacionUbicacion:       'Identificación y ubicación',
   caracteristicasFisicasEstado:  'Características físicas y estado',
-  desordenesBioticosAbioticos:   'Desórdenes bióticos y abióticos',
+  agentesBioticosAbioticos:   'Agentes bióticos y abióticos',
   biomecanicaEstatica:           'Biomecánica y estática',
   evaluacionDianas:              'Evaluación de dianas',
   valoracionTraq:                'Valoración TRAQ',
@@ -143,6 +143,7 @@ const ORDEN_DICTAMEN = [
 const CAMPOS = {
   direccionEjemplar:       'Dirección del ejemplar',
   municipioEjemplar:       'Municipio',
+  inspector:               'Inspector',
   fechaInspeccion:         'Fecha de inspección',
   codigoId:                'Código / ID',
   coordenadasGps:          'Coordenadas GPS',
@@ -158,10 +159,8 @@ const CAMPOS = {
   estadoFisiologico:       'Estado fisiológico',
   vitalidad:               'Vitalidad',
   vegetacion:              'Vegetación',
-  desordenesBioticosSintomas:'Desórdenes bióticos – Síntomas',
-  desordenesBioticosSignos:  'Desórdenes bióticos – Signos',
-  desordenesAbioticosSintomas:'Desórdenes abióticos – Síntomas',
-  desordenesAbioticosSignos: 'Desórdenes abióticos – Signos',
+  agentesBioticosSignosySintomas:'Agentes bióticos',
+  agentesAbioticosSignosySintomas:'Agentes abióticos',
   suelo:                   'Suelo',
   cuelloRadicular:         'Cuello radicular',
   tronco:                  'Tronco',
@@ -176,8 +175,8 @@ const CAMPOS = {
   corregidaEnCopa:         'Corregida en copa',
   cambiosDinamicaViento:   'Cambios en la dinámica del viento',
   dianasFijas:             'Dianas fijas',
-  dianasMoviblesTexto:     'Dianas movibles (texto)',
-  dianasMoviblesTipo:      'Dianas movibles (tipo)',
+  dianasMovibles:          'Dianas movibles',
+  dianasMoviles:           'Dianas móviles',
   nivelesPermanenciaHumana:'Niveles de permanencia humana',
   frecuenciaPasoHumano:    'Frecuencia de paso humano',
   frecuenciaPasoVehiculos: 'Frecuencia de paso de vehículos',
@@ -779,7 +778,7 @@ async function generarPDFFicha(x){
   const p=x.punto, f=x.ficha||{};
   const W=210, M=16, R=W-M, maxW=W-2*M, LW=58, VX=M+LW+2, LH=6, FS=9.5, BOX=3.2, BOTTOM=280;
   const verde=[95,102,99]; // mismo gris que el encabezado
-  const id=f.identificacionUbicacion||{}, fis=f.caracteristicasFisicasEstado||{}, dba=f.desordenesBioticosAbioticos||{},
+  const id=f.identificacionUbicacion||{}, fis=f.caracteristicasFisicasEstado||{}, dba=f.agentesBioticosAbioticos||{},
         bio=f.biomecanicaEstatica||{}, dia=f.evaluacionDianas||{}, traq=f.valoracionTraq||{},
         alarp=f.valoracionAlarp||{}, dic=f.dictamenActuacion||{};
   const fotos=await precargarFotosFicha(f);
@@ -934,6 +933,7 @@ async function generarPDFFicha(x){
     return '';
   })();
   flow(M,[{t:'Dirección del ejemplar: ',b:true},{c:dirTxt,w:'rest'}],LX);
+  flow(M,[{t:'Inspector: ',b:true},{c:id.inspector,w:'rest'}],LX);
   const fi=partesFecha(id.fechaInspeccion);
   flow(M,[{t:'Fecha de inspección: ',b:true},{c:fi[0],w:8},{t:'/ '},{c:fi[1],w:8},{t:'/ '},{c:fi[2],w:12},
           {t:'  |  Código ID: ',b:true},{c:id.codigoId||p.puntoId,w:'rest'}],LX);
@@ -953,14 +953,10 @@ async function generarPDFFicha(x){
   item('Vitalidad:',O(['Normal','Baja','Muy baja'],fis.vitalidad));
   item('Vegetación (densidad/color foliar):',O(['Normal','Baja','Muy baja'],fis.vegetacion));
 
-  // =============== DESÓRDENES ===============
-  titulo('DESÓRDENES BIÓTICOS Y ABIÓTICOS');
-  item('Desórdenes bióticos (plagas, enfermedades, hongos xilófagos):',[]);
-  item('Síntomas:',[{c:dba.desordenesBioticosSintomas,w:'rest'}],2,true);
-  item('Signos:',[{c:dba.desordenesBioticosSignos,w:'rest'}],2,true);
-  item('Desórdenes abióticos (estrés hídrico, compactación, heridas mecánicas, rayos):',[]);
-  item('Síntomas:',[{c:dba.desordenesAbioticosSintomas,w:'rest'}],2,true);
-  item('Signos:',[{c:dba.desordenesAbioticosSignos,w:'rest'}],2,true);
+  // =============== AGENTES ===============
+  titulo('AGENTES BIÓTICOS Y ABIÓTICOS');
+  itemTexto('Agentes bióticos (plagas, enfermedades, hongos xilófagos):',dba.agentesBioticosSignosySintomas);
+  itemTexto('Agentes abióticos (estrés hídrico, compactación, heridas mecánicas, rayos):',dba.agentesAbioticosSignosySintomas);
 
   // =============== BIOMECÁNICA ===============
   titulo('BIOMECÁNICA Y ESTÁTICA');
@@ -1008,8 +1004,8 @@ async function generarPDFFicha(x){
   // =============== DIANAS ===============
   titulo('EVALUACIÓN DE DIANAS (OBJETIVOS)');
   item('Dianas fijas (edificios, mobiliario, vehículos estacionados):',[{c:dia.dianasFijas,w:'rest'}]);
-  item('Dianas movibles (contenedores, terrazas, parques infantiles):',[{c:dia.dianasMoviblesTexto,w:'rest'}]);
-  item('Dianas móviles:',O(['Peatones','Automóviles','Peatones y automóviles'],dia.dianasMoviblesTipo));
+  item('Dianas movibles (contenedores, terrazas, parques infantiles):',[{c:dia.dianasMovibles,w:'rest'}]);
+  item('Dianas móviles:',O(['Peatones','Automóviles','Peatones y automóviles'],dia.dianasMoviles));
   const niv=['Extraña','Esporádica','Ocasional','Frecuente','Constante'];
   item('Niveles de permanencia humana:',O(niv,dia.nivelesPermanenciaHumana));
   item('Frecuencia de paso humano:',O(niv,dia.frecuenciaPasoHumano));

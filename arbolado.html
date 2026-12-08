@@ -1376,6 +1376,11 @@
                 <input id="f_municipioEjemplar" class="input-control input-compact" type="text" placeholder="Municipio" />
               </div>
 
+              <div class="field-group ficha-span-2">
+                <label class="field-label" for="f_inspector">Inspector</label>
+                <input id="f_inspector" class="input-control input-compact" type="text" placeholder="Nombre del inspector" />
+              </div>
+
               <div class="field-group">
                 <label class="field-label" for="f_fechaInspeccion">Fecha de inspección</label>
                 <input id="f_fechaInspeccion" class="input-control input-compact" type="date" />
@@ -1513,31 +1518,19 @@
             </div>
           </div>
 
-          <!-- 3. Desórdenes bióticos y abióticos -->
+          <!-- 3. Agentes bióticos y abióticos -->
           <div class="ficha-block">
-            <div class="ficha-sec-title">3. Desórdenes bióticos y abióticos</div>
+            <div class="ficha-sec-title">3. Agentes bióticos y abióticos</div>
             <div class="ficha-grid-2">
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_desordenesBioticosSintomas">Desórdenes bióticos: síntomas</label>
-                <textarea id="f_desordenesBioticosSintomas" class="textarea-control textarea-compact" placeholder="Plagas, enfermedades, hongos xilófagos"></textarea>
+                <label class="field-label" for="f_agentesBioticosSignosySintomas">Agentes bióticos: signos y síntomas</label>
+                <textarea id="f_agentesBioticosSignosySintomas" class="textarea-control textarea-compact" placeholder="Plagas, enfermedades, hongos xilófagos"></textarea>
                 <span class="field-guide">Plagas, enfermedades, hongos xilófagos</span>
               </div>
 
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_desordenesBioticosSignos">Desórdenes bióticos: signos</label>
-                <textarea id="f_desordenesBioticosSignos" class="textarea-control textarea-compact" placeholder="Plagas, enfermedades, hongos xilófagos"></textarea>
-                <span class="field-guide">Plagas, enfermedades, hongos xilófagos</span>
-              </div>
-
-              <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_desordenesAbioticosSintomas">Desórdenes abióticos: síntomas</label>
-                <textarea id="f_desordenesAbioticosSintomas" class="textarea-control textarea-compact" placeholder="Estrés hídrico, compactación, heridas mecánicas, rayos"></textarea>
-                <span class="field-guide">Estrés hídrico, compactación, heridas mecánicas, rayos</span>
-              </div>
-
-              <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_desordenesAbioticosSignos">Desórdenes abióticos: signos</label>
-                <textarea id="f_desordenesAbioticosSignos" class="textarea-control textarea-compact" placeholder="Estrés hídrico, compactación, heridas mecánicas, rayos"></textarea>
+                <label class="field-label" for="f_agentesAbioticosSignosySintomas">Agentes abióticos: signos y síntomas</label>
+                <textarea id="f_agentesAbioticosSignosySintomas" class="textarea-control textarea-compact" placeholder="Estrés hídrico, compactación, heridas mecánicas, rayos"></textarea>
                 <span class="field-guide">Estrés hídrico, compactación, heridas mecánicas, rayos</span>
               </div>
             </div>
@@ -1561,8 +1554,8 @@
 
               <div class="field-group ficha-span-2">
                 <label class="field-label" for="f_tronco">Tronco</label>
-                <textarea id="f_tronco" class="textarea-control textarea-compact" placeholder="Cavidades, fisuras, corteza incluida"></textarea>
-                <span class="field-guide">Cavidades, fisuras, corteza incluida</span>
+                <textarea id="f_tronco" class="textarea-control textarea-compact" placeholder="Cavidades, fisuras, descortezamiento"></textarea>
+                <span class="field-guide">Cavidades, fisuras, descortezamiento</span>
               </div>
 
               <div class="field-group ficha-span-2">
@@ -1573,8 +1566,8 @@
 
               <div class="field-group ficha-span-2">
                 <label class="field-label" for="f_copa">Copa</label>
-                <textarea id="f_copa" class="textarea-control textarea-compact" placeholder="Ramas secas, descompensación"></textarea>
-                <span class="field-guide">Ramas secas, descompensación</span>
+                <textarea id="f_copa" class="textarea-control textarea-compact" placeholder="Ramas secas, brazo de palanca"></textarea>
+                <span class="field-guide">Ramas secas, brazo de palanca</span>
               </div>
 
               <div class="field-group">
@@ -1659,14 +1652,14 @@
               </div>
 
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_dianasMoviblesTexto">Dianas movibles</label>
-                <input id="f_dianasMoviblesTexto" class="input-control input-compact" type="text" placeholder="Contenedores, terrazas, parques infantiles" />
+                <label class="field-label" for="f_dianasMovibles">Dianas movibles</label>
+                <input id="f_dianasMovibles" class="input-control input-compact" type="text" placeholder="Contenedores, terrazas, parques infantiles" />
                 <span class="field-guide">Contenedores, terrazas, parques infantiles</span>
               </div>
 
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_dianasMoviblesTipo">Dianas móviles</label>
-                <select id="f_dianasMoviblesTipo" class="select-control select-compact">
+                <label class="field-label" for="f_dianasMoviles">Dianas móviles</label>
+                <select id="f_dianasMoviles" class="select-control select-compact">
                   <option value="">— Seleccionar —</option>
                   <option value="Peatones">Peatones</option>
                   <option value="Automóviles">Automóviles</option>
@@ -2164,6 +2157,7 @@
           identificacionUbicacion: {
             direccionEjemplar: "",
             municipioEjemplar: "",
+            inspector: "",
             fechaInspeccion: todayIso,
             codigoId: puntoId || "",
             coordenadasGps: coordsStr,
@@ -2182,11 +2176,9 @@
             vitalidad: "",
             vegetacion: ""
           },
-          desordenesBioticosAbioticos: {
-            desordenesBioticosSintomas: "",
-            desordenesBioticosSignos: "",
-            desordenesAbioticosSintomas: "",
-            desordenesAbioticosSignos: ""
+          agentesBioticosAbioticos: {
+            agentesBioticosSignosySintomas: "",
+            agentesAbioticosSignosySintomas: ""
           },
           biomecanicaEstatica: {
             suelo: "",
@@ -2205,8 +2197,8 @@
           },
           evaluacionDianas: {
             dianasFijas: "",
-            dianasMoviblesTexto: "",
-            dianasMoviblesTipo: "",
+            dianasMovibles: "",
+            dianasMoviles: "",
             nivelesPermanenciaHumana: "",
             frecuenciaPasoHumano: "",
             frecuenciaPasoVehiculos: "",
@@ -2259,7 +2251,7 @@
 
         const idUb = raw.identificacionUbicacion || {};
         const cfEst = raw.caracteristicasFisicasEstado || {};
-        const dbAb = raw.desordenesBioticosAbioticos || {};
+        const dbAb = raw.agentesBioticosAbioticos || {};
         const bioEst = raw.biomecanicaEstatica || {};
         const dianas = raw.evaluacionDianas || {};
         const traq = raw.valoracionTraq || {};
@@ -2290,6 +2282,7 @@
           identificacionUbicacion: {
             direccionEjemplar: idUb.direccionEjemplar || raw.direccionEjemplar || "",
             municipioEjemplar: idUb.municipioEjemplar || raw.municipioEjemplar || "",
+            inspector: idUb.inspector || "",
             fechaInspeccion: legacyInspeccion,
             codigoId: idUb.codigoId || raw.codigoId || raw.puntoId || fallbackPuntoId || "",
             coordenadasGps: idUb.coordenadasGps || defaultCoordText,
@@ -2308,21 +2301,9 @@
             vitalidad: cfEst.vitalidad || raw.caracteristicasFisicas?.vitalidad || "",
             vegetacion: cfEst.vegetacion || raw.caracteristicasFisicas?.densidadCopaCapacidadFotosintetica || ""
           },
-          desordenesBioticosAbioticos: {
-            desordenesBioticosSintomas:
-              dbAb.desordenesBioticosSintomas ||
-              raw.desordenesBioticosAbioticos?.desordenesBioticos ||
-              raw.sintomasSignos?.sintomas ||
-              "",
-            desordenesBioticosSignos:
-              dbAb.desordenesBioticosSignos ||
-              raw.sintomasSignos?.signos ||
-              "",
-            desordenesAbioticosSintomas:
-              dbAb.desordenesAbioticosSintomas ||
-              raw.desordenesBioticosAbioticos?.desordenesAbioticos ||
-              "",
-            desordenesAbioticosSignos: dbAb.desordenesAbioticosSignos || ""
+          agentesBioticosAbioticos: {
+            agentesBioticosSignosySintomas: dbAb.agentesBioticosSignosySintomas || "",
+            agentesAbioticosSignosySintomas: dbAb.agentesAbioticosSignosySintomas || ""
           },
           biomecanicaEstatica: {
             suelo: bioEst.suelo || raw.biomecanica?.suello || "",
@@ -2341,8 +2322,8 @@
           },
           evaluacionDianas: {
             dianasFijas: dianas.dianasFijas || raw.diana?.dianasFijas || "",
-            dianasMoviblesTexto: dianas.dianasMoviblesTexto || raw.diana?.dianasMoviles || "",
-            dianasMoviblesTipo: dianas.dianasMoviblesTipo || raw.diana?.dianasMoviles2 || "",
+            dianasMovibles: dianas.dianasMovibles || "",
+            dianasMoviles: dianas.dianasMoviles || "",
             nivelesPermanenciaHumana: dianas.nivelesPermanenciaHumana || raw.diana?.nivelPermanenciaHumana || "",
             frecuenciaPasoHumano: dianas.frecuenciaPasoHumano || raw.diana?.frecuenciaPasoHumano || "",
             frecuenciaPasoVehiculos: dianas.frecuenciaPasoVehiculos || raw.diana?.frecuenciaPasoVehiculos || "",
@@ -2622,7 +2603,7 @@
         const f = migrateFichaToV3(ficha, ficha?.puntoId || "", fallbackLat, fallbackLng);
         const idUb = f.identificacionUbicacion;
         const cfEst = f.caracteristicasFisicasEstado;
-        const dbAb = f.desordenesBioticosAbioticos;
+        const dbAb = f.agentesBioticosAbioticos;
         const bioEst = f.biomecanicaEstatica;
         const dianas = f.evaluacionDianas;
         const traq = f.valoracionTraq;
@@ -2631,6 +2612,7 @@
 
         document.getElementById("f_direccionEjemplar").value = idUb.direccionEjemplar || "";
         document.getElementById("f_municipioEjemplar").value = idUb.municipioEjemplar || "";
+        document.getElementById("f_inspector").value = idUb.inspector || "";
         document.getElementById("f_fechaInspeccion").value = normalizeDateForInput(idUb.fechaInspeccion) || "";
         document.getElementById("f_codigoId").value = idUb.codigoId || f.puntoId || "";
         const coordFallback =
@@ -2656,10 +2638,8 @@
         document.getElementById("f_vitalidad").value = cfEst.vitalidad || "";
         document.getElementById("f_vegetacion").value = cfEst.vegetacion || "";
 
-        document.getElementById("f_desordenesBioticosSintomas").value = dbAb.desordenesBioticosSintomas || "";
-        document.getElementById("f_desordenesBioticosSignos").value = dbAb.desordenesBioticosSignos || "";
-        document.getElementById("f_desordenesAbioticosSintomas").value = dbAb.desordenesAbioticosSintomas || "";
-        document.getElementById("f_desordenesAbioticosSignos").value = dbAb.desordenesAbioticosSignos || "";
+        document.getElementById("f_agentesBioticosSignosySintomas").value = dbAb.agentesBioticosSignosySintomas || "";
+        document.getElementById("f_agentesAbioticosSignosySintomas").value = dbAb.agentesAbioticosSignosySintomas || "";
 
         document.getElementById("f_suelo").value = bioEst.suelo || "";
         document.getElementById("f_cuelloRadicular").value = bioEst.cuelloRadicular || "";
@@ -2676,8 +2656,8 @@
         document.getElementById("f_cambiosDinamicaViento").value = bioEst.cambiosDinamicaViento || "";
 
         document.getElementById("f_dianasFijas").value = dianas.dianasFijas || "";
-        document.getElementById("f_dianasMoviblesTexto").value = dianas.dianasMoviblesTexto || "";
-        document.getElementById("f_dianasMoviblesTipo").value = dianas.dianasMoviblesTipo || "";
+        document.getElementById("f_dianasMovibles").value = dianas.dianasMovibles || "";
+        document.getElementById("f_dianasMoviles").value = dianas.dianasMoviles || "";
         document.getElementById("f_nivelesPermanenciaHumana").value = dianas.nivelesPermanenciaHumana || "";
         document.getElementById("f_frecuenciaPasoHumano").value = dianas.frecuenciaPasoHumano || "";
         document.getElementById("f_frecuenciaPasoVehiculos").value = dianas.frecuenciaPasoVehiculos || "";
@@ -2720,6 +2700,7 @@
           identificacionUbicacion: {
             direccionEjemplar: document.getElementById("f_direccionEjemplar").value.trim(),
             municipioEjemplar: document.getElementById("f_municipioEjemplar").value.trim(),
+            inspector: document.getElementById("f_inspector").value.trim(),
             fechaInspeccion: document.getElementById("f_fechaInspeccion").value.trim(),
             codigoId: document.getElementById("f_codigoId").value.trim(),
             coordenadasGps: coordsInputVal || defaultCoordsVal,
@@ -2738,11 +2719,9 @@
             vitalidad: document.getElementById("f_vitalidad").value,
             vegetacion: document.getElementById("f_vegetacion").value
           },
-          desordenesBioticosAbioticos: {
-            desordenesBioticosSintomas: document.getElementById("f_desordenesBioticosSintomas").value.trim(),
-            desordenesBioticosSignos: document.getElementById("f_desordenesBioticosSignos").value.trim(),
-            desordenesAbioticosSintomas: document.getElementById("f_desordenesAbioticosSintomas").value.trim(),
-            desordenesAbioticosSignos: document.getElementById("f_desordenesAbioticosSignos").value.trim()
+          agentesBioticosAbioticos: {
+            agentesBioticosSignosySintomas: document.getElementById("f_agentesBioticosSignosySintomas").value.trim(),
+            agentesAbioticosSignosySintomas: document.getElementById("f_agentesAbioticosSignosySintomas").value.trim()
           },
           biomecanicaEstatica: {
             suelo: document.getElementById("f_suelo").value.trim(),
@@ -2761,8 +2740,8 @@
           },
           evaluacionDianas: {
             dianasFijas: document.getElementById("f_dianasFijas").value.trim(),
-            dianasMoviblesTexto: document.getElementById("f_dianasMoviblesTexto").value.trim(),
-            dianasMoviblesTipo: document.getElementById("f_dianasMoviblesTipo").value,
+            dianasMovibles: document.getElementById("f_dianasMovibles").value.trim(),
+            dianasMoviles: document.getElementById("f_dianasMoviles").value,
             nivelesPermanenciaHumana: document.getElementById("f_nivelesPermanenciaHumana").value,
             frecuenciaPasoHumano: document.getElementById("f_frecuenciaPasoHumano").value,
             frecuenciaPasoVehiculos: document.getElementById("f_frecuenciaPasoVehiculos").value,
