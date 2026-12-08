@@ -1247,16 +1247,16 @@
   </header>
 
   <div id="layerPopover" class="layer-popover" role="menu">
-    <button class="layer-option" data-layer="roadmap" type="button">
-      <span class="inline-icon-label"><span data-icon="map" data-size="16"></span><span>Google Callejero</span></span>
+    <button class="layer-option selected" data-layer="google" type="button">
+      <span class="inline-icon-label"><span data-icon="satellite" data-size="16"></span><span>Satélite Google</span></span>
       <span class="layer-check-slot"></span>
     </button>
-    <button class="layer-option selected" data-layer="satellite" type="button">
-      <span class="inline-icon-label"><span data-icon="satellite" data-size="16"></span><span>Google Satélite</span></span>
+    <button class="layer-option" data-layer="esri" type="button">
+      <span class="inline-icon-label"><span data-icon="satellite" data-size="16"></span><span>Satélite ESRI</span></span>
       <span class="layer-check-slot"></span>
     </button>
-    <button class="layer-option" data-layer="hybrid" type="button">
-      <span class="inline-icon-label"><span data-icon="globe" data-size="16"></span><span>Google Híbrido</span></span>
+    <button class="layer-option" data-layer="pnoa" type="button">
+      <span class="inline-icon-label"><span data-icon="satellite" data-size="16"></span><span>Satélite PNOA</span></span>
       <span class="layer-check-slot"></span>
     </button>
   </div>
@@ -1266,7 +1266,7 @@
   </button>
 
   <div class="fab-stack-right">
-    <button id="layerBtn" class="fab-secondary" type="button" title="Cambiar capa de Google Maps" aria-label="Cambiar capa de mapa">
+    <button id="layerBtn" class="fab-secondary" type="button" title="Cambiar capa de satélite" aria-label="Cambiar capa de mapa">
       <span data-icon="layers" data-size="21"></span>
     </button>
     <button id="manualBtn" class="fab-secondary" type="button" title="Modo manual: situar el punto GPS a mano" aria-label="Modo manual de posición" aria-pressed="false">
@@ -3238,27 +3238,42 @@
       });
       map.addLayer(markerCluster);
 
-      const googleLayers = {
-        roadmap: L.tileLayer("https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", {
+      /* Tres ortofotos satélite: Google, Esri World Imagery y PNOA (IGN España).
+         Esri/PNOA nativos hasta z19; Leaflet amplía hasta z21. Google llega a z21. */
+      const ESRI_BASE = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+      const ESRI_ATTR =
+        "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community";
+      const PNOA_URL =
+        "https://www.ign.es/wmts/pnoa-ma?request=getTile&service=WMTS&version=1.0.0" +
+        "&layer=OI.OrthoimageCoverage&style=default&format=image/jpeg" +
+        "&tilematrixset=GoogleMapsCompatible&tilematrix={z}&tilerow={y}&tilecol={x}";
+      const PNOA_ATTR =
+        'PNOA &copy; <a href="https://www.ign.es" target="_blank" rel="noopener">Instituto Geogr&aacute;fico Nacional</a> (CC BY 4.0 scne.es)';
+
+      const baseLayers = {
+        google: L.tileLayer("https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}", {
           subdomains: ["0", "1", "2", "3"],
           maxZoom: 21,
           attribution: "&copy; Google Maps"
         }),
-        satellite: L.tileLayer("https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}", {
-          subdomains: ["0", "1", "2", "3"],
+        esri: L.tileLayer(`${ESRI_BASE}World_Imagery/MapServer/tile/{z}/{y}/{x}`, {
           maxZoom: 21,
-          attribution: "&copy; Google Maps"
+          maxNativeZoom: 19,
+          attribution: ESRI_ATTR
         }),
-        hybrid: L.tileLayer("https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
-          subdomains: ["0", "1", "2", "3"],
+        pnoa: L.tileLayer(PNOA_URL, {
           maxZoom: 21,
-          attribution: "&copy; Google Maps"
+          maxNativeZoom: 19,
+          attribution: PNOA_ATTR
         })
       };
 
-      const savedLayerKey = localStorage.getItem(LAYER_KEY) || "satellite";
-      let activeLayerKey = googleLayers[savedLayerKey] ? savedLayerKey : "satellite";
-      googleLayers[activeLayerKey].addTo(map);
+      // Migración de claves antiguas (roadmap/satellite/hybrid) a las nuevas
+      const LEGACY_LAYER_MAP = { roadmap: "google", satellite: "google", hybrid: "google" };
+      let savedLayerKey = localStorage.getItem(LAYER_KEY) || "google";
+      if (LEGACY_LAYER_MAP[savedLayerKey]) savedLayerKey = LEGACY_LAYER_MAP[savedLayerKey];
+      let activeLayerKey = baseLayers[savedLayerKey] ? savedLayerKey : "google";
+      baseLayers[activeLayerKey].addTo(map);
       updateLayerUi();
 
       const userMarker = L.marker([0, 0], {
@@ -3809,12 +3824,12 @@
       document.querySelectorAll(".layer-option").forEach((btn) => {
         btn.addEventListener("click", () => {
           const key = btn.dataset.layer;
-          if (!googleLayers[key] || key === activeLayerKey) {
+          if (!baseLayers[key] || key === activeLayerKey) {
             layerPopover.classList.remove("open");
             return;
           }
-          map.removeLayer(googleLayers[activeLayerKey]);
-          googleLayers[key].addTo(map);
+          map.removeLayer(baseLayers[activeLayerKey]);
+          baseLayers[key].addTo(map);
           activeLayerKey = key;
           try {
             localStorage.setItem(LAYER_KEY, key);
