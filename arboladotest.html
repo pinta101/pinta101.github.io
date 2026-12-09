@@ -5848,6 +5848,7 @@ ${url}`;
       //  6) Watershed con marcadores sobre la distancia -> una región por copa.
       //  7) Radio = sqrt(área/π); filtros de forma (área, solidez, elongación) y margen de borde.
       function treeDetect(data, sens, minDiamM) {
+        const SHADOW_ON = true;
         const { imgData, w, h, mpp } = data;
         const px = imgData.data;
         const n = w * h;
@@ -5899,41 +5900,75 @@ ${url}`;
             lbg[i] = cB ? boxSum(iL, Xa, Ya, Xb, Yb) / cB : mL;
           }
         }
-        // Otsu sobre el verdor suavizado en [-0.3, 0.4]
+        // Otsu sobre el verdor suavizado en [-0.3, 0.4]: uno global (respaldo) y uno por bloques (adaptativo).
+        // Una vista mixta (regadío muy verde + olivar grisáceo + erial) no se separa bien con un único umbral.
         const BINS = 140, LO = -0.3, HI = 0.4;
+        const binOf = (v) => Math.min(BINS - 1, Math.max(0, Math.floor(((v - LO) / (HI - LO)) * BINS)));
+        const otsuOf = (hs, off, total) => {
+          let sumAll = 0, sumSq = 0;
+          for (let i = 0; i < BINS; i++) { const c = hs[off + i]; sumAll += i * c; sumSq += i * i * c; }
+          let wB = 0, sumB = 0, best = -1, bestBin = 0;
+          for (let i = 0; i < BINS; i++) {
+            wB += hs[off + i];
+            if (!wB) continue;
+            const wF = total - wB;
+            if (!wF) break;
+            sumB += i * hs[off + i];
+            const mB = sumB / wB, mF = (sumAll - sumB) / wF;
+            const v = wB * wF * (mB - mF) * (mB - mF);
+            if (v > best) { best = v; bestBin = i; }
+          }
+          // eta (0..1): separación entre clases. Con poca vegetación el histograma no es bimodal y Otsu
+          // se ajusta al ruido del suelo -> umbral demasiado bajo -> falsos positivos.
+          const varTot = total ? sumSq / total - (sumAll / total) * (sumAll / total) : 0;
+          const eta = varTot > 0 && total ? best / (total * total * varTot) : 0;
+          let bs0 = LO + ((bestBin + 0.5) / BINS) * (HI - LO);
+          bs0 = Math.min(0.12, Math.max(0.03, bs0));
+          return { base: eta < 0.4 ? Math.max(bs0, 0.06) : bs0, eta };
+        };
+        // Bloques de ~150 m (entre 96 y 400 px)
+        const blk = Math.max(96, Math.min(400, Math.round(150 / mpp)));
+        const nbx = Math.max(1, Math.round(w / blk)), nby = Math.max(1, Math.round(h / blk));
+        const bw = w / nbx, bh = h / nby;
         const hist = new Float64Array(BINS);
+        const bHist = new Float64Array(nbx * nby * BINS), bTot = new Float64Array(nbx * nby);
         let total = 0;
         const sdVals = [];
-        for (let i = 0; i < n; i++) {
-          if (!valid[i]) continue;
-          hist[Math.min(BINS - 1, Math.max(0, Math.floor(((sm[i] - LO) / (HI - LO)) * BINS)))]++; total++;
-          if ((i & 15) === 0) sdVals.push(sd[i]);
+        for (let y = 0; y < h; y++) {
+          const byi = Math.min(nby - 1, Math.floor(y / bh)) * nbx;
+          for (let x = 0; x < w; x++) {
+            const i = y * w + x;
+            if (!valid[i]) continue;
+            const bn = binOf(sm[i]);
+            hist[bn]++; total++;
+            const bi = byi + Math.min(nbx - 1, Math.floor(x / bw));
+            bHist[bi * BINS + bn]++; bTot[bi]++;
+            if ((i & 15) === 0) sdVals.push(sd[i]);
+          }
         }
-        let sumAll = 0;
-        let sumSq = 0;
-        for (let i = 0; i < BINS; i++) { sumAll += i * hist[i]; sumSq += i * i * hist[i]; }
-        let wB = 0, sumB = 0, best = -1, bestBin = 0;
-        for (let i = 0; i < BINS; i++) {
-          wB += hist[i];
-          if (!wB) continue;
-          const wF = total - wB;
-          if (!wF) break;
-          sumB += i * hist[i];
-          const mB = sumB / wB, mF = (sumAll - sumB) / wF;
-          const v = wB * wF * (mB - mF) * (mB - mF);
-          if (v > best) { best = v; bestBin = i; }
+        const baseG = otsuOf(hist, 0, total).base;
+        const bBase = new Float32Array(nbx * nby);
+        for (let bi = 0; bi < nbx * nby; bi++) {
+          // bloques con pocos píxeles: histograma poco fiable -> umbral global
+          bBase[bi] = bTot[bi] < 1500 ? baseG : otsuOf(bHist, bi * BINS, bTot[bi]).base;
         }
-        let base = LO + ((bestBin + 0.5) / BINS) * (HI - LO);
-        // Separación entre clases (eta 0..1). Con poca vegetación el histograma no es bimodal y Otsu
-        // se ajusta al ruido del suelo -> umbral demasiado bajo -> falsos positivos.
-        const varTot = total ? sumSq / total - (sumAll / total) * (sumAll / total) : 0;
-        const eta = varTot > 0 && total ? best / (total * total * varTot) : 0;
-        base = Math.min(0.12, Math.max(0.03, base));
-        if (eta < 0.4) base = Math.max(base, 0.06);
+        // Interpolación bilinear entre centros de bloque (evita saltos en las fronteras)
+        const cx0 = new Int32Array(w), cx1 = new Int32Array(w), cwx = new Float32Array(w);
+        for (let x = 0; x < w; x++) {
+          const f = Math.min(nbx - 1, Math.max(0, x / bw - 0.5));
+          const i0 = Math.floor(f); cx0[x] = i0; cx1[x] = Math.min(nbx - 1, i0 + 1); cwx[x] = f - i0;
+        }
+        const baseRow = new Float32Array(w);
+        const baseRowAt = (y) => {
+          const f = Math.min(nby - 1, Math.max(0, y / bh - 0.5));
+          const j0 = Math.floor(f), j1 = Math.min(nby - 1, j0 + 1), wy = f - j0;
+          for (let x = 0; x < w; x++) {
+            const a0 = bBase[j0 * nbx + cx0[x]] * (1 - cwx[x]) + bBase[j0 * nbx + cx1[x]] * cwx[x];
+            const a1 = bBase[j1 * nbx + cx0[x]] * (1 - cwx[x]) + bBase[j1 * nbx + cx1[x]] * cwx[x];
+            baseRow[x] = a0 * (1 - wy) + a1 * wy;
+          }
+        };
         const s01 = (100 - sens) / 100;
-        const thr = base + 0.01 + s01 * 0.06;
-        // Copas grisáceas: aún exigen verdor real (antes llegaba a -0.01, es decir, píxeles neutros)
-        const thrGrey = Math.max(0.025, thr - 0.04);
         const darkRatio = 0.85 - s01 * 0.07;        // "más oscuro que el entorno"
         sdVals.sort((a, b) => a - b);
         const texLow = Math.max(4, sdVals.length ? sdVals[Math.floor(sdVals.length * 0.35)] : 6); // textura de lo liso
@@ -5941,7 +5976,11 @@ ${url}`;
         let mask = new Uint8Array(n);
         const kind = new Uint8Array(n); // 1 = verde franco, 2 = solo copa grisácea
         for (let i = 0; i < n; i++) {
+          if (i % w === 0) baseRowAt((i / w) | 0);
           if (!valid[i] && !(sm[i] > 0)) continue;
+          const thr = baseRow[i % w] + 0.01 + s01 * 0.06;
+          // Copas grisáceas: aún exigen verdor real (antes llegaba a -0.01, es decir, píxeles neutros)
+          const thrGrey = Math.max(0.025, thr - 0.04);
           const green = sm[i] > thr;
           const darker = lm[i] < lbg[i] * darkRatio;
           const greyCrown = sm[i] > thrGrey && darker && sd[i] > texLow * 0.8;
@@ -6209,7 +6248,7 @@ ${url}`;
         }
         const vb = data.view || { x0: 0, y0: 0, x1: w, y1: h };
         const minArea = Math.PI * minR * minR * 0.8;
-        const out = [];
+        const cands = [];
         for (let k = 1; k <= K; k++) {
           const a = A[k];
           if (a < minArea) continue;
@@ -6241,9 +6280,78 @@ ${url}`;
           if (ellipseA > 0 && a / ellipseA < 0.55) continue; // forma muy irregular
           // Centro: media entre el máximo de distancia y el centroide de la región
           const x = (s.x + mx) / 2, y = (s.y + my) / 2;
-          // Margen de borde: solo copas cuyo centro cae dentro de la vista real
-          if (x < vb.x0 || y < vb.y0 || x >= vb.x1 || y >= vb.y1) continue;
-          out.push({ x, y, r: Math.min(rArea, s.d * 1.6) });
+          cands.push({
+            x, y, r: Math.min(rArea, s.d * 1.6), sh: NaN, drop: false,
+            grey: Gc[k] / a < 0.35,
+            own: edgePx[k] ? 1 - sharedPx[k] / edgePx[k] : 1
+          });
+          if (cands.length >= TREE_MAX_DETECTIONS * 2) break;
+        }
+
+        // ---------- Sombra ----------
+        // Un árbol proyecta sombra hacia el lado opuesto al sol; césped, cultivos, manchas de matorral bajo,
+        // rocas o parcelas oscuras no. 1) Se estima la dirección común de las sombras con todas las copas
+        // (votos por octante: el lado más oscuro del anillo exterior). 2) Si hay dirección fiable, se mide
+        // para cada copa cuánto más oscuro es el abanico del lado de la sombra que el del lado iluminado.
+        // Solo se mira en píxeles fuera de la máscara (no cuenta lo que sea otra copa).
+        const coneLum = (c, a0, half) => {
+          let s = 0, q = 0;
+          for (let j = -3; j <= 3; j++) {
+            const ang = a0 + (j * half) / 3, ca = Math.cos(ang), sa = Math.sin(ang);
+            for (let t = 0; t < 4; t++) {
+              const rr = c.r * (1.1 + t * 0.2) + 1;
+              const qx = Math.round(c.x + rr * ca), qy = Math.round(c.y + rr * sa);
+              if (qx < 0 || qy < 0 || qx >= w || qy >= h) continue;
+              const ii = qy * w + qx;
+              if (mask[ii]) continue;
+              s += lum[ii]; q++;
+            }
+          }
+          return q >= 6 ? s / q : NaN;
+        };
+        let dirOK = false, theta = 0;
+        if (SHADOW_ON) {
+          let vx = 0, vy = 0, vw = 0, voters = 0;
+          for (const c of cands) {
+            if (c.r < 4 || c.own < 0.5) continue;
+            const m = []; let M = 0, nM = 0;
+            for (let k = 0; k < 8; k++) { const v = coneLum(c, (k * Math.PI) / 4, Math.PI / 8); m.push(v); if (v === v) { M += v; nM++; } }
+            if (nM < 6) continue;
+            M /= nM;
+            const ref = Math.max(40, M);
+            let used = false;
+            for (let k = 0; k < 8; k++) {
+              if (m[k] !== m[k]) continue;
+              const wgt = Math.max(0, (M - m[k]) / ref - 0.03);
+              if (wgt > 0) { vx += wgt * Math.cos((k * Math.PI) / 4); vy += wgt * Math.sin((k * Math.PI) / 4); vw += wgt; used = true; }
+            }
+            if (used) voters++;
+          }
+          const coh = vw > 0 ? Math.hypot(vx, vy) / vw : 0;
+          dirOK = voters >= 8 && coh >= 0.3;
+          theta = Math.atan2(vy, vx);
+          if (globalThis.DBG) console.log('sombra: votantes', voters, 'coherencia', coh.toFixed(2), 'dir(grados, y hacia abajo)', Math.round((theta * 180) / Math.PI), dirOK ? 'OK' : 'no fiable');
+        }
+        const inV = cands.filter((c) => c.x >= vb.x0 && c.y >= vb.y0 && c.x < vb.x1 && c.y < vb.y1); // margen de borde
+        if (dirOK) {
+          const vals = [];
+          for (const c of inV) {
+            if (c.r < 3) continue;
+            const ls = coneLum(c, theta, 0.6), lo = coneLum(c, theta + Math.PI, 0.6);
+            if (ls === ls && lo === lo) { c.sh = (lo - ls) / Math.max(40, lo); vals.push(c.sh); }
+          }
+          // Umbral autocalibrado: manda el contraste de sombra "típico" de esta imagen (mediana).
+          // Con sombras fuertes se exige más; con sombras débiles (suelo oscuro, sol alto) se exige menos.
+          vals.sort((p, q) => p - q);
+          const med = vals.length >= 8 ? vals[Math.floor(vals.length / 2)] : 0;
+          const limGreen = Math.max(0.03, 0.35 * med), limGrey = Math.max(0.05, 0.5 * med);
+          if (globalThis.DBG) console.log('sombra: mediana', med.toFixed(2), 'umbral verde', limGreen.toFixed(2), 'gris', limGrey.toFixed(2));
+          for (const c of inV) if (c.sh === c.sh && c.sh < (c.grey ? limGrey : limGreen)) c.drop = true;
+        }
+        const out = [];
+        for (const c of inV) {
+          if (c.drop) continue;
+          out.push({ x: c.x, y: c.y, r: c.r, sh: c.sh });
           if (out.length >= TREE_MAX_DETECTIONS) break;
         }
         return out;
