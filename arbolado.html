@@ -1151,6 +1151,52 @@
       flex-shrink: 0;
     }
 
+    .photo-pick-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .photo-pick-btn {
+      width: 100%;
+      min-height: 44px;
+      font-size: 14px;
+      border-radius: 12px;
+      gap: 8px;
+    }
+    .photo-pick-menu {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 6px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      box-shadow: var(--shadow);
+    }
+    .photo-pick-menu[hidden] {
+      display: none;
+    }
+    .photo-pick-option {
+      border: none;
+      background: transparent;
+      padding: 12px 12px;
+      border-radius: 10px;
+      text-align: left;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: inherit;
+    }
+    .photo-pick-option:hover,
+    .photo-pick-option:active {
+      background: #eff6ff;
+      color: var(--accent-dark);
+    }
     .photo-preview-box {
       display: none;
       flex-direction: column;
@@ -1478,9 +1524,28 @@
               </div>
 
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_fotografiaEjemplar">Fotografía del ejemplar</label>
+                <label class="field-label">Fotografía del ejemplar</label>
                 <span class="field-guide">Vista general</span>
-                <input id="f_fotografiaEjemplar" class="input-control input-compact" type="file" accept="image/*" />
+                <div class="photo-pick-wrap">
+                  <button id="photoPickBtn" class="btn btn-outline photo-pick-btn" type="button" aria-haspopup="menu" aria-expanded="false">
+                    <span data-icon="camera" data-size="16"></span>
+                    <span>Añadir / cambiar</span>
+                  </button>
+                  <div id="photoPickMenu" class="photo-pick-menu" role="menu" hidden>
+                    <button class="photo-pick-option" type="button" data-photo-source="camera" role="menuitem">
+                      <span data-icon="camera" data-size="16"></span>
+                      <span>Cámara</span>
+                    </button>
+                    <button class="photo-pick-option" type="button" data-photo-source="gallery" role="menuitem">
+                      <span data-icon="download" data-size="16"></span>
+                      <span>Galería</span>
+                    </button>
+                  </div>
+                </div>
+                <!-- Cámara trasera (Android/iOS) -->
+                <input id="f_fotografiaCamara" type="file" accept="image/*" capture="environment" hidden />
+                <!-- Galería, archivos, Google Drive, etc. -->
+                <input id="f_fotografiaEjemplar" type="file" accept="image/*" hidden />
                 <div id="fotoPreviewBox" class="photo-preview-box">
                   <img id="fotoPreviewImg" class="photo-preview-img" alt="Vista general del ejemplar" />
                   <div class="photo-meta-row">
@@ -2679,7 +2744,8 @@
         document.getElementById("f_especie").value = idUb.especie || "";
         document.getElementById("f_edadCronologica").value = idUb.edadCronologica || "";
         document.getElementById("f_tipoInspeccion").value = idUb.tipoInspeccion || "";
-        document.getElementById("f_fotografiaEjemplar").value = "";
+        try { document.getElementById("f_fotografiaEjemplar").value = ""; } catch (_) {}
+        try { document.getElementById("f_fotografiaCamara").value = ""; } catch (_) {}
         draftPhotoData = {
           dataUrl: idUb.fotografiaEjemplarDataUrl || "",
           name: idUb.fotografiaEjemplarNombre || ""
@@ -2829,9 +2895,12 @@
         };
       }
 
-      document.getElementById("f_fotografiaEjemplar").addEventListener("change", (e) => {
-        const file = e.target.files && e.target.files[0];
+      function handlePhotoFileSelected(file, sourceInput) {
         if (!file) return;
+        // Reinicia el input para poder volver a elegir el mismo archivo o repetir la foto
+        if (sourceInput) {
+          try { sourceInput.value = ""; } catch (_) {}
+        }
         const reader = new FileReader();
         reader.onload = (ev) => {
           const rawUrl = String(ev.target.result || "");
@@ -2856,23 +2925,84 @@
             ctx.drawImage(img, 0, 0, w, h);
             draftPhotoData = {
               dataUrl: canvas.toDataURL("image/jpeg", 0.55),
-              name: file.name
+              name: file.name || "foto.jpg"
             };
             updatePhotoPreviewUi(draftPhotoData.dataUrl, draftPhotoData.name);
             showToast("Fotografía cargada", "camera");
           };
           img.onerror = () => {
-            draftPhotoData = { dataUrl: rawUrl, name: file.name };
+            draftPhotoData = { dataUrl: rawUrl, name: file.name || "foto.jpg" };
             updatePhotoPreviewUi(draftPhotoData.dataUrl, draftPhotoData.name);
+            showToast("Fotografía cargada", "camera");
           };
           img.src = rawUrl;
         };
+        reader.onerror = () => showToast("No se pudo leer la imagen", "alert");
         reader.readAsDataURL(file);
+      }
+
+      // Cámara: capture="environment" abre la cámara trasera en la mayoría de Android/iOS
+      const fotoCamaraInput = document.getElementById("f_fotografiaCamara");
+      // Galería / archivos / Drive: sin capture, el sistema muestra el selector completo
+      const fotoGaleriaInput = document.getElementById("f_fotografiaEjemplar");
+      const photoPickBtn = document.getElementById("photoPickBtn");
+      const photoPickMenu = document.getElementById("photoPickMenu");
+
+      function closePhotoPickMenu() {
+        if (!photoPickMenu) return;
+        photoPickMenu.hidden = true;
+        if (photoPickBtn) photoPickBtn.setAttribute("aria-expanded", "false");
+      }
+
+      function openPhotoPickMenu() {
+        if (!photoPickMenu) return;
+        photoPickMenu.hidden = false;
+        if (photoPickBtn) photoPickBtn.setAttribute("aria-expanded", "true");
+      }
+
+      function togglePhotoPickMenu() {
+        if (!photoPickMenu) return;
+        if (photoPickMenu.hidden) openPhotoPickMenu();
+        else closePhotoPickMenu();
+      }
+
+      if (photoPickBtn) {
+        photoPickBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          togglePhotoPickMenu();
+        });
+      }
+      if (photoPickMenu) {
+        photoPickMenu.addEventListener("click", (e) => {
+          const opt = e.target.closest("[data-photo-source]");
+          if (!opt) return;
+          e.stopPropagation();
+          const source = opt.getAttribute("data-photo-source");
+          closePhotoPickMenu();
+          // Pequeño retardo para que el menú se cierre antes de abrir el selector nativo
+          setTimeout(() => {
+            if (source === "camera") fotoCamaraInput.click();
+            else fotoGaleriaInput.click();
+          }, 50);
+        });
+      }
+      // Cerrar el menú al tocar fuera
+      document.addEventListener("click", (e) => {
+        if (!photoPickMenu || photoPickMenu.hidden) return;
+        if (e.target.closest(".photo-pick-wrap")) return;
+        closePhotoPickMenu();
+      });
+      fotoCamaraInput.addEventListener("change", (e) => {
+        handlePhotoFileSelected(e.target.files && e.target.files[0], e.target);
+      });
+      fotoGaleriaInput.addEventListener("change", (e) => {
+        handlePhotoFileSelected(e.target.files && e.target.files[0], e.target);
       });
 
       document.getElementById("clearFotoBtn").addEventListener("click", () => {
         draftPhotoData = { dataUrl: "", name: "" };
-        document.getElementById("f_fotografiaEjemplar").value = "";
+        try { document.getElementById("f_fotografiaEjemplar").value = ""; } catch (_) {}
+        try { document.getElementById("f_fotografiaCamara").value = ""; } catch (_) {}
         updatePhotoPreviewUi("", "");
         showToast("Fotografía quitada");
       });
