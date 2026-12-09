@@ -274,13 +274,12 @@
       transform: scale(0.93);
     }
 
-    /* Pantalla siempre encendida: a la izquierda, a media altura entre los botones de zoom (+/-, arriba) y el indicador
-       de espacio de la base de datos (abajo). La posición exacta se recalcula en JS (positionWakeFab);
-       esta fórmula es solo el valor inicial. */
+    /* Pantalla siempre encendida + detección de árboles: columna izquierda, centrados entre zoom (arriba)
+       e indicador de espacio de la BD (abajo). La posición exacta se recalcula en JS (positionLeftFabs). */
     .wake-fab {
       position: fixed;
       left: calc(14px + var(--safe-left));
-      top: calc((100% + 38px + var(--safe-top) - var(--safe-bottom)) / 2 - 24px);
+      top: calc((100% + 38px + var(--safe-top) - var(--safe-bottom)) / 2 + 6px);
       z-index: 500;
       opacity: 0.45; /* atenuado = desactivado */
     }
@@ -290,11 +289,11 @@
     }
 
 
-    /* Detección de árboles (guía visual): botón a la derecha del de pantalla encendida */
+    /* Detección de árboles (guía visual): encima del de pantalla siempre encendida */
     .tree-fab {
       position: fixed;
-      left: calc(14px + var(--safe-left) + 58px);
-      top: calc((100% + 38px + var(--safe-top) - var(--safe-bottom)) / 2 - 24px);
+      left: calc(14px + var(--safe-left));
+      top: calc((100% + 38px + var(--safe-top) - var(--safe-bottom)) / 2 - 54px);
       z-index: 500;
       opacity: 0.7;
     }
@@ -5518,17 +5517,33 @@ ${url}`;
         wakeLockBtn.setAttribute("aria-label", txt);
       }
 
-      // Centra el botón entre los controles de zoom (+/-, arriba) y el indicador de espacio de la BD (abajo)
-      function positionWakeFab() {
+      // Columna izquierda: detección de árboles encima de pantalla siempre encendida,
+      // centrados en el hueco entre zoom (arriba) e indicador de espacio de la BD (abajo).
+      const LEFT_FAB_GAP = 10;
+      function positionLeftFabs() {
         const above = document.querySelector(".leaflet-control-zoom");
         const below = document.getElementById("idbSizeBadge");
-        if (!above || !below || wakeLockBtn.style.display === "none") return;
+        if (!above || !below) return;
         const a = above.getBoundingClientRect();
         const b = below.getBoundingClientRect();
         if (!a.height || !b.height) return;
-        const h = wakeLockBtn.getBoundingClientRect().height || 48;
-        wakeLockBtn.style.top = `${(a.bottom + b.top) / 2 - h / 2}px`;
+        const mid = (a.bottom + b.top) / 2;
+        const treeBtnEl = document.getElementById("treeDetectBtn");
+        const wakeVisible = wakeLockBtn && wakeLockBtn.style.display !== "none";
+        const treeH = (treeBtnEl && treeBtnEl.getBoundingClientRect().height) || 48;
+        const wakeH = (wakeLockBtn && wakeLockBtn.getBoundingClientRect().height) || 48;
+        if (wakeVisible && treeBtnEl) {
+          const total = treeH + LEFT_FAB_GAP + wakeH;
+          const top0 = mid - total / 2;
+          treeBtnEl.style.top = `${top0}px`;
+          wakeLockBtn.style.top = `${top0 + treeH + LEFT_FAB_GAP}px`;
+        } else if (wakeVisible) {
+          wakeLockBtn.style.top = `${mid - wakeH / 2}px`;
+        } else if (treeBtnEl) {
+          treeBtnEl.style.top = `${mid - treeH / 2}px`;
+        }
       }
+      function positionWakeFab() { positionLeftFabs(); }
 
       async function requestWakeLock() {
         if (!wakeLockSupported || !wakeLockWanted() || document.hidden || wakeLockSentinel) return;
@@ -5613,18 +5628,7 @@ ${url}`;
       let treeOn = false;
       let treeRedrawTimer = null;
 
-      function positionTreeFab() {
-        const above = document.querySelector(".leaflet-control-zoom");
-        const below = document.getElementById("idbSizeBadge");
-        const wakeVisible = wakeLockBtn && wakeLockBtn.style.display !== "none";
-        treeBtn.style.left = wakeVisible ? "" : "calc(14px + var(--safe-left))";
-        if (!above || !below) return;
-        const a = above.getBoundingClientRect();
-        const b = below.getBoundingClientRect();
-        if (!a.height || !b.height) return;
-        const h = treeBtn.getBoundingClientRect().height || 48;
-        treeBtn.style.top = `${(a.bottom + b.top) / 2 - h / 2}px`;
-      }
+      function positionTreeFab() { positionLeftFabs(); }
       window.addEventListener("resize", positionTreeFab);
       window.addEventListener("orientationchange", () => setTimeout(positionTreeFab, 300));
       window.addEventListener("pageshow", () => setTimeout(positionTreeFab, 100));
