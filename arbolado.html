@@ -309,8 +309,10 @@
       width: min(250px, calc(100vw - 92px - var(--safe-left) - var(--safe-right)));
       padding: 10px 12px 12px;
       border-radius: 14px;
-      background: rgba(15, 23, 42, 0.94);
+      background: rgba(15, 23, 42, 0.55);
+      -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
       color: #e2e8f0;
+      max-height: 45vh; overflow-y: auto;
       border: 1px solid rgba(255, 255, 255, 0.12);
       box-shadow: var(--shadow);
       font-size: 12px;
@@ -319,13 +321,11 @@
     .tree-panel.show { display: block; }
     .tree-panel .tp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 13px; }
     .tree-panel .tp-count { color: #fde047; }
+    .tree-panel .tp-close { flex: none; width: 30px; height: 30px; margin: -4px -6px 0 0; border: none; border-radius: 50%; background: rgba(255,255,255,0.15); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+    @media (max-width: 600px) { .tree-panel .tp-note { display: none; } .tree-panel { padding: 8px 10px 10px; } }
     .tree-panel label { display: block; margin-top: 8px; font-weight: 600; color: #cbd5e1; }
     .tree-panel label span { float: right; font-weight: 700; color: #fff; }
     .tree-panel input[type=range] { width: 100%; margin: 4px 0 0; accent-color: #fde047; }
-    .tree-panel button.tp-again {
-      margin-top: 10px; width: 100%; padding: 8px; border: none; border-radius: 10px;
-      background: #fde047; color: #0f172a; font-weight: 700; font-size: 12.5px; cursor: pointer;
-    }
     .tree-panel .tp-note { margin-top: 7px; font-size: 10.5px; color: #94a3b8; line-height: 1.35; }
 
     .db-floating-badge {
@@ -1309,14 +1309,13 @@
   </button>
 
   <div id="treePanel" class="tree-panel" role="group" aria-label="Detección de árboles">
-    <div class="tp-head"><span>Árboles posibles: <span id="treeCount" class="tp-count">0</span></span></div>
+    <div class="tp-head"><span>Árboles posibles: <span id="treeCount" class="tp-count">0</span></span><button id="treePanelClose" class="tp-close" type="button" aria-label="Cerrar panel">×</button></div>
     <label>Sensibilidad <span id="treeSensVal">50</span>
       <input id="treeSens" type="range" min="0" max="100" value="50" />
     </label>
     <label>Copa mínima <span id="treeSizeVal">2.5 m</span>
       <input id="treeSize" type="range" min="1" max="8" step="0.5" value="2.5" />
     </label>
-    <button id="treeAgain" class="tp-again" type="button">Re-analizar esta vista</button>
     <div class="tp-note">Capa temporal: no se guarda. Es solo una guía y puede fallar (sombras, hierba, copas juntas).</div>
   </div>
 
@@ -5905,7 +5904,7 @@ ${url}`;
       }
 
       treeBtn.addEventListener("click", () => { if (treeOn) treeOff(); else treeAnalyze(); });
-      document.getElementById("treeAgain").addEventListener("click", () => treeAnalyze());
+      document.getElementById("treePanelClose").addEventListener("click", () => treeOff());
       const treeSliderChange = () => {
         treeSensVal.textContent = treeSens.value;
         treeSizeVal.textContent = `${Number(treeSize.value).toFixed(1)} m`;
