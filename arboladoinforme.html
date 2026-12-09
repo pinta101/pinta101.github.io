@@ -149,7 +149,7 @@ const CAMPOS = {
   coordenadasGps:          'Coordenadas GPS',
   especie:                 'Especie',
   edadCronologica:         'Edad cronológica',
-  faseONivel:              'Fase o nivel',
+  tipoInspeccion:              'Tipo inspección',
   fotografiaEjemplarDataUrl:'Fotografía del ejemplar',
   fotografiaEjemplarNombre:'Nombre de la fotografía',
   altura:                  'Altura',
@@ -940,7 +940,7 @@ async function generarPDFFicha(x){
   flow(M,[{t:'Coordenadas GPS: ',b:true},{c:coordTxt(id.coordenadasGps,p.lat,p.lng)||`${fc7(p.lat)}, ${fc7(p.lng)}`,w:'rest'}],LX);
   flow(M,[{t:'Especie (Nombre científico / común): ',b:true},{c:id.especie,w:'rest'}],LX);
   flow(M,[{t:'Edad cronológica: ',b:true},...O(['Joven','Adulto','Maduro','Añoso'],id.edadCronologica)],LX);
-  flow(M,[{t:'Fase o Nivel ',b:true},...O(['1','2'],id.faseONivel)],LX);
+  flow(M,[{t:'Tipo inspección: ',b:true},{c:id.tipoInspeccion,w:'rest'}],LX);
   y=Math.max(y,boxTop+BH+4);
 
   // =============== CARACTERÍSTICAS FÍSICAS ===============

@@ -289,6 +289,46 @@
       opacity: 1; /* encendido = activado */
     }
 
+
+    /* Detección de árboles (guía visual): botón a la derecha del de pantalla encendida */
+    .tree-fab {
+      position: fixed;
+      left: calc(14px + var(--safe-left) + 58px);
+      top: calc((100% + 38px + var(--safe-top) - var(--safe-bottom)) / 2 - 24px);
+      z-index: 500;
+      opacity: 0.7;
+    }
+    .tree-fab.active { opacity: 1; }
+    .tree-fab.busy { animation: treePulse 0.9s ease-in-out infinite; }
+    @keyframes treePulse { 50% { transform: scale(0.88); opacity: 0.5; } }
+
+    .tree-panel {
+      position: fixed;
+      left: calc(14px + var(--safe-left));
+      bottom: calc(122px + var(--safe-bottom));
+      z-index: 500;
+      width: min(250px, calc(100vw - 92px - var(--safe-left) - var(--safe-right)));
+      padding: 10px 12px 12px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.94);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: var(--shadow);
+      font-size: 12px;
+      display: none;
+    }
+    .tree-panel.show { display: block; }
+    .tree-panel .tp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 13px; }
+    .tree-panel .tp-count { color: #fde047; }
+    .tree-panel label { display: block; margin-top: 8px; font-weight: 600; color: #cbd5e1; }
+    .tree-panel label span { float: right; font-weight: 700; color: #fff; }
+    .tree-panel input[type=range] { width: 100%; margin: 4px 0 0; accent-color: #fde047; }
+    .tree-panel button.tp-again {
+      margin-top: 10px; width: 100%; padding: 8px; border: none; border-radius: 10px;
+      background: #fde047; color: #0f172a; font-weight: 700; font-size: 12.5px; cursor: pointer;
+    }
+    .tree-panel .tp-note { margin-top: 7px; font-size: 10.5px; color: #94a3b8; line-height: 1.35; }
+
     .db-floating-badge {
       position: fixed;
       left: calc(14px + var(--safe-left));
@@ -1265,6 +1305,22 @@
     <span data-icon="sun" data-size="21"></span>
   </button>
 
+  <button id="treeDetectBtn" class="fab-secondary tree-fab" type="button" title="Detectar posibles árboles (guía visual)" aria-label="Detectar posibles árboles" aria-pressed="false">
+    <span data-icon="treeScan" data-size="22"></span>
+  </button>
+
+  <div id="treePanel" class="tree-panel" role="group" aria-label="Detección de árboles">
+    <div class="tp-head"><span>Árboles posibles: <span id="treeCount" class="tp-count">0</span></span></div>
+    <label>Sensibilidad <span id="treeSensVal">50</span>
+      <input id="treeSens" type="range" min="0" max="100" value="50" />
+    </label>
+    <label>Copa mínima <span id="treeSizeVal">2.5 m</span>
+      <input id="treeSize" type="range" min="1" max="8" step="0.5" value="2.5" />
+    </label>
+    <button id="treeAgain" class="tp-again" type="button">Re-analizar esta vista</button>
+    <div class="tp-note">Capa temporal: no se guarda. Es solo una guía y puede fallar (sombras, hierba, copas juntas).</div>
+  </div>
+
   <div class="fab-stack-right">
     <button id="layerBtn" class="fab-secondary" type="button" title="Cambiar capa de satélite" aria-label="Cambiar capa de mapa">
       <span data-icon="layers" data-size="21"></span>
@@ -1414,11 +1470,12 @@
               </div>
 
               <div class="field-group">
-                <label class="field-label" for="f_faseONivel">Fase o Nivel</label>
-                <select id="f_faseONivel" class="select-control select-compact">
+                <label class="field-label" for="f_tipoInspeccion">Tipo inspección</label>
+                <select id="f_tipoInspeccion" class="select-control select-compact">
                   <option value="">— Seleccionar —</option>
-                  <option value="1">1</option>
-                  <option value="2">2</option>
+                  <option value="Anual">Anual</option>
+                  <option value="Semestral">Semestral</option>
+                  <option value="Episodio meteorológico extremo">Episodio meteorológico extremo</option>
                 </select>
               </div>
 
@@ -2050,6 +2107,7 @@
         move: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 2 12 5 15"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/></svg>`,
         route: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 21 3 13 21 11 13 3 11"/></svg>`,
         share: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg>`,
+        treeScan: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 0 1 2-2h3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M21 16v3a2 2 0 0 1-2 2h-3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="9.5" r="3.4"/><line x1="12" y1="13" x2="12" y2="17"/></svg>`,
         sun: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.9" y1="4.9" x2="6.3" y2="6.3"/><line x1="17.7" y1="17.7" x2="19.1" y2="19.1"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.9" y1="19.1" x2="6.3" y2="17.7"/><line x1="17.7" y1="6.3" x2="19.1" y2="4.9"/></svg>`,
         trash: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>`,
         save: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>`,
@@ -2163,7 +2221,7 @@
             coordenadasGps: coordsStr,
             especie: "",
             edadCronologica: "",
-            faseONivel: "",
+            tipoInspeccion: "",
             fotografiaEjemplarDataUrl: "",
             fotografiaEjemplarNombre: ""
           },
@@ -2288,7 +2346,7 @@
             coordenadasGps: idUb.coordenadasGps || defaultCoordText,
             especie: idUb.especie || raw.datosGenerales?.especie || "",
             edadCronologica: idUb.edadCronologica || "",
-            faseONivel: idUb.faseONivel || "",
+            tipoInspeccion: idUb.tipoInspeccion || "",
             fotografiaEjemplarDataUrl: idUb.fotografiaEjemplarDataUrl || "",
             fotografiaEjemplarNombre: idUb.fotografiaEjemplarNombre || ""
           },
@@ -2622,7 +2680,7 @@
         document.getElementById("f_coordenadasGps").value = normalizeCoordText(idUb.coordenadasGps || coordFallback, fallbackLat, fallbackLng);
         document.getElementById("f_especie").value = idUb.especie || "";
         document.getElementById("f_edadCronologica").value = idUb.edadCronologica || "";
-        document.getElementById("f_faseONivel").value = idUb.faseONivel || "";
+        document.getElementById("f_tipoInspeccion").value = idUb.tipoInspeccion || "";
         document.getElementById("f_fotografiaEjemplar").value = "";
         draftPhotoData = {
           dataUrl: idUb.fotografiaEjemplarDataUrl || "",
@@ -2706,7 +2764,7 @@
             coordenadasGps: coordsInputVal || defaultCoordsVal,
             especie: document.getElementById("f_especie").value.trim(),
             edadCronologica: document.getElementById("f_edadCronologica").value,
-            faseONivel: document.getElementById("f_faseONivel").value,
+            tipoInspeccion: document.getElementById("f_tipoInspeccion").value,
             fotografiaEjemplarDataUrl: draftPhotoData.dataUrl || "",
             fotografiaEjemplarNombre: draftPhotoData.name || ""
           },
@@ -5527,6 +5585,331 @@ ${url}`;
         // Algunos navegadores solo conceden el bloqueo tras un gesto del usuario: se reintenta hasta lograrlo
         document.addEventListener("pointerdown", () => requestWakeLock(), { passive: true });
       }
+
+
+      /* ---------- Detección de árboles (guía visual, sin guardar nada) ----------
+         Lee la ortofoto de la vista actual (PNOA; si no permite leer píxeles, Esri), calcula un índice de
+         verdor (ExG), separa copas con una transformada de distancia y dibuja círculos en una capa temporal. */
+      const treeBtn = document.getElementById("treeDetectBtn");
+      const treePanel = document.getElementById("treePanel");
+      const treeCountEl = document.getElementById("treeCount");
+      const treeSens = document.getElementById("treeSens");
+      const treeSize = document.getElementById("treeSize");
+      const treeSensVal = document.getElementById("treeSensVal");
+      const treeSizeVal = document.getElementById("treeSizeVal");
+      const TREE_MIN_ZOOM = 18;
+      const TREE_MAX_PIXELS = 4000000;
+      const TREE_MAX_TILES = 90;
+      const TREE_MAX_DETECTIONS = 4000;
+
+      map.createPane("treeGuidePane");
+      const treePane = map.getPane("treeGuidePane");
+      treePane.style.zIndex = 450; // sobre la ortofoto, bajo los puntos guardados
+      treePane.style.pointerEvents = "none";
+      const treeRenderer = L.canvas({ pane: "treeGuidePane", padding: 0.3 });
+      const treeLayer = L.layerGroup();
+      let treeData = null; // { imgData, w, h, z, originX, originY, mpp, lat } de la última captura
+      let treeBusy = false;
+      let treeOn = false;
+      let treeRedrawTimer = null;
+
+      function positionTreeFab() {
+        const above = document.querySelector(".leaflet-control-zoom");
+        const below = document.getElementById("idbSizeBadge");
+        const wakeVisible = wakeLockBtn && wakeLockBtn.style.display !== "none";
+        treeBtn.style.left = wakeVisible ? "" : "calc(14px + var(--safe-left))";
+        if (!above || !below) return;
+        const a = above.getBoundingClientRect();
+        const b = below.getBoundingClientRect();
+        if (!a.height || !b.height) return;
+        const h = treeBtn.getBoundingClientRect().height || 48;
+        treeBtn.style.top = `${(a.bottom + b.top) / 2 - h / 2}px`;
+      }
+      window.addEventListener("resize", positionTreeFab);
+      window.addEventListener("orientationchange", () => setTimeout(positionTreeFab, 300));
+      window.addEventListener("pageshow", () => setTimeout(positionTreeFab, 100));
+      if (window.visualViewport) window.visualViewport.addEventListener("resize", positionTreeFab);
+      setTimeout(positionTreeFab, 300);
+      setTimeout(positionTreeFab, 1200);
+
+      function treeLoadTile(url) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          const t = setTimeout(() => { img.src = ""; resolve(null); }, 15000);
+          img.onload = () => { clearTimeout(t); resolve(img); };
+          img.onerror = () => { clearTimeout(t); resolve(null); };
+          img.src = url;
+        });
+      }
+
+      // Descarga y compone la vista actual en un canvas. Devuelve null si no se pueden leer los píxeles.
+      async function treeCaptureView() {
+        const mz = map.getZoom();
+        let z = Math.min(19, Math.max(TREE_MIN_ZOOM, Math.round(mz)));
+        const b = map.getBounds();
+        const pxSize = (zz) => {
+          const nw = map.project(b.getNorthWest(), zz);
+          const se = map.project(b.getSouthEast(), zz);
+          return { nw, se, w: Math.ceil(se.x - nw.x), h: Math.ceil(se.y - nw.y) };
+        };
+        let ext = pxSize(z);
+        if (ext.w * ext.h > TREE_MAX_PIXELS && z > TREE_MIN_ZOOM) { z -= 1; ext = pxSize(z); }
+        if (ext.w * ext.h > TREE_MAX_PIXELS) return { error: "Zona demasiado grande: acerca el mapa" };
+
+        const x0 = Math.floor(ext.nw.x / 256), x1 = Math.floor((ext.se.x - 1) / 256);
+        const y0 = Math.floor(ext.nw.y / 256), y1 = Math.floor((ext.se.y - 1) / 256);
+        const nTiles = (x1 - x0 + 1) * (y1 - y0 + 1);
+        if (nTiles > TREE_MAX_TILES) return { error: "Zona demasiado grande: acerca el mapa" };
+
+        const sources = [
+          { name: "PNOA", url: PNOA_URL },
+          { name: "Esri", url: `${ESRI_BASE}World_Imagery/MapServer/tile/{z}/{y}/{x}` }
+        ];
+        for (const src of sources) {
+          const jobs = [];
+          for (let ty = y0; ty <= y1; ty++) {
+            for (let tx = x0; tx <= x1; tx++) {
+              const url = src.url.replace("{z}", z).replace("{y}", ty).replace("{x}", tx);
+              jobs.push(treeLoadTile(url).then((img) => ({ img, tx, ty })));
+            }
+          }
+          const res = await Promise.all(jobs);
+          const ok = res.filter((r) => r.img).length;
+          if (ok < res.length * 0.7) continue; // CORS bloqueado o servidor caído: se prueba la siguiente fuente
+          const cv = document.createElement("canvas");
+          cv.width = ext.w;
+          cv.height = ext.h;
+          const ctx = cv.getContext("2d", { willReadFrequently: true });
+          for (const r of res) {
+            if (!r.img) continue;
+            ctx.drawImage(r.img, r.tx * 256 - ext.nw.x, r.ty * 256 - ext.nw.y);
+          }
+          try {
+            const imgData = ctx.getImageData(0, 0, cv.width, cv.height);
+            const lat = map.getCenter().lat;
+            const mpp = (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, z);
+            return { imgData, w: cv.width, h: cv.height, z, originX: ext.nw.x, originY: ext.nw.y, mpp, source: src.name };
+          } catch (_) {
+            continue; // canvas "contaminado": sin permiso CORS
+          }
+        }
+        return { error: "No se pudo leer la imagen (el servidor no permite análisis)" };
+      }
+
+      // Algoritmo: ExG cromático -> suavizado -> umbral (Otsu ajustado) -> distancia -> máximos locales
+      function treeDetect(data, sens, minDiamM) {
+        const { imgData, w, h, mpp } = data;
+        const px = imgData.data;
+        const n = w * h;
+        const exg = new Float32Array(n);
+        const valid = new Uint8Array(n);
+        for (let i = 0, j = 0; i < n; i++, j += 4) {
+          const r = px[j], g = px[j + 1], bl = px[j + 2];
+          const sum = r + g + bl;
+          if (sum < 75 || px[j + 3] < 250) { exg[i] = -1; continue; } // sombra muy oscura / sin dato
+          exg[i] = (2 * g - r - bl) / sum;
+          valid[i] = 1;
+        }
+        // Suavizado (media por imagen integral) para rellenar huecos de follaje
+        const rad = Math.max(1, Math.min(4, Math.round(0.6 / mpp)));
+        const W1 = w + 1;
+        const integ = new Float64Array(W1 * (h + 1));
+        for (let y = 0; y < h; y++) {
+          let rowSum = 0;
+          for (let x = 0; x < w; x++) {
+            rowSum += exg[y * w + x];
+            integ[(y + 1) * W1 + (x + 1)] = integ[y * W1 + (x + 1)] + rowSum;
+          }
+        }
+        const sm = new Float32Array(n);
+        for (let y = 0; y < h; y++) {
+          const ya = Math.max(0, y - rad), yb = Math.min(h, y + rad + 1);
+          for (let x = 0; x < w; x++) {
+            const xa = Math.max(0, x - rad), xb = Math.min(w, x + rad + 1);
+            const area = (xb - xa) * (yb - ya);
+            sm[y * w + x] = (integ[yb * W1 + xb] - integ[ya * W1 + xb] - integ[yb * W1 + xa] + integ[ya * W1 + xa]) / area;
+          }
+        }
+        // Otsu sobre el histograma de ExG suavizado en [-0.3, 0.4]
+        const BINS = 140, LO = -0.3, HI = 0.4;
+        const hist = new Float64Array(BINS);
+        let total = 0;
+        for (let i = 0; i < n; i++) {
+          if (!valid[i]) continue;
+          const bi = Math.min(BINS - 1, Math.max(0, Math.floor(((sm[i] - LO) / (HI - LO)) * BINS)));
+          hist[bi]++; total++;
+        }
+        let sumAll = 0;
+        for (let i = 0; i < BINS; i++) sumAll += i * hist[i];
+        let wB = 0, sumB = 0, best = -1, bestBin = 0;
+        for (let i = 0; i < BINS; i++) {
+          wB += hist[i];
+          if (!wB) continue;
+          const wF = total - wB;
+          if (!wF) break;
+          sumB += i * hist[i];
+          const mB = sumB / wB, mF = (sumAll - sumB) / wF;
+          const v = wB * wF * (mB - mF) * (mB - mF);
+          if (v > best) { best = v; bestBin = i; }
+        }
+        let base = LO + ((bestBin + 0.5) / BINS) * (HI - LO);
+        base = Math.min(0.15, Math.max(0.03, base));
+        const thr = base + ((50 - sens) / 50) * 0.06;
+
+        // Máscara + transformada de distancia (chamfer 3-4)
+        const dist = new Float32Array(n);
+        const BIG = 1e6;
+        for (let i = 0; i < n; i++) dist[i] = valid[i] && sm[i] > thr ? BIG : 0;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const i = y * w + x;
+            if (!dist[i]) continue;
+            let v = BIG;
+            if (x === 0 || y === 0 || x === w - 1 || y === h - 1) v = 1;
+            if (x > 0) v = Math.min(v, dist[i - 1] + 1);
+            if (y > 0) {
+              v = Math.min(v, dist[i - w] + 1);
+              if (x > 0) v = Math.min(v, dist[i - w - 1] + 1.4142);
+              if (x < w - 1) v = Math.min(v, dist[i - w + 1] + 1.4142);
+            }
+            dist[i] = v;
+          }
+        }
+        for (let y = h - 1; y >= 0; y--) {
+          for (let x = w - 1; x >= 0; x--) {
+            const i = y * w + x;
+            if (!dist[i]) continue;
+            let v = dist[i];
+            if (x < w - 1) v = Math.min(v, dist[i + 1] + 1);
+            if (y < h - 1) {
+              v = Math.min(v, dist[i + w] + 1);
+              if (x < w - 1) v = Math.min(v, dist[i + w + 1] + 1.4142);
+              if (x > 0) v = Math.min(v, dist[i + w - 1] + 1.4142);
+            }
+            dist[i] = v;
+          }
+        }
+        // Candidatos: máximos locales con radio >= copa mínima
+        const minR = Math.max(2, minDiamM / 2 / mpp);
+        const cand = [];
+        for (let y = 1; y < h - 1; y++) {
+          for (let x = 1; x < w - 1; x++) {
+            const i = y * w + x;
+            const d = dist[i];
+            if (d < minR) continue;
+            if (d >= dist[i - 1] && d >= dist[i + 1] && d >= dist[i - w] && d >= dist[i + w] &&
+                d >= dist[i - w - 1] && d >= dist[i - w + 1] && d >= dist[i + w - 1] && d >= dist[i + w + 1]) {
+              cand.push(i);
+            }
+          }
+        }
+        cand.sort((a, b) => dist[b] - dist[a]);
+        // Supresión de no-máximos con rejilla espacial
+        const CELL = 24;
+        const gw = Math.ceil(w / CELL) + 1;
+        const grid = new Map();
+        const out = [];
+        for (const i of cand) {
+          const x = i % w, y = (i / w) | 0, r = dist[i];
+          const cx = (x / CELL) | 0, cy = (y / CELL) | 0;
+          let clash = false;
+          for (let gy = cy - 1; gy <= cy + 1 && !clash; gy++) {
+            for (let gx = cx - 1; gx <= cx + 1 && !clash; gx++) {
+              const arr = grid.get(gy * gw + gx);
+              if (!arr) continue;
+              for (const o of arr) {
+                const dx = o.x - x, dy = o.y - y;
+                if (dx * dx + dy * dy < o.r * o.r) { clash = true; break; } // centro dentro de otra copa
+              }
+            }
+          }
+          if (clash) continue;
+          const key = cy * gw + cx;
+          if (!grid.has(key)) grid.set(key, []);
+          grid.get(key).push({ x, y, r });
+          out.push({ x, y, r });
+          if (out.length >= TREE_MAX_DETECTIONS) break;
+        }
+        return out;
+      }
+
+      function treeDraw() {
+        treeLayer.clearLayers();
+        if (!treeData) return;
+        const sens = Number(treeSens.value), diam = Number(treeSize.value);
+        const found = treeDetect(treeData, sens, diam);
+        for (const t of found) {
+          const ll = map.unproject(L.point(treeData.originX + t.x, treeData.originY + t.y), treeData.z);
+          L.circle(ll, {
+            renderer: treeRenderer,
+            radius: Math.max(0.8, t.r * treeData.mpp),
+            color: "#fde047",
+            weight: 1.6,
+            opacity: 0.95,
+            fillColor: "#fde047",
+            fillOpacity: 0.14,
+            interactive: false
+          }).addTo(treeLayer);
+        }
+        treeCountEl.textContent = String(found.length);
+        return found.length;
+      }
+
+      async function treeAnalyze() {
+        if (treeBusy) return;
+        if (map.getZoom() < TREE_MIN_ZOOM) {
+          showToast(`Acerca el mapa (zoom ${TREE_MIN_ZOOM} o más) para detectar árboles`, "alert");
+          return;
+        }
+        treeBusy = true;
+        treeBtn.classList.add("busy");
+        showToast("Analizando imagen…");
+        try {
+          const cap = await treeCaptureView();
+          if (!cap || cap.error) {
+            showToast((cap && cap.error) || "No se pudo analizar", "alert");
+            if (!treeOn) { treeBtn.classList.remove("active"); }
+            return;
+          }
+          treeData = cap;
+          if (!map.hasLayer(treeLayer)) treeLayer.addTo(map);
+          treeOn = true;
+          treeBtn.classList.add("active");
+          treeBtn.setAttribute("aria-pressed", "true");
+          treePanel.classList.add("show");
+          await new Promise((r) => setTimeout(r, 30)); // deja pintar el aviso antes del cálculo
+          const n = treeDraw();
+          showToast(`${n} posibles árboles (imagen ${cap.source}, ~${(cap.mpp * 100).toFixed(0)} cm/px)`);
+        } catch (err) {
+          console.error("Detección de árboles:", err);
+          showToast("Error al detectar árboles", "alert");
+        } finally {
+          treeBusy = false;
+          treeBtn.classList.remove("busy");
+        }
+      }
+
+      function treeOff() {
+        treeOn = false;
+        treeData = null;
+        treeLayer.clearLayers();
+        if (map.hasLayer(treeLayer)) map.removeLayer(treeLayer);
+        treeBtn.classList.remove("active");
+        treeBtn.setAttribute("aria-pressed", "false");
+        treePanel.classList.remove("show");
+      }
+
+      treeBtn.addEventListener("click", () => { if (treeOn) treeOff(); else treeAnalyze(); });
+      document.getElementById("treeAgain").addEventListener("click", () => treeAnalyze());
+      const treeSliderChange = () => {
+        treeSensVal.textContent = treeSens.value;
+        treeSizeVal.textContent = `${Number(treeSize.value).toFixed(1)} m`;
+        clearTimeout(treeRedrawTimer);
+        treeRedrawTimer = setTimeout(() => { if (treeOn && treeData) treeDraw(); }, 120);
+      };
+      treeSens.addEventListener("input", treeSliderChange);
+      treeSize.addEventListener("input", treeSliderChange);
 
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) {
