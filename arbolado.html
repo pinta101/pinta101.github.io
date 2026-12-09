@@ -1310,8 +1310,8 @@
 
   <div id="treePanel" class="tree-panel" role="group" aria-label="Detección de árboles">
     <div class="tp-head"><span>Árboles posibles: <span id="treeCount" class="tp-count">0</span></span><button id="treePanelClose" class="tp-close" type="button" aria-label="Cerrar panel">×</button></div>
-    <label>Sensibilidad <span id="treeSensVal">50</span>
-      <input id="treeSens" type="range" min="0" max="100" value="50" />
+    <label>Sensibilidad <span id="treeSensVal">100</span>
+      <input id="treeSens" type="range" min="0" max="100" value="100" />
     </label>
     <label>Copa mínima <span id="treeSizeVal">2.5 m</span>
       <input id="treeSize" type="range" min="1" max="8" step="0.5" value="2.5" />
@@ -5758,7 +5758,8 @@ ${url}`;
         }
         let base = LO + ((bestBin + 0.5) / BINS) * (HI - LO);
         base = Math.min(0.15, Math.max(0.03, base));
-        const thr = base + ((50 - sens) / 50) * 0.06;
+        // La escala 0–100 equivale a la anterior 0–50: 100 es la máxima sensibilidad.
+        const thr = base + ((100 - sens) / 100) * 0.06;
 
         // Máscara + transformada de distancia (chamfer 3-4)
         const dist = new Float32Array(n);
