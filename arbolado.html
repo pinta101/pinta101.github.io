@@ -5756,6 +5756,11 @@ ${url}`;
       let treeBusy = false;
       let treeOn = false;
       let treeRedrawTimer = null;
+      // Recálculo automático al soltar el mapa (si el centro se aleja > 20 m de la última detección)
+      let treeLastCenter = null; // { lat, lng } del centro al detectar
+      let treeAutoTimer = null;
+      const TREE_AUTO_RECALC_M = 20;
+      const TREE_AUTO_RECALC_MS = 1000;
 
       function positionTreeFab() { positionLeftFabs(); }
       window.addEventListener("resize", positionTreeFab);
@@ -6012,6 +6017,11 @@ ${url}`;
           treeBtn.classList.add("active");
           treeBtn.setAttribute("aria-pressed", "true");
           treePanel.classList.add("show");
+          // Centro de referencia para el recálculo automático al mover el mapa
+          {
+            const c = map.getCenter();
+            treeLastCenter = { lat: c.lat, lng: c.lng };
+          }
           await new Promise((r) => setTimeout(r, 30)); // deja pintar el aviso antes del cálculo
           const n = treeDraw();
           showToast(`${n} posibles árboles (imagen ${cap.source}, ~${(cap.mpp * 100).toFixed(0)} cm/px)`);
@@ -6027,12 +6037,36 @@ ${url}`;
       function treeOff() {
         treeOn = false;
         treeData = null;
+        treeLastCenter = null;
+        clearTimeout(treeAutoTimer);
+        treeAutoTimer = null;
         treeLayer.clearLayers();
         if (map.hasLayer(treeLayer)) map.removeLayer(treeLayer);
         treeBtn.classList.remove("active");
         treeBtn.setAttribute("aria-pressed", "false");
         treePanel.classList.remove("show");
       }
+
+      // Al soltar el mapa: si la detección está activa, el zoom es válido y el centro
+      // se ha alejado > 20 m de la última detección, recalcular tras 1 s de reposo.
+      // Si el zoom baja de TREE_MIN_ZOOM no se recalcula hasta volver a la zona válida.
+      // Mientras se arrastra, el temporizador se reinicia en cada moveend.
+      map.on("moveend", () => {
+        if (!treeOn || treeBusy) return;
+        if (map.getZoom() < TREE_MIN_ZOOM) return;
+        clearTimeout(treeAutoTimer);
+        treeAutoTimer = setTimeout(() => {
+          treeAutoTimer = null;
+          if (!treeOn || treeBusy) return;
+          if (map.getZoom() < TREE_MIN_ZOOM) return;
+          const c = map.getCenter();
+          if (treeLastCenter) {
+            const d = haversineMeters(treeLastCenter.lat, treeLastCenter.lng, c.lat, c.lng);
+            if (d <= TREE_AUTO_RECALC_M) return;
+          }
+          treeAnalyze();
+        }, TREE_AUTO_RECALC_MS);
+      });
 
       treeBtn.addEventListener("click", () => { if (treeOn) treeOff(); else treeAnalyze(); });
       document.getElementById("treePanelClose").addEventListener("click", () => treeOff());
