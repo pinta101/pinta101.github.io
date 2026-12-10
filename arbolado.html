@@ -6311,7 +6311,10 @@ ${url}`;
           // Con sombras fuertes se exige más; con sombras débiles (suelo oscuro, sol alto) se exige menos.
           vals.sort((p, q) => p - q);
           const med = vals.length >= 8 ? vals[Math.floor(vals.length / 2)] : 0;
-          const limGreen = Math.max(0.03, 0.35 * med), limGrey = Math.max(0.05, 0.5 * med);
+          // Solo se filtra si la sombra es EVIDENTE en esta imagen (contraste típico alto). Con sombras
+          // débiles (sol alto, suelo oscuro) la medida es ruido y se perderían árboles reales.
+          const limGreen = med >= 0.12 ? Math.max(0.03, 0.35 * med) : -Infinity;
+          const limGrey = med >= 0.12 ? Math.max(0.05, 0.5 * med) : -Infinity;
           if (globalThis.DBG) console.log('sombra: mediana', med.toFixed(2), 'umbral verde', limGreen.toFixed(2), 'gris', limGrey.toFixed(2));
           for (const c of inV) if (c.sh === c.sh && c.sh < (c.grey ? limGrey : limGreen)) c.drop = true;
         }
