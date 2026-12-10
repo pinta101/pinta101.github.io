@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Raqueta de Tenis Virtual</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        court: {
+                            green: '#1b4d3e',
+                            dark: '#0f2e25',
+                            clay: '#c85a32',
+                            line: '#f8fafc',
+                        },
+                        tennis: {
+                            yellow: '#d4e157',
+                            neon: '#ccff00',
+                        }
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Estilos personalizados para animaciones de impacto y estética deportiva */
+        body {
+            background-color: #0b1f19;
+            background-image: 
+                radial-gradient(circle at 50% 0%, #1e5645 0%, #0b1f19 75%),
+                linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 100% 100%, 40px 40px, 40px 40px;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Animación de la pelota al recibir impacto */
+        @keyframes ballHit {
+            0% { transform: scale(1) rotate(0deg); }
+            15% { transform: scale(1.38, 0.72) rotate(-18deg); }
+            35% { transform: scale(0.82, 1.22) rotate(14deg); }
+            55% { transform: scale(1.12, 0.92) rotate(-8deg); }
+            75% { transform: scale(0.96, 1.04) rotate(4deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+
+        .animate-hit {
+            animation: ballHit 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Onda expansiva al golpear */
+        @keyframes shockwave {
+            0% {
+                transform: scale(0.8);
+                opacity: 0.95;
+                border-width: 6px;
+            }
+            100% {
+                transform: scale(2.4);
+                opacity: 0;
+                border-width: 1px;
+            }
+        }
+
+        .animate-shockwave {
+            animation: shockwave 0.55s ease-out forwards;
+        }
+
+        /* Estilizado del deslizador (range input) */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 22px;
+            width: 22px;
+            border-radius: 50%;
+            background: #ccff00;
+            border: 3px solid #0f2e25;
+            cursor: pointer;
+            margin-top: -8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col justify-between select-none overflow-x-hidden">
+
+    <!-- Encabezado Deportivo -->
+    <header class="w-full max-w-md mx-auto pt-4 px-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-full bg-tennis-neon flex items-center justify-center shadow-lg shadow-tennis-neon/20">
+                <!-- Icono SVG Pelota de Tenis -->
+                <svg class="w-6 h-6 text-court-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M18.8 5.2a9.9 9.9 0 0 1 0 13.6"/>
+                    <path d="M5.2 18.8a9.9 9.9 0 0 1 0-13.6"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="font-extrabold text-lg tracking-tight leading-none text-white">PRO TENNIS <span class="text-tennis-neon">SWING</span></h1>
+                <p class="text-[11px] text-emerald-300/80 font-medium tracking-wider uppercase mt-0.5">Sensor Acústico de Impacto</p>
+            </div>
+        </div>
+
+        <!-- Estado de Sensores -->
+        <div id="sensorBadge" class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-slate-300">
+            <span id="sensorDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="sensorStatusText">En espera</span>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal -->
+    <main class="w-full max-w-md mx-auto px-4 py-3 flex-1 flex flex-col gap-3.5 justify-center">
+
+        <!-- Aviso de Seguridad / HTTPS / Sujeción -->
+        <div id="warningBanner" class="bg-amber-500/15 border border-amber-400/30 rounded-2xl p-3 flex items-start gap-2.5 text-xs text-amber-100">
+            <svg class="w-5 h-5 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+            </svg>
+            <div class="leading-relaxed">
+                <span class="font-bold text-amber-300">Sujeta bien el móvil:</span> Usa correa o agarre firme. Los sensores requieren conexión segura <strong>HTTPS</strong> en móviles.
+            </div>
+        </div>
+
+        <!-- Panel Central: Visualizador de Arco / Oscilación y Pelota -->
+        <section class="relative bg-gradient-to-b from-court-green/90 to-court-dark/95 border-2 border-white/20 rounded-3xl p-4 shadow-2xl overflow-hidden">
+            <!-- Líneas decorativas de pista de tenis -->
+            <div class="absolute inset-x-6 top-0 h-px bg-white/20"></div>
+            <div class="absolute inset-y-0 left-1/2 w-px bg-white/10 -translate-x-1/2"></div>
+
+            <!-- Etiqueta superior de estado del swing -->
+            <div class="flex justify-between items-center text-xs font-bold uppercase tracking-wider text-emerald-200/80 mb-1 relative z-10">
+                <span>Oscilación en vivo</span>
+                <span id="swingPhaseLabel" class="px-2 py-0.5 rounded-md bg-black/30 text-tennis-neon">Listo para golpear</span>
+            </div>
+
+            <!-- Canvas / SVG Arco de Movimiento + Pelota Central -->
+            <div class="relative w-full h-48 flex items-center justify-center my-1">
+                <!-- Arco SVG de progreso hacia 75 cm -->
+                <svg class="w-full h-full max-w-[280px] overflow-visible" viewBox="0 0 260 170">
+                    <defs>
+                        <linearGradient id="swingGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#34d399" />
+                            <stop offset="65%" stop-color="#ccff00" />
+                            <stop offset="100%" stop-color="#f97316" />
+                        </linearGradient>
+                    </defs>
+                    <!-- Pista base del arco (semicírculo) -->
+                    <path d="M 25 145 A 105 105 0 0 1 235 145" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="14" stroke-linecap="round"/>
+                    
+                    <!-- Arco dinámico de distancia recorrida -->
+                    <path id="progressArc" d="M 25 145 A 105 105 0 0 1 235 145" fill="none" stroke="url(#swingGrad)" stroke-width="14" stroke-linecap="round"
+                          stroke-dasharray="330" stroke-dashoffset="330" class="transition-all duration-75"/>
+                    
+                    <!-- Marcas de referencia (0 cm, Medio, Objetivo 75 cm) -->
+                    <text x="25" y="164" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-size="10" font-weight="700">0 cm</text>
+                    <text id="arcMidLabel" x="130" y="26" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-size="10" font-weight="700">38 cm</text>
+                    <text id="arcTargetLabel" x="235" y="164" text-anchor="middle" fill="#ccff00" font-size="11" font-weight="800">75 cm</text>
+                </svg>
+
+                <!-- Centro interactivo: Pelota de Tenis + Onda Expansiva -->
+                <div class="absolute inset-0 flex flex-col items-center justify-center pt-5">
+                    <div class="relative flex items-center justify-center">
+                        <!-- Onda expansiva (se activa en cada impacto) -->
+                        <div id="shockwaveRing" class="absolute w-20 h-20 rounded-full border-tennis-neon opacity-0 pointer-events-none"></div>
+                        
+                        <!-- Pelota de tenis visual -->
+                        <div id="tennisBall" class="w-20 h-20 rounded-full bg-gradient-to-br from-[#e6ff4d] via-[#c6e619] to-[#8da608] shadow-[0_10px_25px_rgba(0,0,0,0.5),inset_0_3px_6px_rgba(255,255,255,0.7)] flex items-center justify-center relative overflow-hidden cursor-pointer" title="Toca para simular golpe">
+                            <!-- Costuras blancas características de pelota de tenis -->
+                            <svg class="w-full h-full opacity-90" viewBox="0 0 100 100">
+                                <path d="M 18 12 C 42 35, 42 65, 18 88" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round"/>
+                                <path d="M 82 12 C 58 35, 58 65, 82 88" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <!-- Lectura numérica grande de desplazamiento actual -->
+                    <div class="mt-2 text-center">
+                        <div class="flex items-baseline justify-center gap-1">
+                            <span id="liveDistanceDisplay" class="text-3xl font-black tracking-tight text-white tabular-nums">0</span>
+                            <span class="text-sm font-bold text-tennis-neon">cm</span>
+                        </div>
+                        <p class="text-[11px] text-emerald-200/70">Objetivo: <span id="targetInlineText" class="font-bold text-white">75 cm</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Barra lineal secundaria de aceleración instantánea -->
+            <div class="mt-1 pt-2 border-t border-white/10 flex items-center justify-between text-[11px] text-emerald-200/80">
+                <span>Aceleración lineal:</span>
+                <div class="flex items-center gap-2 w-40">
+                    <div class="flex-1 h-2 bg-black/40 rounded-full overflow-hidden">
+                        <div id="accelBar" class="h-full bg-tennis-neon w-0 transition-all duration-75 rounded-full"></div>
+                    </div>
+                    <span id="accelValue" class="font-mono font-bold text-white w-12 text-right">0.0 m/s²</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Telemetría del Último Golpe (3 tarjetas) -->
+        <section class="grid grid-cols-3 gap-2.5">
+            <div class="bg-white/5 border border-white/10 rounded-2xl p-3 text-center backdrop-blur-sm">
+                <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Velocidad</p>
+                <p class="text-xl font-black text-tennis-neon mt-0.5 tabular-nums"><span id="statSpeed">--</span> <span class="text-xs font-semibold text-slate-300">km/h</span></p>
+            </div>
+            <div class="bg-white/5 border border-white/10 rounded-2xl p-3 text-center backdrop-blur-sm">
+                <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Arco Swing</p>
+                <p class="text-xl font-black text-white mt-0.5 tabular-nums"><span id="statDistance">--</span> <span class="text-xs font-semibold text-slate-300">cm</span></p>
+            </div>
+            <div class="bg-white/5 border border-white/10 rounded-2xl p-3 text-center backdrop-blur-sm">
+                <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Golpes</p>
+                <div class="flex items-center justify-center gap-1.5 mt-0.5">
+                    <p id="statCount" class="text-xl font-black text-emerald-400 tabular-nums">0</p>
+                    <button id="resetCountBtn" class="text-[10px] bg-white/10 hover:bg-white/20 px-1.5 py-0.5 rounded text-slate-300" title="Reiniciar contador">↺</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Botones Principales de Acción -->
+        <section class="flex flex-col gap-2.5">
+            <!-- Botón de activación de sensores (iOS / Android) + Audio -->
+            <button id="activateSensorsBtn" class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-tennis-neon to-[#a3e635] hover:brightness-105 active:scale-[0.98] text-court-dark font-black text-base shadow-lg shadow-tennis-neon/25 transition-all flex items-center justify-center gap-2.5">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                </svg>
+                <span id="activateBtnText">ACTIVAR SENSORES Y SONIDO</span>
+            </button>
+
+            <!-- Botón de prueba simulada (útil en escritorio o sin mover el móvil) -->
+            <button id="simulateSwingBtn" class="w-full py-3 px-4 rounded-2xl bg-white/10 hover:bg-white/15 active:scale-[0.98] border border-white/15 text-white font-bold text-sm transition-all flex items-center justify-center gap-2">
+                <svg class="w-4 h-4 text-tennis-neon" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/>
+                </svg>
+                <span>Probar sonido / Golpe simulado</span>
+            </button>
+        </section>
+
+        <!-- Panel de Ajustes de la Raqueta -->
+        <section class="bg-white/5 border border-white/10 rounded-2xl p-3.5 flex flex-col gap-3">
+            <!-- Control de Distancia Objetivo (por defecto 75 cm) -->
+            <div>
+                <div class="flex justify-between items-center text-xs mb-1.5">
+                    <label for="distanceSlider" class="font-bold text-slate-200">Distancia objetivo del swing</label>
+                    <span id="sliderValueLabel" class="font-black text-tennis-neon bg-tennis-neon/10 px-2 py-0.5 rounded-md">75 cm</span>
+                </div>
+                <input id="distanceSlider" type="range" min="35" max="120" step="5" value="75" class="w-full">
+                <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                    <span>35 cm (Volea corta)</span>
+                    <span>75 cm (Estándar)</span>
+                    <span>120 cm (Amplio)</span>
+                </div>
+            </div>
+
+            <!-- Selector de Tipo de Golpe -->
+            <div>
+                <span class="block text-xs font-bold text-slate-200 mb-1.5">Estilo de golpeo y acústica</span>
+                <div class="grid grid-cols-3 gap-1.5 bg-black/30 p-1 rounded-xl">
+                    <button type="button" data-shot="auto" class="shot-mode-btn py-1.5 px-2 rounded-lg text-xs font-bold bg-tennis-neon text-court-dark shadow transition-all">
+                        Automático
+                    </button>
+                    <button type="button" data-shot="drive" class="shot-mode-btn py-1.5 px-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition-all">
+                        Drive / Potente
+                    </button>
+                    <button type="button" data-shot="slice" class="shot-mode-btn py-1.5 px-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition-all">
+                        Cortado / Slice
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Toast de Notificación (Reemplazo elegante de alert) -->
+    <div id="toastMessage" class="fixed bottom-4 left-1/2 -translate-x-1/2 max-w-[90%] w-max bg-slate-900/95 border border-tennis-neon/50 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-2xl opacity-0 pointer-events-none transition-opacity duration-300 z-50 text-center">
+        Mensaje del sistema
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * RAQUETA DE TENIS VIRTUAL - MOTOR DE FÍSICA, SENSORES Y SÍNTESIS DE AUDIO
+         * ============================================================================
+         */
+
+        // --- ESTADO GLOBAL DE LA APLICACIÓN ---
+        const state = {
+            sensorsActive: false,
+            targetDistanceCm: 75,      // Distancia objetivo por defecto: 75 cm
+            shotMode: 'auto',          // 'auto' | 'drive' | 'slice'
+            hitCount: 0,
+            lastHitTimestamp: 0,
+            cooldownMs: 420,           // Tiempo mínimo entre golpes para evitar rebotes dobles
+
+            // Variables de física e integración numérica
+            lastSampleTime: null,
+            gravity: { x: 0, y: 0, z: 0 }, // Filtro paso bajo para aislar gravedad si el móvil solo da accelerationIncludingGravity
+            velocity: { x: 0, y: 0, z: 0 },
+            displacement: { x: 0, y: 0, z: 0 },
+            currentArcCm: 0,
+            peakSpeedMs: 0,
+            isSwinging: false,
+            stillFrames: 0
+        };
+
+        // --- REFERENCIAS AL DOM ---
+        const dom = {
+            activateBtn: document.getElementById('activateSensorsBtn'),
+            activateBtnText: document.getElementById('activateBtnText'),
+            simulateBtn: document.getElementById('simulateSwingBtn'),
+            sensorDot: document.getElementById('sensorDot'),
+            sensorStatusText: document.getElementById('sensorStatusText'),
+            swingPhaseLabel: document.getElementById('swingPhaseLabel'),
+            progressArc: document.getElementById('progressArc'),
+            arcMidLabel: document.getElementById('arcMidLabel'),
+            arcTargetLabel: document.getElementById('arcTargetLabel'),
+            liveDistanceDisplay: document.getElementById('liveDistanceDisplay'),
+            targetInlineText: document.getElementById('targetInlineText'),
+            accelBar: document.getElementById('accelBar'),
+            accelValue: document.getElementById('accelValue'),
+            tennisBall: document.getElementById('tennisBall'),
+            shockwaveRing: document.getElementById('shockwaveRing'),
+            statSpeed: document.getElementById('statSpeed'),
+            statDistance: document.getElementById('statDistance'),
+            statCount: document.getElementById('statCount'),
+            resetCountBtn: document.getElementById('resetCountBtn'),
+            distanceSlider: document.getElementById('distanceSlider'),
+            sliderValueLabel: document.getElementById('sliderValueLabel'),
+            shotModeBtns: document.querySelectorAll('.shot-mode-btn'),
+            toast: document.getElementById('toastMessage')
+        };
+
+        // --- UTILIDAD: NOTIFICACIÓN TOAST ---
+        let toastTimeout = null;
+        function showToast(msg, duration = 3200) {
+            dom.toast.textContent = msg;
+            dom.toast.classList.remove('opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                dom.toast.classList.add('opacity-0');
+            }, duration);
+        }
+
+        // ============================================================================
+        // 1. SÍNTESIS DE SONIDO REALISTA DE GOLPE DE TENIS (WEB AUDIO API)
+        // ============================================================================
+        class TennisAudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.noiseBuffer = null;
+            }
+
+            /**
+             * Inicializa o reanuda el AudioContext tras interacción del usuario
+             */
+            init() {
+                if (!this.ctx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContextClass();
+                    this.noiseBuffer = this.createNoiseBuffer();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            /**
+             * Genera un buffer de ruido blanco de 1 segundo para aire y fricción de cuerdas
+             */
+            createNoiseBuffer() {
+                const sampleRate = this.ctx.sampleRate;
+                const length = sampleRate * 1.0;
+                const buffer = this.ctx.createBuffer(1, length, sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < length; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+                return buffer;
+            }
+
+            /**
+             * Sintetiza un golpe realista de raqueta de tenis a la pelota
+             * @param {number} intensity - Valor normalizado de 0.3 a 1.0 según velocidad del swing
+             * @param {string} type - 'drive' o 'slice'
+             */
+            playHitSound(intensity = 0.75, type = 'drive') {
+                this.init();
+                const now = this.ctx.currentTime;
+                const clampedIntensity = Math.max(0.3, Math.min(1.0, intensity));
+
+                // Variación sutil orgánica en cada golpe para evitar monotonía
+                const pitchJitter = 0.94 + Math.random() * 0.12;
+                const isSlice = type === 'slice';
+
+                // Master gain del golpe
+                const masterGain = this.ctx.createGain();
+                masterGain.gain.setValueAtTime(0.85 * clampedIntensity + 0.15, now);
+                masterGain.connect(this.ctx.destination);
+
+                // --------------------------------------------------------------------
+                // CAPA 1: "WHOOSH" DEL AIRE (Pre-impacto rápido de la raqueta)
+                // --------------------------------------------------------------------
+                const whooshSrc = this.ctx.createBufferSource();
+                whooshSrc.buffer = this.noiseBuffer;
+
+                const whooshFilter = this.ctx.createBiquadFilter();
+                whooshFilter.type = 'bandpass';
+                whooshFilter.Q.setValueAtTime(2.2, now);
+                whooshFilter.frequency.setValueAtTime(240, now);
+                whooshFilter.frequency.exponentialRampToValueAtTime(isSlice ? 1400 : 950, now + 0.08);
+
+                const whooshGain = this.ctx.createGain();
+                whooshGain.gain.setValueAtTime(0.01, now);
+                whooshGain.gain.linearRampToValueAtTime(0.28 * clampedIntensity, now + 0.055);
+                whooshGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+                whooshSrc.connect(whooshFilter);
+                whooshFilter.connect(whooshGain);
+                whooshGain.connect(masterGain);
+
+                whooshSrc.start(now);
+                whooshSrc.stop(now + 0.12);
+
+                // Momento exacto del impacto de la pelota (35 ms tras iniciar el whoosh)
+                const hitTime = now + 0.035;
+
+                // --------------------------------------------------------------------
+                // CAPA 2: "POP" DE LA PELOTA PRESURIZADA (Impacto elástico)
+                // --------------------------------------------------------------------
+                const popOsc = this.ctx.createOscillator();
+                popOsc.type = 'triangle';
+                const startFreq = (isSlice ? 390 : 330) * pitchJitter * (0.9 + clampedIntensity * 0.25);
+                const endFreq = (isSlice ? 115 : 88) * pitchJitter;
+
+                popOsc.frequency.setValueAtTime(startFreq, hitTime);
+                popOsc.frequency.exponentialRampToValueAtTime(endFreq, hitTime + 0.085);
+
+                const popGain = this.ctx.createGain();
+                popGain.gain.setValueAtTime(0.95 * clampedIntensity, hitTime);
+                popGain.gain.exponentialRampToValueAtTime(0.001, hitTime + 0.095);
+
+                popOsc.connect(popGain);
+                popGain.connect(masterGain);
+
+                popOsc.start(hitTime);
+                popOsc.stop(hitTime + 0.1);
+
+                // --------------------------------------------------------------------
+                // CAPA 3: RESONANCIA GRAVE DEL MARCO Y CUERDAS ("THWACK" / PUNCH)
+                // --------------------------------------------------------------------
+                const bodyOsc = this.ctx.createOscillator();
+                bodyOsc.type = 'sine';
+                bodyOsc.frequency.setValueAtTime(145 * pitchJitter, hitTime);
+                bodyOsc.frequency.exponentialRampToValueAtTime(52, hitTime + 0.14);
+
+                const bodyGain = this.ctx.createGain();
+                bodyGain.gain.setValueAtTime(1.1 * clampedIntensity, hitTime);
+                bodyGain.gain.exponentialRampToValueAtTime(0.001, hitTime + 0.15);
+
+                bodyOsc.connect(bodyGain);
+                bodyGain.connect(masterGain);
+
+                bodyOsc.start(hitTime);
+                bodyOsc.stop(hitTime + 0.16);
+
+                // --------------------------------------------------------------------
+                // CAPA 4: PING / TENSIÓN METÁLICA DE LAS CUERDAS (Cordaje vibrante)
+                // --------------------------------------------------------------------
+                const stringOsc = this.ctx.createOscillator();
+                stringOsc.type = 'sine';
+                const stringFreq = (isSlice ? 760 : 620) * pitchJitter;
+                stringOsc.frequency.setValueAtTime(stringFreq, hitTime);
+                stringOsc.frequency.exponentialRampToValueAtTime(stringFreq * 0.82, hitTime + 0.12);
+
+                const stringFilter = this.ctx.createBiquadFilter();
+                stringFilter.type = 'bandpass';
+                stringFilter.frequency.setValueAtTime(stringFreq, hitTime);
+                stringFilter.Q.setValueAtTime(6.0, hitTime);
+
+                const stringGain = this.ctx.createGain();
+                stringGain.gain.setValueAtTime(0.45 * clampedIntensity, hitTime);
+                stringGain.gain.exponentialRampToValueAtTime(0.001, hitTime + 0.13);
+
+                stringOsc.connect(stringFilter);
+                stringFilter.connect(stringGain);
+                stringGain.connect(masterGain);
+
+                stringOsc.start(hitTime);
+                stringOsc.stop(hitTime + 0.14);
+
+                // --------------------------------------------------------------------
+                // CAPA 5: CHASQUIDO SECO Y FRICCIÓN DE FIELTRO/CUERDAS (Transitorio)
+                // --------------------------------------------------------------------
+                const snapSrc = this.ctx.createBufferSource();
+                snapSrc.buffer = this.noiseBuffer;
+
+                const snapFilter = this.ctx.createBiquadFilter();
+                snapFilter.type = isSlice ? 'highpass' : 'bandpass';
+                snapFilter.frequency.setValueAtTime(isSlice ? 2400 : 1650, hitTime);
+                snapFilter.Q.setValueAtTime(isSlice ? 1.2 : 1.8, hitTime);
+
+                const snapGain = this.ctx.createGain();
+                snapGain.gain.setValueAtTime((isSlice ? 0.85 : 0.65) * clampedIntensity, hitTime);
+                snapGain.gain.exponentialRampToValueAtTime(0.001, hitTime + (isSlice ? 0.08 : 0.05));
+
+                snapSrc.connect(snapFilter);
+                snapFilter.connect(snapGain);
+                snapGain.connect(masterGain);
+
+                snapSrc.start(hitTime);
+                snapSrc.stop(hitTime + 0.09);
+            }
+        }
+
+        const audioEngine = new TennisAudioEngine();
+
+        // ============================================================================
+        // 2. FEEDBACK VISUAL Y HÁPTICO AL DETECTAR UN GOLPE
+        // ============================================================================
+        function triggerTennisHit(distanceCm, speedMs) {
+            const now = performance.now();
+            if (now - state.lastHitTimestamp < state.cooldownMs) return;
+            state.lastHitTimestamp = now;
+
+            // Calcular velocidad estimada de la pelota en km/h (factor raqueta -> pelota)
+            // Un swing de mano de ~4-9 m/s equivale a un golpe de tenis de ~65-165 km/h
+            const clampedSpeed = Math.max(2.5, Math.min(11.0, speedMs));
+            const estimatedKmh = Math.round(45 + clampedSpeed * 11.5);
+            const intensity = Math.min(1.0, Math.max(0.35, (clampedSpeed - 2.0) / 7.5));
+
+            // Determinar tipo de golpe
+            let resolvedShotType = state.shotMode;
+            if (resolvedShotType === 'auto') {
+                resolvedShotType = estimatedKmh >= 105 ? 'drive' : 'slice';
+            }
+
+            // Reproducir sonido sintetizado
+            audioEngine.playHitSound(intensity, resolvedShotType);
+
+            // Vibración háptica en dispositivos compatibles
+            if ('vibrate' in navigator) {
+                try {
+                    const vibeDuration = Math.round(35 + intensity * 45);
+                    navigator.vibrate([vibeDuration, 20, Math.round(vibeDuration * 0.5)]);
+                } catch (e) { /* Ignorar si el navegador bloquea vibración */ }
+            }
+
+            // Actualizar contador y estadísticas en UI
+            state.hitCount++;
+            dom.statCount.textContent = state.hitCount;
+            dom.statSpeed.textContent = estimatedKmh;
+            dom.statDistance.textContent = Math.round(distanceCm);
+
+            // Animación visual de la pelota y onda expansiva
+            dom.tennisBall.classList.remove('animate-hit');
+            dom.shockwaveRing.classList.remove('animate-shockwave');
+            void dom.tennisBall.offsetWidth; // Forzar reflow para reiniciar animación CSS
+            dom.tennisBall.classList.add('animate-hit');
+            dom.shockwaveRing.classList.add('animate-shockwave');
+
+            // Etiqueta de fase
+            const labelType = resolvedShotType === 'drive' ? '¡DRIVE POTENTE!' : '¡CORTADO / SLICE!';
+            dom.swingPhaseLabel.textContent = labelType;
+            dom.swingPhaseLabel.classList.add('bg-tennis-neon', 'text-court-dark');
+            dom.swingPhaseLabel.classList.remove('bg-black/30', 'text-tennis-neon');
+
+            setTimeout(() => {
+                dom.swingPhaseLabel.textContent = 'Listo para golpear';
+                dom.swingPhaseLabel.classList.remove('bg-tennis-neon', 'text-court-dark');
+                dom.swingPhaseLabel.classList.add('bg-black/30', 'text-tennis-neon');
+            }, 650);
+        }
+
+        // ============================================================================
+        // 3. ACTUALIZACIÓN DEL VISUALIZADOR DE ARCO (0 cm -> OBJETIVO 75 cm)
+        // ============================================================================
+        const ARC_TOTAL_LENGTH = 330; // Longitud del path SVG del arco
+
+        function updateSwingVisuals(arcCm, accelMag) {
+            const target = state.targetDistanceCm;
+            const ratio = Math.min(1, Math.max(0, arcCm / target));
+            const offset = ARC_TOTAL_LENGTH * (1 - ratio);
+
+            dom.progressArc.style.strokeDashoffset = offset.toFixed(1);
+            dom.liveDistanceDisplay.textContent = Math.round(arcCm);
+
+            // Barra de aceleración instantánea (escala 0 a 25 m/s²)
+            const accelPercent = Math.min(100, (accelMag / 25) * 100);
+            dom.accelBar.style.width = `${accelPercent.toFixed(0)}%`;
+            dom.accelValue.textContent = `${accelMag.toFixed(1)} m/s²`;
+        }
+
+        // ============================================================================
+        // 4. FÍSICA E INTEGRACIÓN DE ACELERACIÓN LINEAL -> VELOCIDAD -> DESPLAZAMIENTO
+        // ============================================================================
+        function resetSwingIntegrator() {
+            state.velocity = { x: 0, y: 0, z: 0 };
+            state.displacement = { x: 0, y: 0, z: 0 };
+            state.currentArcCm = 0;
+            state.peakSpeedMs = 0;
+            state.isSwinging = false;
+            state.stillFrames = 0;
+            updateSwingVisuals(0, 0);
+        }
+
+        function handleDeviceMotion(event) {
+            const now = performance.now();
+            if (!state.lastSampleTime) {
+                state.lastSampleTime = now;
+                return;
+            }
+
+            // Paso de tiempo dt en segundos (limitado a 0.05s para evitar saltos por lag)
+            const dt = Math.min(0.05, (now - state.lastSampleTime) / 1000);
+            state.lastSampleTime = now;
+            if (dt <= 0) return;
+
+            let ax = 0, ay = 0, az = 0;
+
+            // Preferir aceleración lineal pura (sin gravedad) si el hardware/SO la provee
+            if (event.acceleration && event.acceleration.x !== null) {
+                ax = event.acceleration.x || 0;
+                ay = event.acceleration.y || 0;
+                az = event.acceleration.z || 0;
+            } else if (event.accelerationIncludingGravity && event.accelerationIncludingGravity.x !== null) {
+                // Filtro paso bajo (EMA) para estimar y restar el vector de gravedad terrestre (~9.81 m/s²)
+                const rawX = event.accelerationIncludingGravity.x || 0;
+                const rawY = event.accelerationIncludingGravity.y || 0;
+                const rawZ = event.accelerationIncludingGravity.z || 0;
+
+                const alpha = 0.82;
+                state.gravity.x = alpha * state.gravity.x + (1 - alpha) * rawX;
+                state.gravity.y = alpha * state.gravity.y + (1 - alpha) * rawY;
+                state.gravity.z = alpha * state.gravity.z + (1 - alpha) * rawZ;
+
+                ax = rawX - state.gravity.x;
+                ay = rawY - state.gravity.y;
+                az = rawZ - state.gravity.z;
+            } else {
+                return;
+            }
+
+            // Magnitud de aceleración lineal actual (m/s²)
+            const accelMag = Math.hypot(ax, ay, az);
+
+            // Zona muerta (deadzone) para eliminar ruido de sensor en reposo
+            const NOISE_THRESHOLD = 1.65; // m/s²
+
+            if (accelMag > NOISE_THRESHOLD) {
+                state.isSwinging = true;
+                state.stillFrames = 0;
+
+                // Detectar cambio brusco de dirección (ej. vuelta atrás del brazo antes del swing)
+                // Si el producto punto entre aceleración y velocidad es fuertemente negativo y aún no se golpea,
+                // amortiguamos rápido la velocidad previa para iniciar el swing hacia adelante limpio.
+                const dotProduct = ax * state.velocity.x + ay * state.velocity.y + az * state.velocity.z;
+                const damping = dotProduct < -8 ? 0.86 : 0.965;
+
+                // 1ª Integración: Aceleración -> Velocidad (v = v * damping + a * dt)
+                state.velocity.x = state.velocity.x * damping + ax * dt;
+                state.velocity.y = state.velocity.y * damping + ay * dt;
+                state.velocity.z = state.velocity.z * damping + az * dt;
+
+                const speedMag = Math.hypot(state.velocity.x, state.velocity.y, state.velocity.z);
+                if (speedMag > state.peakSpeedMs) {
+                    state.peakSpeedMs = speedMag;
+                }
+
+                // 2ª Integración: Velocidad -> Desplazamiento (d = d + v * dt)
+                state.displacement.x += state.velocity.x * dt;
+                state.displacement.y += state.velocity.y * dt;
+                state.displacement.z += state.velocity.z * dt;
+
+                // Distancia lineal recorrida en centímetros durante esta oscilación continua
+                const distMeters = Math.hypot(state.displacement.x, state.displacement.y, state.displacement.z);
+                state.currentArcCm = distMeters * 100;
+
+                updateSwingVisuals(state.currentArcCm, accelMag);
+
+                // CONDICIÓN DE IMPACTO DE RAQUETA DE TENIS:
+                // 1. Oscilación alcanza la distancia objetivo (~75 cm por defecto)
+                // 2. Velocidad mínima de golpeo real (> 2.2 m/s, evita movimientos lentos de traslado)
+                const MIN_SWING_SPEED_MS = 2.2;
+                if (state.currentArcCm >= state.targetDistanceCm && state.peakSpeedMs >= MIN_SWING_SPEED_MS) {
+                    const hitArc = state.currentArcCm;
+                    const hitSpeed = state.peakSpeedMs;
+                    
+                    // Disparar golpe y reiniciar integrador para el siguiente swing
+                    triggerTennisHit(hitArc, hitSpeed);
+                    resetSwingIntegrator();
+                }
+
+            } else {
+                // El teléfono está quieto o decelerando al final de un movimiento
+                state.stillFrames++;
+
+                // Decaimiento exponencial rápido de la velocidad residual
+                state.velocity.x *= 0.72;
+                state.velocity.y *= 0.72;
+                state.velocity.z *= 0.72;
+
+                // Si lleva ~140ms en reposo (~8-9 frames), reiniciar el arco acumulado
+                if (state.stillFrames >= 8 && state.currentArcCm > 0) {
+                    resetSwingIntegrator();
+                } else {
+                    updateSwingVisuals(state.currentArcCm, accelMag);
+                }
+            }
+        }
+
+        // ============================================================================
+        // 5. ACTIVACIÓN DE SENSORES (COMPATIBLE CON iOS 13+ Y ANDROID)
+        // ============================================================================
+        async function activateMotionAndAudio() {
+            // 1. Inicializar Web Audio API inmediatamente en el evento de toque
+            try {
+                audioEngine.init();
+            } catch (err) {
+                console.error('Error iniciando audio:', err);
+            }
+
+            // 2. Verificar soporte de DeviceMotionEvent
+            if (typeof window.DeviceMotionEvent === 'undefined') {
+                showToast('Tu navegador no soporta sensores de movimiento. Usa el botón de prueba.');
+                return;
+            }
+
+            // 3. Solicitud de permiso explícito en iOS (Safari / Chrome en iOS)
+            if (typeof DeviceMotionEvent.requestPermission === 'function') {
+                try {
+                    const permissionState = await DeviceMotionEvent.requestPermission();
+                    if (permissionState === 'granted') {
+                        startListeningSensors();
+                    } else {
+                        showToast('Permiso denegado. Activa "Movimiento y orientación" en Ajustes de Safari.');
+                    }
+                } catch (error) {
+                    console.error('Error solicitando permiso DeviceMotion:', error);
+                    showToast('No se pudo solicitar permiso. Verifica que estés usando HTTPS.');
+                }
+            } else {
+                // Android y navegadores estándar que no requieren requestPermission()
+                startListeningSensors();
+            }
+        }
+
+        function startListeningSensors() {
+            if (!state.sensorsActive) {
+                window.addEventListener('devicemotion', handleDeviceMotion, { passive: true });
+                state.sensorsActive = true;
+            }
+
+            // Actualizar interfaz visual a estado activo
+            dom.sensorDot.classList.remove('bg-amber-400');
+            dom.sensorDot.classList.add('bg-tennis-neon', 'animate-pulse-fast');
+            dom.sensorStatusText.textContent = 'Sensores Activos';
+            dom.sensorStatusText.classList.add('text-tennis-neon');
+
+            dom.activateBtnText.textContent = 'RAQUETA LISTA (MOVER 75 CM)';
+            dom.activateBtn.classList.remove('from-tennis-neon', 'to-[#a3e635]');
+            dom.activateBtn.classList.add('from-emerald-400', 'to-teal-500');
+
+            // Reproducir un toque suave de confirmación auditiva
+            audioEngine.playHitSound(0.4, 'slice');
+            showToast('¡Sensores y audio activos! Haz un swing de 75 cm en el aire.');
+        }
+
+        // ============================================================================
+        // 6. EVENTOS DE INTERFAZ Y CONTROLES
+        // ============================================================================
+
+        // Botón principal de activación
+        dom.activateBtn.addEventListener('click', activateMotionAndAudio);
+
+        // Botón de golpe simulado (para probar sonido en PC o sin agitar el móvil)
+        function runSimulatedSwing() {
+            audioEngine.init();
+            
+            // Animar brevemente el arco hasta el objetivo antes de disparar el impacto
+            const target = state.targetDistanceCm;
+            let step = 0;
+            const totalSteps = 6;
+            const simSpeed = 5.2 + Math.random() * 3.8; // Entre 5.2 y 9.0 m/s
+
+            const interval = setInterval(() => {
+                step++;
+                const simulatedCm = (target / totalSteps) * step;
+                const simulatedAccel = 14 + Math.random() * 8;
+                updateSwingVisuals(simulatedCm, simulatedAccel);
+
+                if (step >= totalSteps) {
+                    clearInterval(interval);
+                    triggerTennisHit(target, simSpeed);
+                    setTimeout(() => updateSwingVisuals(0, 0), 220);
+                }
+            }, 22);
+        }
+
+        dom.simulateBtn.addEventListener('click', runSimulatedSwing);
+        dom.tennisBall.addEventListener('click', runSimulatedSwing);
+
+        // Deslizador de distancia objetivo (35 cm a 120 cm, defecto 75 cm)
+        dom.distanceSlider.addEventListener('input', (e) => {
+            const val = parseInt(e.target.value, 10);
+            state.targetDistanceCm = val;
+            dom.sliderValueLabel.textContent = `${val} cm`;
+            dom.targetInlineText.textContent = `${val} cm`;
+            dom.arcTargetLabel.textContent = `${val} cm`;
+            dom.arcMidLabel.textContent = `${Math.round(val / 2)} cm`;
+        });
+
+        // Selector de tipo de golpe (Automático / Drive / Slice)
+        dom.shotModeBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                // Limpiar estilos activos
+                dom.shotModeBtns.forEach(b => {
+                    b.classList.remove('bg-tennis-neon', 'text-court-dark', 'shadow');
+                    b.classList.add('text-slate-300');
+                });
+                // Activar botón seleccionado
+                btn.classList.add('bg-tennis-neon', 'text-court-dark', 'shadow');
+                btn.classList.remove('text-slate-300');
+                state.shotMode = btn.dataset.shot;
+            });
+        });
+
+        // Reiniciar contador de golpes
+        dom.resetCountBtn.addEventListener('click', () => {
+            state.hitCount = 0;
+            dom.statCount.textContent = '0';
+            dom.statSpeed.textContent = '--';
+            dom.statDistance.textContent = '--';
+            showToast('Contador de golpes reiniciado');
+        });
+
+        // Comprobar si la página se abrió sin HTTPS (excepto localhost)
+        window.addEventListener('load', () => {
+            const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+            if (location.protocol !== 'https:' && !isLocal) {
+                showToast('Aviso: Estás en HTTP. Los navegadores móviles bloquean sensores si no usas HTTPS.', 5000);
+            }
+        });
+    </script>
+</body>
+</html>
