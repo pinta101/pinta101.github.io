@@ -57,7 +57,15 @@ dt{color:var(--mut)} dd{margin:0}
 @media (max-width:560px){.fgrid{grid-template-columns:1fr}}
 .fgrid label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
 .firma-prev{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.firma-prev img{max-height:70px;max-width:220px;background:#fff;border:1px dashed var(--bd);border-radius:6px;padding:4px;display:none}
+.firma-prev img{max-height:80px;max-width:280px;background:#fff;border:1px dashed var(--bd);border-radius:6px;padding:4px;display:none;object-fit:contain}
+/* Selector Cámara / Galería (igual que en GeoPuntos Arbolado) */
+.photo-pick-wrap{position:relative;display:flex;flex-direction:column;gap:6px;min-width:200px;flex:1}
+.photo-pick-btn{width:100%;min-height:44px;padding:10px 14px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.photo-pick-btn:hover,.photo-pick-btn:active{border-color:var(--ac);color:var(--ac)}
+.photo-pick-menu{display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:10px;border:1px solid var(--bd);background:var(--card);box-shadow:0 6px 20px rgba(0,0,0,.12);z-index:20}
+.photo-pick-menu[hidden]{display:none}
+.photo-pick-option{border:0;background:transparent;padding:12px;border-radius:8px;text-align:left;font:inherit;font-size:14px;font-weight:600;color:var(--tx);cursor:pointer;display:flex;align-items:center;gap:10px}
+.photo-pick-option:hover,.photo-pick-option:active{background:var(--bg);color:var(--ac)}
 </style>
 </head>
 <body>
@@ -82,9 +90,22 @@ dt{color:var(--mut)} dd{margin:0}
       <div><label for="fNombre">Nombre</label><input type="text" id="fNombre" placeholder="Nombre..." autocomplete="off"></div>
       <div><label for="fDenom">Denominación</label><input type="text" id="fDenom" placeholder="Técnico..." autocomplete="off"></div>
       <div class="full">
-        <label for="fFirma">Firma (imagen)</label>
+        <label>Firma (imagen)</label>
+        <div class="msg" style="margin:0 0 6px">La foto o imagen debe ser horizontal (más ancha que alta).</div>
         <div class="firma-prev">
-          <input type="file" id="fFirma" accept="image/*" style="flex:1;min-width:200px">
+          <div class="photo-pick-wrap">
+            <button id="firmaPickBtn" class="photo-pick-btn" type="button" aria-haspopup="menu" aria-expanded="false">
+              Añadir / cambiar firma
+            </button>
+            <div id="firmaPickMenu" class="photo-pick-menu" role="menu" hidden>
+              <button class="photo-pick-option" type="button" data-photo-source="camera" role="menuitem">Cámara</button>
+              <button class="photo-pick-option" type="button" data-photo-source="gallery" role="menuitem">Galería</button>
+            </div>
+          </div>
+          <!-- Cámara trasera (Android/iOS) -->
+          <input id="fFirmaCamara" type="file" accept="image/*" capture="environment" hidden>
+          <!-- Galería, archivos, Google Drive, etc. -->
+          <input id="fFirma" type="file" accept="image/*" hidden>
           <img id="fFirmaImg" alt="Vista previa de la firma">
           <button id="fFirmaDel" class="alt" type="button" hidden>Quitar firma</button>
         </div>
@@ -573,32 +594,125 @@ $('fNombre').addEventListener('input', e => { firmante.nombre = e.target.value; 
 $('fDenom').addEventListener('input',  e => { firmante.denominacion = e.target.value; guardarFirmante(); });
 $('fLugar').addEventListener('input',  e => { firmante.lugar = e.target.value; guardarFirmante(); });
 
-/** Reduce la imagen de la firma (máx. 700×300 px) y la guarda como PNG para no llenar el almacenamiento. */
-$('fFirma').addEventListener('change', e => {
-  const file = e.target.files && e.target.files[0];
+/** Reduce la imagen de la firma (máx. 900×350 px, orientada según EXIF) y la guarda como PNG.
+ *  Respeta firmas horizontales (más anchas que altas) y corrige la rotación de fotos de móvil. */
+function handleFirmaFile(file, sourceInput) {
   if (!file) return;
+  try { if (sourceInput) sourceInput.value = ''; } catch (_) {}
+
+  function guardarDesdeBitmap(bmp) {
+    const MAX_W = 900, MAX_H = 350; // caja horizontal: ideal para firmas manuscritas
+    const k = Math.min(1, MAX_W / bmp.width, MAX_H / bmp.height);
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bmp.width * k));
+    c.height = Math.max(1, Math.round(bmp.height * k));
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    if (typeof bmp.close === 'function') try { bmp.close(); } catch (_) {}
+    firmante.firma = c.toDataURL('image/png');
+    guardarFirmante(); pintarFirmante();
+  }
+
+  function errorFirma() {
+    $('firmaMsg').className = 'msg err';
+    $('firmaMsg').textContent = 'No se pudo leer la imagen de la firma.';
+  }
+
+  // createImageBitmap con imageOrientation aplica la rotación EXIF (fotos de cámara en horizontal/vertical)
+  if (typeof createImageBitmap === 'function') {
+    createImageBitmap(file, { imageOrientation: 'from-image' })
+      .then(guardarDesdeBitmap)
+      .catch(() => {
+        // Fallback sin orientación EXIF
+        const rd = new FileReader();
+        rd.onload = () => {
+          const im = new Image();
+          im.onload = () => guardarDesdeBitmap(im);
+          im.onerror = errorFirma;
+          im.src = rd.result;
+        };
+        rd.onerror = errorFirma;
+        rd.readAsDataURL(file);
+      });
+    return;
+  }
+
   const rd = new FileReader();
   rd.onload = () => {
     const im = new Image();
-    im.onload = () => {
-      const k = Math.min(1, 700 / im.naturalWidth, 300 / im.naturalHeight);
-      const c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(im.naturalWidth * k));
-      c.height = Math.max(1, Math.round(im.naturalHeight * k));
-      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-      firmante.firma = c.toDataURL('image/png');
-      guardarFirmante(); pintarFirmante();
-      $('fFirma').value = '';
-    };
-    im.onerror = () => { $('firmaMsg').className = 'msg err'; $('firmaMsg').textContent = 'No se pudo leer la imagen de la firma.'; };
+    im.onload = () => guardarDesdeBitmap(im);
+    im.onerror = errorFirma;
     im.src = rd.result;
   };
+  rd.onerror = errorFirma;
   rd.readAsDataURL(file);
+}
+
+// Menú Cámara / Galería (mismo patrón que GeoPuntos Arbolado)
+const firmaCamaraInput = $('fFirmaCamara');
+const firmaGaleriaInput = $('fFirma');
+const firmaPickBtn = $('firmaPickBtn');
+const firmaPickMenu = $('firmaPickMenu');
+
+function closeFirmaPickMenu() {
+  if (!firmaPickMenu) return;
+  firmaPickMenu.hidden = true;
+  if (firmaPickBtn) firmaPickBtn.setAttribute('aria-expanded', 'false');
+}
+function openFirmaPickMenu() {
+  if (!firmaPickMenu) return;
+  firmaPickMenu.hidden = false;
+  if (firmaPickBtn) firmaPickBtn.setAttribute('aria-expanded', 'true');
+}
+function toggleFirmaPickMenu() {
+  if (!firmaPickMenu) return;
+  if (firmaPickMenu.hidden) openFirmaPickMenu();
+  else closeFirmaPickMenu();
+}
+
+if (firmaPickBtn) {
+  firmaPickBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleFirmaPickMenu();
+  });
+}
+if (firmaPickMenu) {
+  firmaPickMenu.addEventListener('click', (e) => {
+    const opt = e.target.closest('[data-photo-source]');
+    if (!opt) return;
+    e.stopPropagation();
+    const source = opt.getAttribute('data-photo-source');
+    closeFirmaPickMenu();
+    // Pequeño retardo para que el menú se cierre antes de abrir el selector nativo
+    setTimeout(() => {
+      if (source === 'camera') firmaCamaraInput.click();
+      else firmaGaleriaInput.click();
+    }, 50);
+  });
+}
+document.addEventListener('click', (e) => {
+  if (!firmaPickMenu || firmaPickMenu.hidden) return;
+  if (e.target.closest('.photo-pick-wrap')) return;
+  closeFirmaPickMenu();
 });
-$('fFirmaDel').onclick = () => { firmante.firma = ''; guardarFirmante(); pintarFirmante(); };
+
+firmaCamaraInput.addEventListener('change', (e) => {
+  handleFirmaFile(e.target.files && e.target.files[0], e.target);
+});
+firmaGaleriaInput.addEventListener('change', (e) => {
+  handleFirmaFile(e.target.files && e.target.files[0], e.target);
+});
+
+$('fFirmaDel').onclick = () => {
+  firmante.firma = '';
+  try { firmaCamaraInput.value = ''; } catch (_) {}
+  try { firmaGaleriaInput.value = ''; } catch (_) {}
+  guardarFirmante(); pintarFirmante();
+};
 $('fBorrar').onclick = () => {
   firmante = { nombre:'', denominacion:'', lugar:'', firma:'' };
   try { localStorage.removeItem(FIRMANTE_KEY); } catch(e){}
+  try { firmaCamaraInput.value = ''; } catch (_) {}
+  try { firmaGaleriaInput.value = ''; } catch (_) {}
   pintarFirmante();
   $('firmaMsg').className = 'msg';
   $('firmaMsg').textContent = 'Datos borrados.';
@@ -614,7 +728,8 @@ async function dibujarFirma(doc, y, M){
   let info = null;
   if (firmante.firma) { try { info = await precargarImagen(firmante.firma); } catch(e){ info = null; } }
   let iw = 0, ih = 0;
-  if (info) { const r = Math.min(60 / info.w, 25 / info.h); iw = info.w * r; ih = info.h * r; }
+  // Caja horizontal (90×30 mm) para que las firmas anchas se vean bien
+  if (info) { const r = Math.min(90 / info.w, 30 / info.h); iw = info.w * r; ih = info.h * r; }
 
   const denomLn = denom ? doc.splitTextToSize(limpia(denom), 100) : [];
   const alto = 6 + (nombre ? 6 : 0) + denomLn.length * 5 + (info ? ih + 4 : 0) + 8;
