@@ -58,14 +58,6 @@ dt{color:var(--mut)} dd{margin:0}
 .fgrid label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
 .firma-prev{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .firma-prev img{max-height:70px;max-width:220px;background:#fff;border:1px dashed var(--bd);border-radius:6px;padding:4px;display:none}
-/* Selector Cámara / Galería (igual que en GeoPuntos Arbolado) */
-.photo-pick-wrap{position:relative;display:flex;flex-direction:column;gap:6px;min-width:200px;flex:1}
-.photo-pick-btn{width:100%;min-height:44px;padding:10px 14px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
-.photo-pick-btn:hover,.photo-pick-btn:active{border-color:var(--ac);color:var(--ac)}
-.photo-pick-menu{display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:10px;border:1px solid var(--bd);background:var(--card);box-shadow:0 6px 20px rgba(0,0,0,.12);z-index:20}
-.photo-pick-menu[hidden]{display:none}
-.photo-pick-option{border:0;background:transparent;padding:12px;border-radius:8px;text-align:left;font:inherit;font-size:14px;font-weight:600;color:var(--tx);cursor:pointer;display:flex;align-items:center;gap:10px}
-.photo-pick-option:hover,.photo-pick-option:active{background:var(--bg);color:var(--ac)}
 </style>
 </head>
 <body>
@@ -90,21 +82,9 @@ dt{color:var(--mut)} dd{margin:0}
       <div><label for="fNombre">Nombre</label><input type="text" id="fNombre" placeholder="Nombre..." autocomplete="off"></div>
       <div><label for="fDenom">Denominación</label><input type="text" id="fDenom" placeholder="Técnico..." autocomplete="off"></div>
       <div class="full">
-        <label>Firma (imagen)</label>
+        <label for="fFirma">Firma (imagen)</label>
         <div class="firma-prev">
-          <div class="photo-pick-wrap">
-            <button id="firmaPickBtn" class="photo-pick-btn" type="button" aria-haspopup="menu" aria-expanded="false">
-              Añadir / cambiar firma
-            </button>
-            <div id="firmaPickMenu" class="photo-pick-menu" role="menu" hidden>
-              <button class="photo-pick-option" type="button" data-photo-source="camera" role="menuitem">Cámara</button>
-              <button class="photo-pick-option" type="button" data-photo-source="gallery" role="menuitem">Galería</button>
-            </div>
-          </div>
-          <!-- Cámara trasera (Android/iOS) -->
-          <input id="fFirmaCamara" type="file" accept="image/*" capture="environment" hidden>
-          <!-- Galería, archivos, Google Drive, etc. -->
-          <input id="fFirma" type="file" accept="image/*" hidden>
+          <input type="file" id="fFirma" accept="image/*" style="flex:1;min-width:200px">
           <img id="fFirmaImg" alt="Vista previa de la firma">
           <button id="fFirmaDel" class="alt" type="button" hidden>Quitar firma</button>
         </div>
@@ -594,9 +574,9 @@ $('fDenom').addEventListener('input',  e => { firmante.denominacion = e.target.v
 $('fLugar').addEventListener('input',  e => { firmante.lugar = e.target.value; guardarFirmante(); });
 
 /** Reduce la imagen de la firma (máx. 700×300 px) y la guarda como PNG para no llenar el almacenamiento. */
-function handleFirmaFile(file, sourceInput) {
+$('fFirma').addEventListener('change', e => {
+  const file = e.target.files && e.target.files[0];
   if (!file) return;
-  try { if (sourceInput) sourceInput.value = ''; } catch (_) {}
   const rd = new FileReader();
   rd.onload = () => {
     const im = new Image();
@@ -608,80 +588,17 @@ function handleFirmaFile(file, sourceInput) {
       c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
       firmante.firma = c.toDataURL('image/png');
       guardarFirmante(); pintarFirmante();
+      $('fFirma').value = '';
     };
     im.onerror = () => { $('firmaMsg').className = 'msg err'; $('firmaMsg').textContent = 'No se pudo leer la imagen de la firma.'; };
     im.src = rd.result;
   };
-  rd.onerror = () => { $('firmaMsg').className = 'msg err'; $('firmaMsg').textContent = 'No se pudo leer la imagen de la firma.'; };
   rd.readAsDataURL(file);
-}
-
-// Menú Cámara / Galería (mismo patrón que GeoPuntos Arbolado)
-const firmaCamaraInput = $('fFirmaCamara');
-const firmaGaleriaInput = $('fFirma');
-const firmaPickBtn = $('firmaPickBtn');
-const firmaPickMenu = $('firmaPickMenu');
-
-function closeFirmaPickMenu() {
-  if (!firmaPickMenu) return;
-  firmaPickMenu.hidden = true;
-  if (firmaPickBtn) firmaPickBtn.setAttribute('aria-expanded', 'false');
-}
-function openFirmaPickMenu() {
-  if (!firmaPickMenu) return;
-  firmaPickMenu.hidden = false;
-  if (firmaPickBtn) firmaPickBtn.setAttribute('aria-expanded', 'true');
-}
-function toggleFirmaPickMenu() {
-  if (!firmaPickMenu) return;
-  if (firmaPickMenu.hidden) openFirmaPickMenu();
-  else closeFirmaPickMenu();
-}
-
-if (firmaPickBtn) {
-  firmaPickBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    toggleFirmaPickMenu();
-  });
-}
-if (firmaPickMenu) {
-  firmaPickMenu.addEventListener('click', (e) => {
-    const opt = e.target.closest('[data-photo-source]');
-    if (!opt) return;
-    e.stopPropagation();
-    const source = opt.getAttribute('data-photo-source');
-    closeFirmaPickMenu();
-    // Pequeño retardo para que el menú se cierre antes de abrir el selector nativo
-    setTimeout(() => {
-      if (source === 'camera') firmaCamaraInput.click();
-      else firmaGaleriaInput.click();
-    }, 50);
-  });
-}
-document.addEventListener('click', (e) => {
-  if (!firmaPickMenu || firmaPickMenu.hidden) return;
-  if (e.target.closest('.photo-pick-wrap')) return;
-  closeFirmaPickMenu();
 });
-
-firmaCamaraInput.addEventListener('change', (e) => {
-  handleFirmaFile(e.target.files && e.target.files[0], e.target);
-});
-firmaGaleriaInput.addEventListener('change', (e) => {
-  handleFirmaFile(e.target.files && e.target.files[0], e.target);
-});
-
-$('fFirmaDel').onclick = () => {
-  firmante.firma = '';
-  try { firmaCamaraInput.value = ''; } catch (_) {}
-  try { firmaGaleriaInput.value = ''; } catch (_) {}
-  guardarFirmante(); pintarFirmante();
-};
+$('fFirmaDel').onclick = () => { firmante.firma = ''; guardarFirmante(); pintarFirmante(); };
 $('fBorrar').onclick = () => {
   firmante = { nombre:'', denominacion:'', lugar:'', firma:'' };
   try { localStorage.removeItem(FIRMANTE_KEY); } catch(e){}
-  try { firmaCamaraInput.value = ''; } catch (_) {}
-  try { firmaGaleriaInput.value = ''; } catch (_) {}
   pintarFirmante();
   $('firmaMsg').className = 'msg';
   $('firmaMsg').textContent = 'Datos borrados.';
