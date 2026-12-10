@@ -301,32 +301,6 @@
     .tree-fab.busy { animation: treePulse 0.9s ease-in-out infinite; }
     @keyframes treePulse { 50% { transform: scale(0.88); opacity: 0.5; } }
 
-    .tree-panel {
-      position: fixed;
-      left: calc(14px + var(--safe-left));
-      bottom: calc(122px + var(--safe-bottom));
-      z-index: 500;
-      width: min(250px, calc(100vw - 92px - var(--safe-left) - var(--safe-right)));
-      padding: 10px 12px 12px;
-      border-radius: 14px;
-      background: rgba(15, 23, 42, 0.55);
-      -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
-      color: #e2e8f0;
-      max-height: 45vh; overflow-y: auto;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: var(--shadow);
-      font-size: 12px;
-      display: none;
-    }
-    .tree-panel.show { display: block; }
-    .tree-panel .tp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 13px; }
-    .tree-panel .tp-count { color: #fde047; }
-    .tree-panel .tp-close { flex: none; width: 30px; height: 30px; margin: -4px -6px 0 0; border: none; border-radius: 50%; background: rgba(255,255,255,0.15); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
-    @media (max-width: 600px) { .tree-panel .tp-note { display: none; } .tree-panel { padding: 8px 10px 10px; } }
-    .tree-panel label { display: block; margin-top: 8px; font-weight: 600; color: #cbd5e1; }
-    .tree-panel label span { float: right; font-weight: 700; color: #fff; }
-    .tree-panel input[type=range] { width: 100%; margin: 4px 0 0; accent-color: #fde047; }
-    .tree-panel .tp-note { margin-top: 7px; font-size: 10.5px; color: #94a3b8; line-height: 1.35; }
 
     .db-floating-badge {
       position: fixed;
@@ -1353,17 +1327,6 @@
   <button id="treeDetectBtn" class="fab-secondary tree-fab" type="button" title="Detectar posibles árboles (guía visual)" aria-label="Detectar posibles árboles" aria-pressed="false">
     <span data-icon="treeScan" data-size="22"></span>
   </button>
-
-  <div id="treePanel" class="tree-panel" role="group" aria-label="Detección de árboles">
-    <div class="tp-head"><span>Árboles posibles: <span id="treeCount" class="tp-count">0</span></span><button id="treePanelClose" class="tp-close" type="button" aria-label="Cerrar panel">×</button></div>
-    <label>Sensibilidad <span id="treeSensVal">100</span>
-      <input id="treeSens" type="range" min="0" max="100" value="100" />
-    </label>
-    <label>Copa mínima <span id="treeSizeVal">2.5 m</span>
-      <input id="treeSize" type="range" min="1" max="8" step="0.5" value="2.5" />
-    </label>
-    <div class="tp-note">Capa temporal: no se guarda. Es solo una guía y puede fallar (sombras, hierba, copas juntas).</div>
-  </div>
 
   <div class="fab-stack-right">
     <button id="layerBtn" class="fab-secondary" type="button" title="Cambiar capa de satélite" aria-label="Cambiar capa de mapa">
@@ -5735,13 +5698,18 @@ ${url}`;
          Lee la ortofoto de la vista actual (PNOA; si no permite leer píxeles, Esri), calcula un índice de
          verdor (ExG), separa copas con una transformada de distancia y dibuja círculos en una capa temporal. */
       const treeBtn = document.getElementById("treeDetectBtn");
-      const treePanel = document.getElementById("treePanel");
-      const treeCountEl = document.getElementById("treeCount");
-      const treeSens = document.getElementById("treeSens");
-      const treeSize = document.getElementById("treeSize");
-      const treeSensVal = document.getElementById("treeSensVal");
-      const treeSizeVal = document.getElementById("treeSizeVal");
       const TREE_MIN_ZOOM = 18;
+      const TREE_SENS = 100;       // sensibilidad fija
+      const TREE_MIN_DIAM_M = 1;   // diámetro mínimo de copa a detectar (m)
+      // Colores por diámetro de copa (m): [límite superior, color]
+      const TREE_SIZE_CLASSES = [
+        { max: 2, color: "#9ca3af" },        // 1-2 m   gris
+        { max: 4, color: "#4ade80" },        // 2-4 m   verde claro
+        { max: 6, color: "#34D399" },        // 4-6 m   esmeralda claro
+        { max: 8, color: "#22C55E" },        // 6-8 m   verde brillante
+        { max: Infinity, color: "#5eead4" }  // > 8 m   azul verdoso claro
+      ];
+      const treeColorFor = (diamM) => (TREE_SIZE_CLASSES.find((c) => diamM < c.max) || TREE_SIZE_CLASSES[TREE_SIZE_CLASSES.length - 1]).color;
       const TREE_MAX_PIXELS = 4000000;
       const TREE_MAX_TILES = 90;
       const TREE_MAX_DETECTIONS = 4000;
@@ -5755,7 +5723,6 @@ ${url}`;
       let treeData = null; // { imgData, w, h, z, originX, originY, mpp, lat } de la última captura
       let treeBusy = false;
       let treeOn = false;
-      let treeRedrawTimer = null;
       // Recálculo automático al soltar el mapa (si el centro se aleja > 20 m de la última detección)
       let treeLastCenter = null; // { lat, lng } del centro al detectar
       let treeAutoTimer = null;
@@ -5785,7 +5752,8 @@ ${url}`;
       async function treeCaptureView() {
         const mz = map.getZoom();
         let z = Math.min(19, Math.max(TREE_MIN_ZOOM, Math.round(mz)));
-        const b = map.getBounds();
+        const vbnd = map.getBounds();
+        const b = vbnd.pad(0.08); // margen extra: las copas cortadas por el borde caen fuera de la vista
         const pxSize = (zz) => {
           const nw = map.project(b.getNorthWest(), zz);
           const se = map.project(b.getSouthEast(), zz);
@@ -5827,7 +5795,9 @@ ${url}`;
             const imgData = ctx.getImageData(0, 0, cv.width, cv.height);
             const lat = map.getCenter().lat;
             const mpp = (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, z);
-            return { imgData, w: cv.width, h: cv.height, z, originX: ext.nw.x, originY: ext.nw.y, mpp, source: src.name };
+            const vnw = map.project(vbnd.getNorthWest(), z), vse = map.project(vbnd.getSouthEast(), z);
+            const view = { x0: vnw.x - ext.nw.x, y0: vnw.y - ext.nw.y, x1: vse.x - ext.nw.x, y1: vse.y - ext.nw.y };
+            return { imgData, w: cv.width, h: cv.height, z, originX: ext.nw.x, originY: ext.nw.y, mpp, source: src.name, view };
           } catch (_) {
             continue; // canvas "contaminado": sin permiso CORS
           }
@@ -5835,71 +5805,184 @@ ${url}`;
         return { error: "No se pudo leer la imagen (el servidor no permite análisis)" };
       }
 
-      // Algoritmo: ExG cromático -> suavizado -> umbral (Otsu ajustado) -> distancia -> máximos locales
+      // Algoritmo (v2):
+      //  1) Índice de verdor ExG ponderado por luminancia (estable en sombra) + luminancia.
+      //  2) Suavizado normalizado: solo promedia píxeles válidos (2ª imagen integral con la máscara).
+      //  3) Máscara: verde (Otsu ajustado) o "más oscuro que el suelo" con algo de verde (olivo, pino,
+      //     encina, almendro); se descarta lo liso y claro (césped, cultivo).
+      //  4) Limpieza morfológica: apertura (quita setos/bordes finos) y cierre (rellena huecos).
+      //  5) Distancia + semillas con criterio de h-máximos (fusiona picos sin "cuello" real).
+      //  6) Watershed con marcadores sobre la distancia -> una región por copa.
+      //  7) Radio = sqrt(área/π); filtros de forma (área, solidez, elongación) y margen de borde.
       function treeDetect(data, sens, minDiamM) {
+        const SHADOW_ON = true;
         const { imgData, w, h, mpp } = data;
         const px = imgData.data;
         const n = w * h;
-        const exg = new Float32Array(n);
+        const W1 = w + 1;
+        const gi = new Float32Array(n);   // índice de verdor
+        const lum = new Float32Array(n);  // luminancia 0..255
         const valid = new Uint8Array(n);
         for (let i = 0, j = 0; i < n; i++, j += 4) {
           const r = px[j], g = px[j + 1], bl = px[j + 2];
           const sum = r + g + bl;
-          if (sum < 75 || px[j + 3] < 250) { exg[i] = -1; continue; } // sombra muy oscura / sin dato
-          exg[i] = (2 * g - r - bl) / sum;
+          if (sum < 45 || px[j + 3] < 250) continue; // sin dato / negro puro
+          // ExG con denominador acotado: en zonas oscuras no se dispara por ruido de cuantización
+          gi[i] = (2 * g - r - bl) / Math.max(sum, 180);
+          lum[i] = 0.299 * r + 0.587 * g + 0.114 * bl;
           valid[i] = 1;
         }
-        // Suavizado (media por imagen integral) para rellenar huecos de follaje
-        const rad = Math.max(1, Math.min(4, Math.round(0.6 / mpp)));
-        const W1 = w + 1;
-        const integ = new Float64Array(W1 * (h + 1));
+        // Imágenes integrales: máscara válida, verdor, luminancia y luminancia²
+        const iV = new Float64Array(W1 * (h + 1));
+        const iG = new Float64Array(W1 * (h + 1));
+        const iL = new Float64Array(W1 * (h + 1));
+        const iL2 = new Float64Array(W1 * (h + 1));
         for (let y = 0; y < h; y++) {
-          let rowSum = 0;
+          let sV = 0, sG = 0, sL = 0, sL2 = 0;
           for (let x = 0; x < w; x++) {
-            rowSum += exg[y * w + x];
-            integ[(y + 1) * W1 + (x + 1)] = integ[y * W1 + (x + 1)] + rowSum;
+            const i = y * w + x;
+            if (valid[i]) { sV++; sG += gi[i]; sL += lum[i]; sL2 += lum[i] * lum[i]; }
+            const k = (y + 1) * W1 + (x + 1), ku = y * W1 + (x + 1);
+            iV[k] = iV[ku] + sV; iG[k] = iG[ku] + sG; iL[k] = iL[ku] + sL; iL2[k] = iL2[ku] + sL2;
           }
         }
-        const sm = new Float32Array(n);
+        const boxSum = (I, xa, ya, xb, yb) => I[yb * W1 + xb] - I[ya * W1 + xb] - I[yb * W1 + xa] + I[ya * W1 + xa];
+        const rad = Math.max(1, Math.min(4, Math.round(0.6 / mpp)));      // ~0.6 m
+        const radBg = Math.max(6, Math.min(60, Math.round(8 / mpp)));     // ~8 m (entorno / suelo)
+        const sm = new Float32Array(n), lm = new Float32Array(n), sd = new Float32Array(n), lbg = new Float32Array(n);
         for (let y = 0; y < h; y++) {
           const ya = Math.max(0, y - rad), yb = Math.min(h, y + rad + 1);
+          const Ya = Math.max(0, y - radBg), Yb = Math.min(h, y + radBg + 1);
           for (let x = 0; x < w; x++) {
+            const i = y * w + x;
             const xa = Math.max(0, x - rad), xb = Math.min(w, x + rad + 1);
-            const area = (xb - xa) * (yb - ya);
-            sm[y * w + x] = (integ[yb * W1 + xb] - integ[ya * W1 + xb] - integ[yb * W1 + xa] + integ[ya * W1 + xa]) / area;
+            const cnt = boxSum(iV, xa, ya, xb, yb);
+            if (cnt < 1) continue;
+            sm[i] = boxSum(iG, xa, ya, xb, yb) / cnt;
+            const mL = boxSum(iL, xa, ya, xb, yb) / cnt;
+            lm[i] = mL;
+            sd[i] = Math.sqrt(Math.max(0, boxSum(iL2, xa, ya, xb, yb) / cnt - mL * mL));
+            const Xa = Math.max(0, x - radBg), Xb = Math.min(w, x + radBg + 1);
+            const cB = boxSum(iV, Xa, Ya, Xb, Yb);
+            lbg[i] = cB ? boxSum(iL, Xa, Ya, Xb, Yb) / cB : mL;
           }
         }
-        // Otsu sobre el histograma de ExG suavizado en [-0.3, 0.4]
+        // Otsu sobre el verdor suavizado en [-0.3, 0.4]: uno global (respaldo) y uno por bloques (adaptativo).
+        // Una vista mixta (regadío muy verde + olivar grisáceo + erial) no se separa bien con un único umbral.
         const BINS = 140, LO = -0.3, HI = 0.4;
+        const binOf = (v) => Math.min(BINS - 1, Math.max(0, Math.floor(((v - LO) / (HI - LO)) * BINS)));
+        const otsuOf = (hs, off, total) => {
+          let sumAll = 0, sumSq = 0;
+          for (let i = 0; i < BINS; i++) { const c = hs[off + i]; sumAll += i * c; sumSq += i * i * c; }
+          let wB = 0, sumB = 0, best = -1, bestBin = 0;
+          for (let i = 0; i < BINS; i++) {
+            wB += hs[off + i];
+            if (!wB) continue;
+            const wF = total - wB;
+            if (!wF) break;
+            sumB += i * hs[off + i];
+            const mB = sumB / wB, mF = (sumAll - sumB) / wF;
+            const v = wB * wF * (mB - mF) * (mB - mF);
+            if (v > best) { best = v; bestBin = i; }
+          }
+          // eta (0..1): separación entre clases. Con poca vegetación el histograma no es bimodal y Otsu
+          // se ajusta al ruido del suelo -> umbral demasiado bajo -> falsos positivos.
+          const varTot = total ? sumSq / total - (sumAll / total) * (sumAll / total) : 0;
+          const eta = varTot > 0 && total ? best / (total * total * varTot) : 0;
+          let bs0 = LO + ((bestBin + 0.5) / BINS) * (HI - LO);
+          bs0 = Math.min(0.12, Math.max(0.03, bs0));
+          return { base: eta < 0.4 ? Math.max(bs0, 0.06) : bs0, eta };
+        };
+        // Bloques de ~150 m (entre 96 y 400 px)
+        const blk = Math.max(96, Math.min(400, Math.round(150 / mpp)));
+        const nbx = Math.max(1, Math.round(w / blk)), nby = Math.max(1, Math.round(h / blk));
+        const bw = w / nbx, bh = h / nby;
         const hist = new Float64Array(BINS);
+        const bHist = new Float64Array(nbx * nby * BINS), bTot = new Float64Array(nbx * nby);
         let total = 0;
-        for (let i = 0; i < n; i++) {
-          if (!valid[i]) continue;
-          const bi = Math.min(BINS - 1, Math.max(0, Math.floor(((sm[i] - LO) / (HI - LO)) * BINS)));
-          hist[bi]++; total++;
+        const sdVals = [];
+        for (let y = 0; y < h; y++) {
+          const byi = Math.min(nby - 1, Math.floor(y / bh)) * nbx;
+          for (let x = 0; x < w; x++) {
+            const i = y * w + x;
+            if (!valid[i]) continue;
+            const bn = binOf(sm[i]);
+            hist[bn]++; total++;
+            const bi = byi + Math.min(nbx - 1, Math.floor(x / bw));
+            bHist[bi * BINS + bn]++; bTot[bi]++;
+            if ((i & 15) === 0) sdVals.push(sd[i]);
+          }
         }
-        let sumAll = 0;
-        for (let i = 0; i < BINS; i++) sumAll += i * hist[i];
-        let wB = 0, sumB = 0, best = -1, bestBin = 0;
-        for (let i = 0; i < BINS; i++) {
-          wB += hist[i];
-          if (!wB) continue;
-          const wF = total - wB;
-          if (!wF) break;
-          sumB += i * hist[i];
-          const mB = sumB / wB, mF = (sumAll - sumB) / wF;
-          const v = wB * wF * (mB - mF) * (mB - mF);
-          if (v > best) { best = v; bestBin = i; }
+        const baseG = otsuOf(hist, 0, total).base;
+        const bBase = new Float32Array(nbx * nby);
+        for (let bi = 0; bi < nbx * nby; bi++) {
+          // bloques con pocos píxeles: histograma poco fiable -> umbral global
+          bBase[bi] = bTot[bi] < 1500 ? baseG : otsuOf(bHist, bi * BINS, bTot[bi]).base;
         }
-        let base = LO + ((bestBin + 0.5) / BINS) * (HI - LO);
-        base = Math.min(0.15, Math.max(0.03, base));
-        // La escala 0–100 equivale a la anterior 0–50: 100 es la máxima sensibilidad.
-        const thr = base + ((100 - sens) / 100) * 0.06;
+        // Interpolación bilinear entre centros de bloque (evita saltos en las fronteras)
+        const cx0 = new Int32Array(w), cx1 = new Int32Array(w), cwx = new Float32Array(w);
+        for (let x = 0; x < w; x++) {
+          const f = Math.min(nbx - 1, Math.max(0, x / bw - 0.5));
+          const i0 = Math.floor(f); cx0[x] = i0; cx1[x] = Math.min(nbx - 1, i0 + 1); cwx[x] = f - i0;
+        }
+        const baseRow = new Float32Array(w);
+        const baseRowAt = (y) => {
+          const f = Math.min(nby - 1, Math.max(0, y / bh - 0.5));
+          const j0 = Math.floor(f), j1 = Math.min(nby - 1, j0 + 1), wy = f - j0;
+          for (let x = 0; x < w; x++) {
+            const a0 = bBase[j0 * nbx + cx0[x]] * (1 - cwx[x]) + bBase[j0 * nbx + cx1[x]] * cwx[x];
+            const a1 = bBase[j1 * nbx + cx0[x]] * (1 - cwx[x]) + bBase[j1 * nbx + cx1[x]] * cwx[x];
+            baseRow[x] = a0 * (1 - wy) + a1 * wy;
+          }
+        };
+        const s01 = (100 - sens) / 100;
+        const darkRatio = 0.85 - s01 * 0.07;        // "más oscuro que el entorno"
+        sdVals.sort((a, b) => a - b);
+        const texLow = Math.max(4, sdVals.length ? sdVals[Math.floor(sdVals.length * 0.35)] : 6); // textura de lo liso
 
-        // Máscara + transformada de distancia (chamfer 3-4)
+        let mask = new Uint8Array(n);
+        const kind = new Uint8Array(n); // 1 = verde franco, 2 = solo copa grisácea
+        for (let i = 0; i < n; i++) {
+          if (i % w === 0) baseRowAt((i / w) | 0);
+          if (!valid[i] && !(sm[i] > 0)) continue;
+          const thr = baseRow[i % w] + 0.01 + s01 * 0.06;
+          // Copas grisáceas: aún exigen verdor real (antes llegaba a -0.01, es decir, píxeles neutros)
+          const thrGrey = Math.max(0.025, thr - 0.04);
+          const green = sm[i] > thr;
+          const darker = lm[i] < lbg[i] * darkRatio;
+          const greyCrown = sm[i] > thrGrey && darker && sd[i] > texLow * 0.8;
+          // Césped / cultivo: verde pero liso y tan claro o más que el entorno
+          const lawn = sd[i] < texLow && lm[i] >= lbg[i] * 0.95;
+          if ((green || greyCrown) && !lawn) { mask[i] = 1; kind[i] = green ? 1 : 2; }
+        }
+
+        // Morfología con caja (vía imagen integral): erosión = todos a 1; dilatación = alguno a 1
+        const morph = (src, r, erode) => {
+          const I = new Int32Array(W1 * (h + 1));
+          for (let y = 0; y < h; y++) {
+            let s = 0;
+            for (let x = 0; x < w; x++) { s += src[y * w + x]; I[(y + 1) * W1 + x + 1] = I[y * W1 + x + 1] + s; }
+          }
+          const out = new Uint8Array(n);
+          for (let y = 0; y < h; y++) {
+            const ya = Math.max(0, y - r), yb = Math.min(h, y + r + 1);
+            for (let x = 0; x < w; x++) {
+              const xa = Math.max(0, x - r), xb = Math.min(w, x + r + 1);
+              const s = I[yb * W1 + xb] - I[ya * W1 + xb] - I[yb * W1 + xa] + I[ya * W1 + xa];
+              out[y * w + x] = erode ? (s === (xb - xa) * (yb - ya) ? 1 : 0) : (s > 0 ? 1 : 0);
+            }
+          }
+          return out;
+        };
+        const rOpen = Math.max(1, Math.round(0.5 / mpp));  // elimina estructuras < ~1 m de ancho
+        const rClose = Math.max(1, Math.round(0.4 / mpp));
+        mask = morph(morph(mask, rOpen, true), rOpen, false);   // apertura
+        mask = morph(morph(mask, rClose, false), rClose, true); // cierre
+
+        // Transformada de distancia (chamfer)
         const dist = new Float32Array(n);
         const BIG = 1e6;
-        for (let i = 0; i < n; i++) dist[i] = valid[i] && sm[i] > thr ? BIG : 0;
+        for (let i = 0; i < n; i++) dist[i] = mask[i] ? BIG : 0;
         for (let y = 0; y < h; y++) {
           for (let x = 0; x < w; x++) {
             const i = y * w + x;
@@ -5929,14 +6012,16 @@ ${url}`;
             dist[i] = v;
           }
         }
-        // Candidatos: máximos locales con radio >= copa mínima
+
+        // Semillas: máximos locales de la distancia
         const minR = Math.max(2, minDiamM / 2 / mpp);
+        const seedMin = Math.max(1.5, minR * 0.6);
         const cand = [];
         for (let y = 1; y < h - 1; y++) {
           for (let x = 1; x < w - 1; x++) {
             const i = y * w + x;
             const d = dist[i];
-            if (d < minR) continue;
+            if (d < seedMin) continue;
             if (d >= dist[i - 1] && d >= dist[i + 1] && d >= dist[i - w] && d >= dist[i + w] &&
                 d >= dist[i - w - 1] && d >= dist[i - w + 1] && d >= dist[i + w - 1] && d >= dist[i + w + 1]) {
               cand.push(i);
@@ -5944,30 +6029,296 @@ ${url}`;
           }
         }
         cand.sort((a, b) => dist[b] - dist[a]);
-        // Supresión de no-máximos con rejilla espacial
-        const CELL = 24;
+        // h-máximos: una semilla cercana a otra más alta se fusiona si entre ambas no hay un "cuello"
+        // de al menos H píxeles (el mínimo de la distancia en el segmento que las une).
+        const H = Math.max(1, Math.min(2, 0.6 / mpp));
+        const CELL = 32;
         const gw = Math.ceil(w / CELL) + 1;
         const grid = new Map();
-        const out = [];
+        const seeds = [];
+        const minOnLine = (x0, y0, x1, y1) => {
+          const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+          let m = BIG;
+          for (let s = 1; s < steps; s++) {
+            const xx = Math.round(x0 + ((x1 - x0) * s) / steps), yy = Math.round(y0 + ((y1 - y0) * s) / steps);
+            const v = dist[yy * w + xx];
+            if (v < m) m = v;
+          }
+          return m;
+        };
         for (const i of cand) {
-          const x = i % w, y = (i / w) | 0, r = dist[i];
+          const x = i % w, y = (i / w) | 0, d = dist[i];
           const cx = (x / CELL) | 0, cy = (y / CELL) | 0;
-          let clash = false;
-          for (let gy = cy - 1; gy <= cy + 1 && !clash; gy++) {
-            for (let gx = cx - 1; gx <= cx + 1 && !clash; gx++) {
+          let merge = false;
+          for (let gy = cy - 2; gy <= cy + 2 && !merge; gy++) {
+            for (let gx = cx - 2; gx <= cx + 2 && !merge; gx++) {
               const arr = grid.get(gy * gw + gx);
               if (!arr) continue;
               for (const o of arr) {
                 const dx = o.x - x, dy = o.y - y;
-                if (dx * dx + dy * dy < o.r * o.r) { clash = true; break; } // centro dentro de otra copa
+                const dd = dx * dx + dy * dy;
+                if (dd < 4) { merge = true; break; }
+                const reach = o.d + d;
+                if (dd > reach * reach) continue;
+                if (minOnLine(x, y, o.x, o.y) > d - H) { merge = true; break; } // sin cuello real
               }
             }
           }
-          if (clash) continue;
+          if (merge) continue;
           const key = cy * gw + cx;
           if (!grid.has(key)) grid.set(key, []);
-          grid.get(key).push({ x, y, r });
-          out.push({ x, y, r });
+          const s = { x, y, d, i };
+          grid.get(key).push(s);
+          seeds.push(s);
+          if (seeds.length >= TREE_MAX_DETECTIONS * 2) break;
+        }
+        if (!seeds.length) return [];
+
+        // Watershed con marcadores sobre -distancia (cola por cubetas)
+        const label = new Int32Array(n);
+        const maxD = seeds[0].d;
+        const Q = 2; // cubetas por píxel de distancia
+        const nb = Math.ceil(maxD * Q) + 2;
+        const buckets = Array.from({ length: nb }, () => []);
+        const bk = (i) => Math.min(nb - 1, Math.max(0, Math.floor((maxD - dist[i]) * Q)));
+        seeds.forEach((s, k) => { label[s.i] = k + 1; buckets[bk(s.i)].push(s.i); });
+        for (let b = 0; b < nb; b++) {
+          const arr = buckets[b];
+          while (arr.length) {
+            const p = arr.pop();
+            const L0 = label[p];
+            const x = p % w, y = (p / w) | 0;
+            if (x > 0) push(p - 1);
+            if (x < w - 1) push(p + 1);
+            if (y > 0) push(p - w);
+            if (y < h - 1) push(p + w);
+            function push(q) {
+              if (!mask[q] || label[q]) return;
+              label[q] = L0;
+              const bq = Math.max(b, bk(q));
+              buckets[bq].push(q);
+            }
+          }
+        }
+
+        // Estadísticas por región: área, momentos (elongación) y caja envolvente
+        const K = seeds.length;
+        const A = new Float64Array(K + 1), Sx = new Float64Array(K + 1), Sy = new Float64Array(K + 1);
+        const Sxx = new Float64Array(K + 1), Syy = new Float64Array(K + 1), Sxy = new Float64Array(K + 1);
+        for (let i = 0; i < n; i++) {
+          const L0 = label[i];
+          if (!L0) continue;
+          const x = i % w, y = (i / w) | 0;
+          A[L0]++; Sx[L0] += x; Sy[L0] += y; Sxx[L0] += x * x; Syy[L0] += y * y; Sxy[L0] += x * y;
+        }
+
+        // ---------- Forma: casco convexo, rectangularidad y bordes rectos ----------
+        // Los árboles tienen contorno redondeado/irregular; edificios, parcelas, balsas, caminos y setos
+        // tienen lados rectos y esquinas: se detectan con (a) solidez, (b) ajuste a rectángulo mínimo y
+        // (c) proporción del casco convexo formada por aristas largas.
+        const shapeOf = (keys, area) => {
+          if (keys.length < 3) return { solid: 1, rect: 0, straight: 0, aspect: 1, minSide: 0 };
+          keys.sort((a, b) => a - b);
+          const X = (k) => Math.floor(k / 65536), Y = (k) => k % 65536;
+          const cross = (o, a, b) => (X(a) - X(o)) * (Y(b) - Y(o)) - (Y(a) - Y(o)) * (X(b) - X(o));
+          const lower = [];
+          for (const k of keys) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], k) <= 0) lower.pop(); lower.push(k); }
+          const upper = [];
+          for (let q = keys.length - 1; q >= 0; q--) { const k = keys[q]; while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], k) <= 0) upper.pop(); upper.push(k); }
+          lower.pop(); upper.pop();
+          const hv = lower.concat(upper);
+          const hx = hv.map(X), hy = hv.map(Y);
+          const m = hv.length;
+          let a2 = 0, per = 0;
+          const edges = [];
+          for (let q = 0; q < m; q++) {
+            const q2 = (q + 1) % m;
+            a2 += hx[q] * hy[q2] - hx[q2] * hy[q];
+            const e = Math.hypot(hx[q2] - hx[q], hy[q2] - hy[q]);
+            per += e; edges.push(e);
+          }
+          const hullA = Math.abs(a2) / 2 + per / 2 + 1; // corrección de píxel
+          const solid = Math.min(1, area / hullA);
+          // rectángulo de área mínima (giros de 6°)
+          let bestA = Infinity, bu = 1, bv = 1;
+          for (let deg = 0; deg < 90; deg += 6) {
+            const c = Math.cos((deg * Math.PI) / 180), s = Math.sin((deg * Math.PI) / 180);
+            let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+            for (let q = 0; q < m; q++) {
+              const u = hx[q] * c + hy[q] * s, v = -hx[q] * s + hy[q] * c;
+              if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v;
+            }
+            const du = u1 - u0 + 1, dv = v1 - v0 + 1;
+            if (du * dv < bestA) { bestA = du * dv; bu = du; bv = dv; }
+          }
+          const rect = Math.min(1, hullA / bestA); // del casco: insensible a huecos interiores
+          const req = Math.sqrt(area / Math.PI);
+          const eThr = Math.max(5, 0.9 * req);
+          let longE = 0;
+          for (const e of edges) if (e >= eThr) longE += e;
+          return { solid, rect, straight: per ? longE / per : 0, aspect: Math.max(bu, bv) / Math.max(1, Math.min(bu, bv)), minSide: Math.min(bu, bv) };
+        };
+
+        // (1) Componentes conexos de la máscara -> descartar bloques rectos y franjas estrechas
+        const comp = new Int32Array(n);
+        const compBad = [0];
+        {
+          const stack = new Int32Array(n);
+          let nc = 0;
+          for (let s0 = 0; s0 < n; s0++) {
+            if (!mask[s0] || comp[s0]) continue;
+            nc++;
+            let sp = 0; stack[sp++] = s0; comp[s0] = nc;
+            const keys = []; let area = 0;
+            while (sp) {
+              const p = stack[--sp];
+              const x = p % w, y = (p / w) | 0;
+              area++;
+              let edge = false;
+              const nb = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1];
+              for (let t = 0; t < 4; t++) {
+                const q = nb[t];
+                if (q < 0 || !mask[q]) { edge = true; continue; }
+                if (!comp[q]) { comp[q] = nc; stack[sp++] = q; }
+              }
+              if (edge) keys.push(x * 65536 + y);
+            }
+            let bad = 0;
+            if (area >= Math.PI * Math.pow(1.0 / mpp, 2)) {
+              const sh = shapeOf(keys, area);
+              const wM = sh.minSide * mpp;
+              if (sh.rect >= 0.9 && sh.straight >= 0.4) bad = 1;               // bloque con lados rectos
+              else if (sh.aspect >= 3.5 && sh.rect >= 0.8 && wM <= 3.5) bad = 1; // seto, camino, acequia
+            }
+            compBad[nc] = bad;
+          }
+        }
+        // (2) Regiones (copas): borde propio y borde compartido con otras copas
+        const rKeys = new Array(K + 1), sharedPx = new Int32Array(K + 1), edgePx = new Int32Array(K + 1);
+        const Gc = new Float64Array(K + 1);
+        for (let i = 0; i < n; i++) {
+          const L0 = label[i];
+          if (!L0) continue;
+          if (kind[i] === 1) Gc[L0]++;
+          const x = i % w, y = (i / w) | 0;
+          let isEdge = false, shared = false;
+          const q4 = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1];
+          for (let t = 0; t < 4; t++) {
+            const q = q4[t];
+            const lq = q < 0 ? 0 : label[q];
+            if (lq !== L0) { isEdge = true; if (lq) shared = true; }
+          }
+          if (isEdge) {
+            (rKeys[L0] || (rKeys[L0] = [])).push(x * 65536 + y);
+            edgePx[L0]++; if (shared) sharedPx[L0]++;
+          }
+        }
+        const vb = data.view || { x0: 0, y0: 0, x1: w, y1: h };
+        const minArea = Math.PI * minR * minR * 0.8;
+        const cands = [];
+        for (let k = 1; k <= K; k++) {
+          const a = A[k];
+          if (a < minArea) continue;
+          const mx = Sx[k] / a, my = Sy[k] / a;
+          const cxx = Sxx[k] / a - mx * mx, cyy = Syy[k] / a - my * my, cxy = Sxy[k] / a - mx * my;
+          const tr = cxx + cyy, det = cxx * cyy - cxy * cxy;
+          const disc = Math.sqrt(Math.max(0, (tr * tr) / 4 - det));
+          const l1 = tr / 2 + disc, l2 = Math.max(1e-6, tr / 2 - disc);
+          const elong = Math.sqrt(l1 / l2);
+          if (elong > 3) continue; // seto, alineación o borde de camino
+          const s = seeds[k - 1];
+          if (compBad[comp[s.i]]) continue; // pertenece a un bloque recto / franja
+          {
+            // Copas aisladas: contorno propio -> deben ser compactas y redondeadas
+            const own = edgePx[k] ? 1 - sharedPx[k] / edgePx[k] : 1;
+            if (own >= 0.7 && rKeys[k]) {
+              const sh = shapeOf(rKeys[k], a);
+              const greyOnly = Gc[k] / a < 0.35;
+              if (sh.solid < (greyOnly ? 0.8 : 0.7)) continue;               // forma cóncava / en L / irregular en exceso
+              // Con pocos píxeles un círculo ya sale "cuadrado": umbrales más exigentes
+              const small = Math.sqrt(a / Math.PI) < 12;
+              const rLim = small ? 0.93 : (greyOnly ? 0.88 : 0.92), sLim = small ? 0.55 : 0.4;
+              if (sh.rect > rLim && sh.straight > sLim) continue; // esquinas y lados rectos
+            }
+          }
+          const rArea = Math.sqrt(a / Math.PI);
+          // Solidez aproximada: área frente a la elipse equivalente de sus momentos
+          const ellipseA = 4 * Math.PI * Math.sqrt(l1 * l2);
+          if (ellipseA > 0 && a / ellipseA < 0.55) continue; // forma muy irregular
+          // Centro: media entre el máximo de distancia y el centroide de la región
+          const x = (s.x + mx) / 2, y = (s.y + my) / 2;
+          cands.push({
+            x, y, r: Math.min(rArea, s.d * 1.6), sh: NaN, drop: false,
+            grey: Gc[k] / a < 0.35,
+            own: edgePx[k] ? 1 - sharedPx[k] / edgePx[k] : 1
+          });
+          if (cands.length >= TREE_MAX_DETECTIONS * 2) break;
+        }
+
+        // ---------- Sombra ----------
+        // Un árbol proyecta sombra hacia el lado opuesto al sol; césped, cultivos, manchas de matorral bajo,
+        // rocas o parcelas oscuras no. 1) Se estima la dirección común de las sombras con todas las copas
+        // (votos por octante: el lado más oscuro del anillo exterior). 2) Si hay dirección fiable, se mide
+        // para cada copa cuánto más oscuro es el abanico del lado de la sombra que el del lado iluminado.
+        // Solo se mira en píxeles fuera de la máscara (no cuenta lo que sea otra copa).
+        const coneLum = (c, a0, half) => {
+          let s = 0, q = 0;
+          for (let j = -3; j <= 3; j++) {
+            const ang = a0 + (j * half) / 3, ca = Math.cos(ang), sa = Math.sin(ang);
+            for (let t = 0; t < 4; t++) {
+              const rr = c.r * (1.1 + t * 0.2) + 1;
+              const qx = Math.round(c.x + rr * ca), qy = Math.round(c.y + rr * sa);
+              if (qx < 0 || qy < 0 || qx >= w || qy >= h) continue;
+              const ii = qy * w + qx;
+              if (mask[ii]) continue;
+              s += lum[ii]; q++;
+            }
+          }
+          return q >= 6 ? s / q : NaN;
+        };
+        let dirOK = false, theta = 0;
+        if (SHADOW_ON) {
+          let vx = 0, vy = 0, vw = 0, voters = 0;
+          for (const c of cands) {
+            if (c.r < 4 || c.own < 0.5) continue;
+            const m = []; let M = 0, nM = 0;
+            for (let k = 0; k < 8; k++) { const v = coneLum(c, (k * Math.PI) / 4, Math.PI / 8); m.push(v); if (v === v) { M += v; nM++; } }
+            if (nM < 6) continue;
+            M /= nM;
+            const ref = Math.max(40, M);
+            let used = false;
+            for (let k = 0; k < 8; k++) {
+              if (m[k] !== m[k]) continue;
+              const wgt = Math.max(0, (M - m[k]) / ref - 0.03);
+              if (wgt > 0) { vx += wgt * Math.cos((k * Math.PI) / 4); vy += wgt * Math.sin((k * Math.PI) / 4); vw += wgt; used = true; }
+            }
+            if (used) voters++;
+          }
+          const coh = vw > 0 ? Math.hypot(vx, vy) / vw : 0;
+          dirOK = voters >= 8 && coh >= 0.3;
+          theta = Math.atan2(vy, vx);
+          if (globalThis.DBG) console.log('sombra: votantes', voters, 'coherencia', coh.toFixed(2), 'dir(grados, y hacia abajo)', Math.round((theta * 180) / Math.PI), dirOK ? 'OK' : 'no fiable');
+        }
+        const inV = cands.filter((c) => c.x >= vb.x0 && c.y >= vb.y0 && c.x < vb.x1 && c.y < vb.y1); // margen de borde
+        if (dirOK) {
+          const vals = [];
+          for (const c of inV) {
+            if (c.r < 3) continue;
+            const ls = coneLum(c, theta, 0.6), lo = coneLum(c, theta + Math.PI, 0.6);
+            if (ls === ls && lo === lo) { c.sh = (lo - ls) / Math.max(40, lo); vals.push(c.sh); }
+          }
+          // Umbral autocalibrado: manda el contraste de sombra "típico" de esta imagen (mediana).
+          // Con sombras fuertes se exige más; con sombras débiles (suelo oscuro, sol alto) se exige menos.
+          vals.sort((p, q) => p - q);
+          const med = vals.length >= 8 ? vals[Math.floor(vals.length / 2)] : 0;
+          const limGreen = Math.max(0.03, 0.35 * med), limGrey = Math.max(0.05, 0.5 * med);
+          if (globalThis.DBG) console.log('sombra: mediana', med.toFixed(2), 'umbral verde', limGreen.toFixed(2), 'gris', limGrey.toFixed(2));
+          for (const c of inV) if (c.sh === c.sh && c.sh < (c.grey ? limGrey : limGreen)) c.drop = true;
+        }
+        const out = [];
+        for (const c of inV) {
+          if (c.drop) continue;
+          out.push({ x: c.x, y: c.y, r: c.r, sh: c.sh });
           if (out.length >= TREE_MAX_DETECTIONS) break;
         }
         return out;
@@ -5975,23 +6326,23 @@ ${url}`;
 
       function treeDraw() {
         treeLayer.clearLayers();
-        if (!treeData) return;
-        const sens = Number(treeSens.value), diam = Number(treeSize.value);
-        const found = treeDetect(treeData, sens, diam);
+        if (!treeData) return 0;
+        const found = treeDetect(treeData, TREE_SENS, TREE_MIN_DIAM_M);
         for (const t of found) {
           const ll = map.unproject(L.point(treeData.originX + t.x, treeData.originY + t.y), treeData.z);
+          const rM = Math.max(0.5, t.r * treeData.mpp);
+          const color = treeColorFor(rM * 2);
           L.circle(ll, {
             renderer: treeRenderer,
-            radius: Math.max(0.8, t.r * treeData.mpp),
-            color: "#fde047",
+            radius: rM,
+            color,
             weight: 1.6,
             opacity: 0.95,
-            fillColor: "#fde047",
-            fillOpacity: 0.14,
+            fillColor: color,
+            fillOpacity: 0.12, // relleno sutil: se ve la ortofoto debajo
             interactive: false
           }).addTo(treeLayer);
         }
-        treeCountEl.textContent = String(found.length);
         return found.length;
       }
 
@@ -6016,7 +6367,6 @@ ${url}`;
           treeOn = true;
           treeBtn.classList.add("active");
           treeBtn.setAttribute("aria-pressed", "true");
-          treePanel.classList.add("show");
           // Centro de referencia para el recálculo automático al mover el mapa
           {
             const c = map.getCenter();
@@ -6044,7 +6394,6 @@ ${url}`;
         if (map.hasLayer(treeLayer)) map.removeLayer(treeLayer);
         treeBtn.classList.remove("active");
         treeBtn.setAttribute("aria-pressed", "false");
-        treePanel.classList.remove("show");
       }
 
       // Al soltar el mapa: si la detección está activa, el zoom es válido y el centro
@@ -6069,15 +6418,6 @@ ${url}`;
       });
 
       treeBtn.addEventListener("click", () => { if (treeOn) treeOff(); else treeAnalyze(); });
-      document.getElementById("treePanelClose").addEventListener("click", () => treeOff());
-      const treeSliderChange = () => {
-        treeSensVal.textContent = treeSens.value;
-        treeSizeVal.textContent = `${Number(treeSize.value).toFixed(1)} m`;
-        clearTimeout(treeRedrawTimer);
-        treeRedrawTimer = setTimeout(() => { if (treeOn && treeData) treeDraw(); }, 120);
-      };
-      treeSens.addEventListener("input", treeSliderChange);
-      treeSize.addEventListener("input", treeSliderChange);
 
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) {
