@@ -2233,9 +2233,11 @@
 
       /** Con TODOS: todos visibles. Con municipio: sin municipio o coincidente. */
       function pointVisibleForSelectedMunicipio(pt) {
+        // TODOS: todo visible. Municipio concreto: solo coincidencia exacta
+        // (los vacíos/nulos/sin ficha NO aparecen; usar TODOS para verlos y asignar municipio).
         if (!selectedMunicipio || isMunicipioTodos()) return true;
         const m = normalizeMunicipio(getPointMunicipio(pt));
-        if (!m) return true;
+        if (!m) return false;
         return m === normalizeMunicipio(selectedMunicipio);
       }
 
@@ -2244,11 +2246,9 @@
       }
 
       /**
-       * Puntos a exportar por municipio:
+       * Puntos a exportar por municipio (mismo criterio que el mapa):
        * - TODOS: todos los puntos
-       * - Municipio concreto: SOLO los que tienen ese municipio relleno y coincidente
-       *   (los vacíos/sin ficha se ven en mapa para poder editarlos, pero NO se exportan
-       *   como si fueran de ese municipio).
+       * - Municipio concreto: solo los que tienen ese municipio relleno y coincidente
        */
       function getExportPointsForMunicipio() {
         if (!selectedMunicipio || isMunicipioTodos()) {
