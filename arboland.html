@@ -1364,7 +1364,16 @@
       cursor: default;
       opacity: 1;
     }
-  </style>
+  
+    /* Ajuste de brillo/contraste de las ortofotos para acercarlas a Google.
+       Edita estas variables para afinar: brightness (brillo), contrast (contraste), saturate (color). */
+    :root {
+      --pnoa-filter: brightness(1.15) contrast(1.20) saturate(1.12);
+      --esri-filter: brightness(1.10) contrast(1.14) saturate(1.08);
+    }
+    .leaflet-layer.tiles-pnoa { filter: var(--pnoa-filter); }
+    .leaflet-layer.tiles-esri { filter: var(--esri-filter); }
+</style>
 </head>
 <body>
   <div id="map"></div>
@@ -3642,11 +3651,13 @@
           attribution: "&copy; Google Maps"
         }),
         esri: L.tileLayer(`${ESRI_BASE}World_Imagery/MapServer/tile/{z}/{y}/{x}`, {
+          className: "tiles-esri",
           maxZoom: 21,
           maxNativeZoom: 19,
           attribution: ESRI_ATTR
         }),
         pnoa: L.tileLayer(PNOA_URL, {
+          className: "tiles-pnoa",
           maxZoom: 21,
           maxNativeZoom: 19,
           attribution: PNOA_ATTR
