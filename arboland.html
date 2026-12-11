@@ -2243,6 +2243,21 @@
         return points.filter((pt) => pointVisibleForSelectedMunicipio(pt));
       }
 
+      /**
+       * Puntos a exportar por municipio:
+       * - TODOS: todos los puntos
+       * - Municipio concreto: SOLO los que tienen ese municipio relleno y coincidente
+       *   (los vacíos/sin ficha se ven en mapa para poder editarlos, pero NO se exportan
+       *   como si fueran de ese municipio).
+       */
+      function getExportPointsForMunicipio() {
+        if (!selectedMunicipio || isMunicipioTodos()) {
+          return points.slice();
+        }
+        const target = normalizeMunicipio(selectedMunicipio);
+        return points.filter((pt) => normalizeMunicipio(getPointMunicipio(pt)) === target);
+      }
+
       function updateGpsMunicipioPill() {
         const el = document.getElementById("gpsMunicipio");
         if (!el) return;
@@ -3253,8 +3268,9 @@
           if (pt && !pointVisibleForSelectedMunicipio(pt)) continue;
           if (!pt) {
             // Sin punto asociado: filtrar por municipio de la ficha si está relleno
+            // Con TODOS no se filtra (TODOS no es un municipio real de ficha)
             const fm = normalizeMunicipio(ficha?.identificacionUbicacion?.municipioEjemplar || "");
-            if (fm && selectedMunicipio && fm !== normalizeMunicipio(selectedMunicipio)) continue;
+            if (!isMunicipioTodos() && fm && selectedMunicipio && fm !== normalizeMunicipio(selectedMunicipio)) continue;
           }
           const item = {
             puntoId: ficha.puntoId,
@@ -5064,7 +5080,7 @@ ${url}`;
         const btn = document.getElementById("exportGpkgBtn");
         const label = document.getElementById("exportGpkgLabel");
         if (btn.disabled) return;
-        const exportPts = getVisiblePoints();
+        const exportPts = getExportPointsForMunicipio();
         if (!exportPts.length) {
           showToast("No hay datos para exportar");
           return;
@@ -5132,7 +5148,7 @@ ${url}`;
 
       /* ---------- Exportar JSON filtrado por municipio (solo descarga) ---------- */
       document.getElementById("shareBundleBtn").addEventListener("click", () => {
-        const exportPts = getVisiblePoints();
+        const exportPts = getExportPointsForMunicipio();
         if (!exportPts.length) {
           showToast("No hay datos para exportar");
           return;
