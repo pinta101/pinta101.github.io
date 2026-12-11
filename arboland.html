@@ -984,6 +984,16 @@
       box-shadow: 0 3px 8px rgba(15, 23, 42, 0.45);
     }
 
+
+    /* Sin municipio: anillo ámbar discontinuo; sin ficha: anillo azul discontinuo */
+    .custom-pin.ring-amber {
+      outline: 2px dashed #f59e0b;
+      outline-offset: 2px;
+    }
+    .custom-pin.ring-blue {
+      outline: 2px dashed #2563eb;
+      outline-offset: 2px;
+    }
     .custom-pin.moving-active {
       transform: rotate(-45deg) scale(1.22);
       box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.35), 0 6px 14px rgba(15, 23, 42, 0.55);
@@ -2229,6 +2239,14 @@
         if (!pt || !pt.puntoId) return "";
         const ficha = fichasCache.get(pt.puntoId);
         return (ficha && ficha.identificacionUbicacion && ficha.identificacionUbicacion.municipioEjemplar) || "";
+      }
+
+      /** "none" | "noficha" (anillo azul) | "nomun" (anillo ámbar). */
+      function pointMapRingKind(pt) {
+        if (!pt || !pt.puntoId) return "noficha";
+        if (!fichasCache.has(pt.puntoId)) return "noficha";
+        if (!normalizeMunicipio(getPointMunicipio(pt))) return "nomun";
+        return "none";
       }
 
       /** Con TODOS: todos visibles. Con municipio: sin municipio o coincidente. */
@@ -3730,14 +3748,18 @@
       }
 
       const pointIconCache = new Map();
-      function createPointIcon(colorId, highlighted = false) {
+      function createPointIcon(colorId, highlighted = false, ringKind = "none") {
         const cat = getCategory(colorId);
-        const cacheKey = cat.id + (highlighted ? "!" : "");
+        const cacheKey = cat.id + (highlighted ? "!" : "") + ":" + (ringKind || "none");
         let icon = pointIconCache.get(cacheKey);
         if (icon) return icon;
+        const classes = ["custom-pin"];
+        if (highlighted) classes.push("moving-active");
+        if (ringKind === "noficha") classes.push("ring-blue");
+        else if (ringKind === "nomun") classes.push("ring-amber");
         icon = L.divIcon({
           className: "",
-          html: `<div class="custom-pin ${highlighted ? "moving-active" : ""}" style="background:${cat.color}"><div class="custom-pin-inner">${treeIconSvg("#ffffff")}</div></div>`,
+          html: `<div class="${classes.join(" ")}" style="background:${cat.color}"><div class="custom-pin-inner">${treeIconSvg("#ffffff")}</div></div>`,
           iconSize: [32, 32],
           iconAnchor: [16, 32]
         });
@@ -3841,8 +3863,9 @@
       }
 
       function buildPointMarker(pt) {
+        const ringKind = pointMapRingKind(pt);
         const marker = L.marker([pt.lat, pt.lng], {
-          icon: createPointIcon(pt.color),
+          icon: createPointIcon(pt.color || "green", false, ringKind),
           draggable: false,
           title: pt.name || "Punto"
         });
