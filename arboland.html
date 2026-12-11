@@ -2160,13 +2160,13 @@
         </button>
         <button id="clearAllBtn" class="data-card-btn danger-card" type="button">
           <span data-icon="alert" data-size="18"></span>
-          <span>Borrar todos los puntos</span>
+          <span>Borrar todos los puntos (BORRARÁ TODOS LOS MUNICIPIOS, LA BASE DE DATOS QUEDARÁ COMPLETAMENTE VACÍA)</span>
         </button>
       </div>
 
       <div id="confirmClearBox" style="display:none; background:#fef2f2; border:1px solid #fecaca; border-radius:14px; padding:14px; flex-direction:column; gap:10px;">
         <div style="font-size:13.5px; font-weight:700; color:#991b1b;">
-          ¿Seguro que deseas eliminar TODOS los puntos y fichas guardados? Antes se descargará una copia de seguridad en JSON. Esta acción no se puede deshacer.
+          ¿Seguro que deseas eliminar TODOS los puntos y fichas guardados de TODOS LOS MUNICIPIOS? Antes se descargará una copia de seguridad en JSON. Esta acción no se puede deshacer.
         </div>
         <div style="display:flex; gap:10px;">
           <button id="cancelClearBtn" class="btn btn-outline" style="flex:1; min-height:40px; font-size:13px;" type="button">Cancelar</button>
@@ -4295,11 +4295,65 @@
           .replace(/^[-_]+|[-_]+$/g, "");
       }
 
+      /** Prefijo de municipio para Código ID: MAYÚSCULAS, sin acentos ni espacios. */
+      function normalizeMunicipioCodigoPrefix(value) {
+        return String(value || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/\s+/g, "")
+          .replace(/[^A-Za-z0-9]/g, "")
+          .toUpperCase();
+      }
+
+      function municipioCodigoPrefix() {
+        let m = "";
+        if (!isMunicipioTodos() && selectedMunicipio && normalizeMunicipio(selectedMunicipio) !== MUNICIPIO_TODOS) {
+          m = selectedMunicipio;
+        } else {
+          try {
+            m = readMunicipioFromForm() || "";
+          } catch (_) {
+            m = "";
+          }
+        }
+        if (normalizeMunicipio(m) === MUNICIPIO_TODOS) m = "";
+        return normalizeMunicipioCodigoPrefix(m);
+      }
+
+      /** Antepone MUNICIPIO- al código (sin duplicar si ya lo lleva). */
+      function ensureCodigoIdMunicipioPrefix(codigo) {
+        const prefix = municipioCodigoPrefix();
+        let body = String(codigo || "").trim();
+        if (!body && !prefix) return "";
+        // Quitar un prefijo de municipio conocido al inicio (evita LORCA-LORCA-...)
+        const known = new Set(
+          MUNICIPIOS_DISPONIBLES.map((x) => normalizeMunicipioCodigoPrefix(x)).filter(Boolean)
+        );
+        if (prefix) known.add(prefix);
+        let changed = true;
+        while (changed && body) {
+          changed = false;
+          const upper = body.toUpperCase();
+          for (const p of known) {
+            const token = p + "-";
+            if (upper.startsWith(token)) {
+              body = body.slice(token.length);
+              changed = true;
+              break;
+            }
+          }
+        }
+        body = body.replace(/^[-_]+/, "");
+        if (!prefix) return body;
+        return body ? prefix + "-" + body : prefix + "-";
+      }
+
       let codigoIdManual = false; // true si el usuario escribe el Código ID a mano
 
       function syncCodigoFromName() {
         const nameVal = document.getElementById("pointNameInput").value.trim();
-        document.getElementById("f_codigoId").value = codigoFromName(nameVal) || activePuntoId || "";
+        const base = codigoFromName(nameVal) || activePuntoId || "";
+        document.getElementById("f_codigoId").value = ensureCodigoIdMunicipioPrefix(base);
       }
 
       document.getElementById("pointNameInput").addEventListener("input", () => {
@@ -4308,6 +4362,14 @@
       });
       document.getElementById("f_codigoId").addEventListener("input", () => {
         codigoIdManual = true;
+      });
+      // Si en modo TODOS cambia el municipio del desplegable, actualizar prefijo del código (si no es manual)
+      document.getElementById("f_municipioEjemplar").addEventListener("change", () => {
+        if (!codigoIdManual) syncCodigoFromName();
+        else {
+          const el = document.getElementById("f_codigoId");
+          if (el && el.value.trim()) el.value = ensureCodigoIdMunicipioPrefix(el.value);
+        }
       });
 
       function updateCoordsUi(lat, lng, alt) {
@@ -4397,7 +4459,10 @@
         draftCoords.alt = 0; // se guarda siempre con altitud 0
         const codigoInputEl = document.getElementById("f_codigoId");
         if (!codigoIdManual || !codigoInputEl.value.trim()) {
-          codigoInputEl.value = codigoFromName(nameVal) || puntoIdFinal;
+          codigoInputEl.value = ensureCodigoIdMunicipioPrefix(codigoFromName(nameVal) || puntoIdFinal);
+        } else {
+          // Edición / manual: mantener el código pero forzar prefijo MUNICIPIO-
+          codigoInputEl.value = ensureCodigoIdMunicipioPrefix(codigoInputEl.value);
         }
         const fichaObj = readFichaFromInputs(puntoIdFinal, draftCoords.lat, draftCoords.lng, draftCoords.alt);
 
