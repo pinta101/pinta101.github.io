@@ -766,7 +766,7 @@ async function dibujarFirma(doc, y, M){
 
 // ---------- Seis fotos adicionales y comentarios: nunca se persisten ----------
 const ANEXO_TOTAL = 6;
-const ANEXO_MAX_W = 2400, ANEXO_MAX_H = 1800, ANEXO_CALIDAD = 0.95;
+const ANEXO_MAX_W = 1800, ANEXO_MAX_H = 1350, ANEXO_CALIDAD = 0.85;
 const anexoFotos = Array.from({length:ANEXO_TOTAL}, () => ({foto:null, comentario:'', version:0, pendiente:null}));
 
 function cerrarMenusAnexo(){
@@ -864,7 +864,7 @@ async function leerFotoAnexo(file,i){
     estado.foto=foto;
     const img=$('anexoPrev'+i); img.src=foto.dataUrl; img.hidden=false;
     $('anexoDel'+i).hidden=false;
-    msg.textContent=canvas.width<1800?'La imagen original tiene poca resolución para imprimir a media página.':'';
+    msg.textContent=Math.min(canvas.width/178,canvas.height/88)*25.4<150?'La imagen original tiene poca resolución para imprimir a media página.':'';
   }catch(e){
     if(version===estado.version){ msg.className='msg err'; msg.textContent='No se pudo leer la foto. Elige otra imagen compatible.'; }
   }finally{
@@ -886,20 +886,32 @@ function dibujarAnexo(doc,fotos,M){
       doc.addPage(); doc.setTextColor(0); doc.setFont('helvetica','bold'); doc.setFontSize(13);
       doc.text('Anexo Adicional (Fotos)',M,20);
     }
-    const foto=fotos[i], top=31+(i%2)*124;
-    doc.setTextColor(0); doc.setFont('helvetica','bold'); doc.setFontSize(10);
-    doc.text('Foto '+foto.numero,M,top);
-    const escala=Math.min(maxW/foto.w,88/foto.h), w=foto.w*escala, h=foto.h*escala;
-    doc.addImage(foto.dataUrl,foto.format,M+(maxW-w)/2,top+4+(88-h)/2,w,h);
-    if(foto.comentario.trim()){
-      doc.setFont('helvetica','normal'); doc.setFontSize(9);
-      const lineas=doc.splitTextToSize(limpia(foto.comentario),maxW);
-      const largas=lineas.length>6;
-      doc.text(lineas.slice(0,largas?5:6),M,top+97,{lineHeightFactor:1.2});
+    const foto=fotos[i], top=31+(i%2)*128;
+    // Marco gris oscuro sutil alrededor de foto y comentario
+    doc.setDrawColor(90,90,90); doc.setLineWidth(0.25); doc.rect(M-3,top-5,maxW+6,125);
+    const AH=106, ay=top-2;   // caja de la foto
+    const escala=Math.min(maxW/foto.w,AH/foto.h), w=foto.w*escala, h=foto.h*escala;
+    doc.addImage(foto.dataUrl,foto.format,M+(maxW-w)/2,ay+(AH-h)/2,w,h);
+    // "Foto X." en negrita + comentario en la misma línea, máximo 3 líneas
+    const ty=ay+AH+5, prefijo='Foto '+foto.numero+'.';
+    doc.setTextColor(0); doc.setFont('helvetica','bold'); doc.setFontSize(9);
+    doc.text(prefijo,M,ty);
+    const pw=doc.getTextWidth(prefijo+' ');
+    doc.setFont('helvetica','normal');
+    const c=limpia(foto.comentario).trim();
+    let lineas=[];
+    if(c){
+      const primera=doc.splitTextToSize(c,maxW-pw)[0]||'';
+      const resto=c.slice(primera.length).replace(/^\s+/,'');
+      lineas=[primera].concat(resto?doc.splitTextToSize(resto,maxW):[]);
+      const largas=lineas.length>3;
+      const vis=lineas.slice(0,largas?2:3);
+      doc.text(vis[0],M+pw,ty);
+      if(vis.length>1) doc.text(vis.slice(1),M,ty+3.8,{lineHeightFactor:1.2});
       if(largas){
         doc.setFont('helvetica','italic'); doc.setFontSize(8);
-        doc.text('(Comentario: continúa al final del anexo)',M,top+117);
-        continuaciones.push({numero:foto.numero,lineas:lineas.slice(5)});
+        doc.text('(Comentario: continúa al final del anexo)',M,ty+7.6);
+        continuaciones.push({numero:foto.numero,lineas:lineas.slice(2)});
       }
     }
   }
@@ -917,6 +929,49 @@ function dibujarAnexo(doc,fotos,M){
   }
 }
 
+// ---- Mayúsculas automáticas en los comentarios (igual que en ARBOLAND) ----
+// Lo que se inserta (teclado o dictado del móvil) se escribe donde está el cursor. Si lo insertado empieza
+// al principio del campo, tras un punto (o ! ?) o tras un salto de línea, su primera letra pasa a mayúscula;
+// también las que sigan a ". " dentro del texto insertado. Se conserva la posición del cursor.
+const esComentarioAnexo = el => !!el && /^anexoComentario\d+$/.test(el.id || '');
+const comentarioUltimo = new Map(); // id -> último valor procesado
+
+function capitalizarInsertado(el){
+  const oldV = comentarioUltimo.has(el.id) ? comentarioUltimo.get(el.id) : '';
+  const newV = el.value;
+  comentarioUltimo.set(el.id, newV);
+  if (newV === oldV) return;
+  let pre = 0;
+  const minLen = Math.min(oldV.length, newV.length);
+  while (pre < minLen && oldV[pre] === newV[pre]) pre++;
+  let suf = 0;
+  while (suf < minLen - pre && oldV[oldV.length - 1 - suf] === newV[newV.length - 1 - suf]) suf++;
+  const end = newV.length - suf;
+  const seg = newV.slice(pre, end);
+  if (seg.length < 2) return; // una sola letra tecleada: ya la gestiona el teclado
+  const before = newV.slice(0, pre);
+  let out = seg;
+  if (/^\s*$/.test(before) || /[.!?]\s*$/.test(before) || /\n\s*$/.test(before)) {
+    out = out.replace(/^(\s*)(\p{L})/u, (_m, sp, ch) => sp + ch.toUpperCase());
+  }
+  out = out.replace(/([.!?]\s+)(\p{L})/gu, (_m, sp, ch) => sp + ch.toUpperCase());
+  if (out === seg || out.length !== seg.length) return;
+  const selStart = el.selectionStart, selEnd = el.selectionEnd;
+  try {
+    el.setRangeText(out, pre, end, 'preserve');
+    el.setSelectionRange(selStart, selEnd);
+  } catch (_) {
+    el.value = newV.slice(0, pre) + out + newV.slice(end);
+  }
+  comentarioUltimo.set(el.id, el.value);
+  const m = el.id.match(/(\d+)$/);
+  if (m && anexoFotos[Number(m[1])]) anexoFotos[Number(m[1])].comentario = el.value;
+}
+// En fase de captura para que se aplique antes del escuchador de cada campo
+document.addEventListener('focusin', e => { if (esComentarioAnexo(e.target)) comentarioUltimo.set(e.target.id, e.target.value); }, true);
+document.addEventListener('input', e => { if (esComentarioAnexo(e.target) && !e.isComposing) capitalizarInsertado(e.target); }, true);
+document.addEventListener('compositionend', e => { if (esComentarioAnexo(e.target)) capitalizarInsertado(e.target); }, true);
+
 prepararAnexo();
 document.addEventListener('click',e=>{ if(!e.target.closest('#anexoCard .photo-pick-wrap')) cerrarMenusAnexo(); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') cerrarMenusAnexo(); });
@@ -930,7 +985,8 @@ function nombreArchivoPDF(p) {
   const base = (p.name || p.puntoId || 'punto')
     .replace(/[^\w\-]+/g, '_')
     .replace(/^_+|_+$/g, '') || 'punto';
-  const fechaStr = new Date().toISOString().slice(0, 10);
+  const hoy = new Date();  // fecha local (toISOString daría la de UTC)
+  const fechaStr = `${hoy.getFullYear()}-${String(hoy.getMonth()+1).padStart(2,'0')}-${String(hoy.getDate()).padStart(2,'0')}`;
   return `${base}-${fechaStr}.pdf`;
 }
 
@@ -1057,7 +1113,7 @@ async function generarPDF(x, omitir){
 
   const n=doc.getNumberOfPages();
   for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(130);
-    doc.text(limpia(p.name||p.puntoId),M,290); doc.text(`Pagina ${i} de ${n}`,W-M,290,{align:'right'}); }
+    doc.text(limpia(p.name||p.puntoId),M,290); doc.text(`Página ${i} de ${n}`,W-M,290,{align:'right'}); }
 
   doc.save(nombreArchivoPDF(p));
 }
