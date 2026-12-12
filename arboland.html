@@ -616,6 +616,36 @@
       color: var(--danger);
     }
 
+    .field-label > label { cursor: pointer; }
+    .field-tools {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .field-clear-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-muted);
+      color: var(--text-muted);
+      border-radius: 999px;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .field-clear-btn:active {
+      background: #fef2f2;
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .field-voice-btn { padding: 4px 10px; }
+
     .color-row {
       display: flex;
       gap: 10px;
@@ -1510,10 +1540,15 @@
       <div class="field-group">
         <div class="field-label">
           <label for="pointDescInput">Descripción / Notas rápidas</label>
-          <button id="voiceBtn" class="voice-btn" type="button">
-            <span data-icon="mic" data-size="14"></span>
-            <span>Dictar</span>
-          </button>
+          <span class="field-tools">
+            <button class="field-clear-btn" type="button" data-clear-target="pointDescInput" title="Borrar contenido" aria-label="Borrar contenido">
+              <span data-icon="close" data-size="13"></span>
+            </button>
+            <button id="voiceBtn" class="voice-btn" type="button">
+              <span data-icon="mic" data-size="14"></span>
+              <span>Dictar</span>
+            </button>
+          </span>
         </div>
         <textarea id="pointDescInput" class="textarea-control" placeholder="Escribe o dicta observaciones rápidas..."></textarea>
       </div>
@@ -1540,7 +1575,7 @@
             <div class="ficha-sec-title">1. Datos de identificación y ubicación</div>
             <div class="ficha-grid-2">
               <div class="field-group">
-                <label class="field-label" for="f_direccionEjemplar">Dirección del ejemplar</label>
+                <div class="field-label"><label for="f_direccionEjemplar">Dirección del ejemplar</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_direccionEjemplar" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_direccionEjemplar"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
                 <input id="f_direccionEjemplar" class="input-control input-compact" type="text" placeholder="Calle, plaza, parque o paraje" />
               </div>
 
@@ -1552,8 +1587,8 @@
               </div>
 
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_inspector">Inspector</label>
-                <input id="f_inspector" class="input-control input-compact" type="text" placeholder="Nombre del inspector" />
+                <div class="field-label"><label for="f_inspector">Inspector</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_inspector" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_inspector"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <textarea id="f_inspector" class="textarea-control textarea-compact" rows="2" placeholder="Nombre del inspector"></textarea>
               </div>
 
               <div class="field-group">
@@ -1572,7 +1607,7 @@
               </div>
 
               <div class="field-group">
-                <label class="field-label" for="f_especie">Especie</label>
+                <div class="field-label"><label for="f_especie">Especie</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_especie" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_especie"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
                 <input id="f_especie" class="input-control input-compact" type="text" placeholder="Nombre científico / común" />
                 <span class="field-guide">Nombre científico / común</span>
               </div>
@@ -1675,7 +1710,7 @@
               </div>
 
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_historialEntorno">Historial del entorno</label>
+                <div class="field-label"><label for="f_historialEntorno">Historial del entorno</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_historialEntorno" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_historialEntorno"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
                 <textarea id="f_historialEntorno" class="textarea-control textarea-compact" placeholder="Obras, zanjas, podas previas"></textarea>
                 <span class="field-guide">Obras, zanjas, podas previas</span>
               </div>
@@ -1718,13 +1753,13 @@
             <div class="ficha-sec-title">3. Agentes bióticos y abióticos</div>
             <div class="ficha-grid-2">
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_agentesBioticosSignosySintomas">Agentes bióticos: signos y síntomas</label>
+                <div class="field-label"><label for="f_agentesBioticosSignosySintomas">Agentes bióticos: signos y síntomas</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_agentesBioticosSignosySintomas" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_agentesBioticosSignosySintomas"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
                 <textarea id="f_agentesBioticosSignosySintomas" class="textarea-control textarea-compact" placeholder="Plagas, enfermedades, hongos xilófagos"></textarea>
                 <span class="field-guide">Plagas, enfermedades, hongos xilófagos</span>
               </div>
 
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_agentesAbioticosSignosySintomas">Agentes abióticos: signos y síntomas</label>
+                <div class="field-label"><label for="f_agentesAbioticosSignosySintomas">Agentes abióticos: signos y síntomas</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_agentesAbioticosSignosySintomas" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_agentesAbioticosSignosySintomas"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
                 <textarea id="f_agentesAbioticosSignosySintomas" class="textarea-control textarea-compact" placeholder="Estrés hídrico, compactación, heridas mecánicas, rayos"></textarea>
                 <span class="field-guide">Estrés hídrico, compactación, heridas mecánicas, rayos</span>
               </div>
@@ -1736,31 +1771,31 @@
             <div class="ficha-sec-title">4. Biomecánica y estática</div>
             <div class="ficha-grid-2">
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_suelo">Suelo</label>
+                <div class="field-label"><label for="f_suelo">Suelo</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_suelo" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_suelo"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
                 <textarea id="f_suelo" class="textarea-control textarea-compact" placeholder="Grietas, levantamiento"></textarea>
                 <span class="field-guide">Grietas, levantamiento</span>
               </div>
 
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_cuelloRadicular">Cuello radicular</label>
+                <div class="field-label"><label for="f_cuelloRadicular">Cuello radicular</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_cuelloRadicular" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_cuelloRadicular"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
                 <textarea id="f_cuelloRadicular" class="textarea-control textarea-compact" placeholder="Pudriciones, estrangulamiento"></textarea>
                 <span class="field-guide">Pudriciones, estrangulamiento</span>
               </div>
 
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_tronco">Tronco</label>
+                <div class="field-label"><label for="f_tronco">Tronco</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_tronco" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_tronco"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
                 <textarea id="f_tronco" class="textarea-control textarea-compact" placeholder="Cavidades, fisuras, descortezamiento"></textarea>
                 <span class="field-guide">Cavidades, fisuras, descortezamiento</span>
               </div>
 
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_cruz">Cruz</label>
+                <div class="field-label"><label for="f_cruz">Cruz</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_cruz" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_cruz"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
                 <textarea id="f_cruz" class="textarea-control textarea-compact" placeholder="Horquillas en V, uniones débiles"></textarea>
                 <span class="field-guide">Horquillas en V, uniones débiles</span>
               </div>
 
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_copa">Copa</label>
+                <div class="field-label"><label for="f_copa">Copa</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_copa" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_copa"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
                 <textarea id="f_copa" class="textarea-control textarea-compact" placeholder="Ramas secas, brazo de palanca"></textarea>
                 <span class="field-guide">Ramas secas, brazo de palanca</span>
               </div>
@@ -1829,7 +1864,7 @@
               </div>
 
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_cambiosDinamicaViento">Cambios en la dinámica del viento</label>
+                <div class="field-label"><label for="f_cambiosDinamicaViento">Cambios en la dinámica del viento</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_cambiosDinamicaViento" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_cambiosDinamicaViento"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
                 <textarea id="f_cambiosDinamicaViento" class="textarea-control textarea-compact" placeholder="Talas cercanas, nuevas edificaciones"></textarea>
                 <span class="field-guide">Talas cercanas, nuevas edificaciones</span>
               </div>
@@ -1841,14 +1876,14 @@
             <div class="ficha-sec-title">5. Evaluación de dianas (objetivos)</div>
             <div class="ficha-grid-2">
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_dianasFijas">Dianas fijas</label>
-                <input id="f_dianasFijas" class="input-control input-compact" type="text" placeholder="Edificios, mobiliario, vehículos estacionados" />
+                <div class="field-label"><label for="f_dianasFijas">Dianas fijas</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_dianasFijas" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_dianasFijas"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <textarea id="f_dianasFijas" class="textarea-control textarea-compact" rows="2" placeholder="Edificios, mobiliario, vehículos estacionados"></textarea>
                 <span class="field-guide">Edificios, mobiliario, vehículos estacionados</span>
               </div>
 
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_dianasMovibles">Dianas movibles</label>
-                <input id="f_dianasMovibles" class="input-control input-compact" type="text" placeholder="Contenedores, terrazas, parques infantiles" />
+                <div class="field-label"><label for="f_dianasMovibles">Dianas movibles</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_dianasMovibles" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_dianasMovibles"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <textarea id="f_dianasMovibles" class="textarea-control textarea-compact" rows="2" placeholder="Contenedores, terrazas, parques infantiles"></textarea>
                 <span class="field-guide">Contenedores, terrazas, parques infantiles</span>
               </div>
 
@@ -1909,8 +1944,8 @@
               </div>
 
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_equipoOtro">Equipo: otro</label>
-                <input id="f_equipoOtro" class="input-control input-compact" type="text" placeholder="Especificar otro equipo empleado" />
+                <div class="field-label"><label for="f_equipoOtro">Equipo: otro</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_equipoOtro" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_equipoOtro"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <textarea id="f_equipoOtro" class="textarea-control textarea-compact" rows="2" placeholder="Especificar otro equipo empleado"></textarea>
               </div>
             </div>
           </div>
@@ -2007,8 +2042,8 @@
               </div>
 
               <div class="field-group">
-                <label class="field-label" for="f_riesgoDanoAlarp">Riesgo de daño (ALARP)</label>
-                <input id="f_riesgoDanoAlarp" class="input-control input-compact" type="text" placeholder="Valor / cálculo ALARP" />
+                <div class="field-label"><label for="f_riesgoDanoAlarp">Riesgo de daño (ALARP)</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_riesgoDanoAlarp" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_riesgoDanoAlarp"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <textarea id="f_riesgoDanoAlarp" class="textarea-control textarea-compact" rows="2" placeholder="Valor / cálculo ALARP"></textarea>
               </div>
 
               <div class="field-group ficha-span-2">
@@ -2039,7 +2074,7 @@
               </div>
 
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_actuacionPrescrita">Actuación prescrita</label>
+                <div class="field-label"><label for="f_actuacionPrescrita">Actuación prescrita</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_actuacionPrescrita" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_actuacionPrescrita"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
                 <textarea id="f_actuacionPrescrita" class="textarea-control textarea-compact" placeholder="Ej.: poda de saneamiento, cableado, apeo, sin actuación"></textarea>
                 <span class="field-guide">Ej.: poda de saneamiento, cableado, apeo, sin actuación</span>
               </div>
@@ -2074,7 +2109,7 @@
               </div>
 
               <div class="field-group ficha-span-2">
-                <label class="field-label" for="f_observacionesEspecificaciones">Observaciones / especificaciones</label>
+                <div class="field-label"><label for="f_observacionesEspecificaciones">Observaciones / especificaciones</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_observacionesEspecificaciones" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_observacionesEspecificaciones"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
                 <textarea id="f_observacionesEspecificaciones" class="textarea-control textarea-compact" placeholder="Observaciones o especificaciones adicionales"></textarea>
               </div>
             </div>
@@ -4263,6 +4298,7 @@
         backdrop.classList.remove("open", "picking-mode");
         document.getElementById("confirmClearBox").style.display = "none";
         stopVoiceRecognition();
+        if (typeof stopFieldVoice === "function") stopFieldVoice();
       }
 
       function openSheet(sheetId) {
@@ -4721,6 +4757,105 @@ ${url}`;
           recognition.start();
         });
       }
+
+      // ===== Dictado y borrado por campo de la ficha =====
+      const FIELD_VOICE_IDS = ["f_direccionEjemplar", "f_inspector", "f_especie", "f_historialEntorno", "f_agentesBioticosSignosySintomas", "f_agentesAbioticosSignosySintomas", "f_suelo", "f_cuelloRadicular", "f_tronco", "f_cruz", "f_copa", "f_cambiosDinamicaViento", "f_dianasFijas", "f_dianasMovibles", "f_equipoOtro", "f_riesgoDanoAlarp", "f_actuacionPrescrita", "f_observacionesEspecificaciones"];
+      let fieldRecognition = null;
+      let fieldRecordingId = null;
+
+      function todayISO() {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      }
+
+      function resetFieldVoiceButtons() {
+        document.querySelectorAll(".field-voice-btn").forEach((b) => {
+          b.classList.remove("recording");
+          b.innerHTML = `${uiIcon("mic", 14)}<span>Dictar</span>`;
+        });
+      }
+
+      function stopFieldVoice() {
+        const rec = fieldRecognition;
+        fieldRecognition = null;
+        fieldRecordingId = null;
+        if (rec) {
+          rec.onend = null;
+          rec.onerror = null;
+          rec.onresult = null;
+          try { rec.stop(); } catch {}
+        }
+        resetFieldVoiceButtons();
+      }
+
+      function appendDictation(el, transcript) {
+        const text = (transcript || "").trim();
+        if (!text) return;
+        const current = el.value.trim();
+        el.value = current ? `${current} - ${todayISO()} ${text}` : text;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        el.scrollTop = el.scrollHeight;
+      }
+
+      function startFieldVoice(id, btn) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const rec = new SpeechRecognition();
+        rec.lang = "es-ES";
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+        rec.onstart = () => {
+          fieldRecordingId = id;
+          btn.classList.add("recording");
+          btn.innerHTML = `${uiIcon("stop", 14)}<span>Escuchando…</span>`;
+        };
+        rec.onresult = (event) => {
+          appendDictation(el, event.results[0][0].transcript);
+        };
+        rec.onerror = () => {
+          showToast("No se pudo capturar el dictado", "alert");
+          stopFieldVoice();
+        };
+        rec.onend = () => stopFieldVoice();
+        fieldRecognition = rec;
+        try {
+          rec.start();
+        } catch {
+          stopFieldVoice();
+        }
+      }
+
+      document.addEventListener("click", (e) => {
+        const clearBtn = e.target.closest("[data-clear-target]");
+        if (clearBtn) {
+          const id = clearBtn.dataset.clearTarget;
+          const el = document.getElementById(id);
+          if (!el) return;
+          if (fieldRecordingId === id) stopFieldVoice();
+          el.value = "";
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+          el.focus();
+          return;
+        }
+        const voiceBtnField = e.target.closest("[data-voice-target]");
+        if (voiceBtnField) {
+          const id = voiceBtnField.dataset.voiceTarget;
+          const wasActive = fieldRecordingId === id;
+          stopVoiceRecognition();
+          stopFieldVoice();
+          if (!wasActive && SpeechRecognition) startFieldVoice(id, voiceBtnField);
+        }
+      });
+
+      if (!SpeechRecognition) {
+        document.querySelectorAll(".field-voice-btn").forEach((b) => (b.style.display = "none"));
+      }
+
+      // Si se inicia el dictado de la descripción, se detiene el de los campos
+      voiceBtn.addEventListener("click", () => stopFieldVoice(), true);
 
       function haversineMeters(lat1, lon1, lat2, lon2) {
         const R = 6371000;
