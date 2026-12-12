@@ -66,6 +66,17 @@ dt{color:var(--mut)} dd{margin:0}
 .photo-pick-menu[hidden]{display:none}
 .photo-pick-option{border:0;background:transparent;padding:12px;border-radius:8px;text-align:left;font:inherit;font-size:14px;font-weight:600;color:var(--tx);cursor:pointer;display:flex;align-items:center;gap:10px}
 .photo-pick-option:hover,.photo-pick-option:active{background:var(--bg);color:var(--ac)}
+/* --- Anexo fotográfico: solo memoria de esta apertura --- */
+.anexo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:14px}
+.anexo-foto{min-width:0;border-top:1px solid var(--bd);padding-top:12px}
+.anexo-foto h2{font-size:15px;margin:0 0 8px}
+.anexo-foto .photo-pick-wrap{min-width:0}
+.anexo-prev{display:block;width:100%;height:160px;object-fit:contain;margin:10px 0;background:var(--bg);border:1px solid var(--bd);border-radius:6px}
+.anexo-prev[hidden]{display:none}
+.anexo-foto label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.anexo-foto textarea{display:block;width:100%;min-height:88px;resize:vertical;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+.anexo-foto .alt{margin-top:8px}
+@media(max-width:560px){.anexo-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -117,8 +128,13 @@ dt{color:var(--mut)} dd{margin:0}
     <div class="msg" id="firmaMsg">Se guardan en este navegador y se añaden al final de ambos PDF junto con la fecha de generación.</div>
   </div>
 
+  <div class="card" id="anexoCard">
+    <label class="t">3. Anexo Adicional (Fotos)</label>
+    <div class="anexo-grid" id="anexoFotos"></div>
+  </div>
+
   <div class="card" id="step2" hidden>
-    <label class="t" for="q">3. Elige el punto (escribe para buscar)</label>
+    <label class="t" for="q">4. Elige el punto (escribe para buscar)</label>
     <div class="combo" id="combo">
       <input type="text" id="q" placeholder="Buscar por nombre o ID…" autocomplete="off" spellcheck="false">
       <button class="clear" id="clear" type="button" title="Limpiar">✕</button>
@@ -748,6 +764,164 @@ async function dibujarFirma(doc, y, M){
   return y + 6;
 }
 
+// ---------- Seis fotos adicionales y comentarios: nunca se persisten ----------
+const ANEXO_TOTAL = 6;
+const ANEXO_MAX_W = 2400, ANEXO_MAX_H = 1800, ANEXO_CALIDAD = 0.95;
+const anexoFotos = Array.from({length:ANEXO_TOTAL}, () => ({foto:null, comentario:'', version:0, pendiente:null}));
+
+function cerrarMenusAnexo(){
+  document.querySelectorAll('[data-anexo-menu]').forEach(menu => menu.hidden = true);
+  document.querySelectorAll('[data-anexo-pick]').forEach(btn => btn.setAttribute('aria-expanded','false'));
+}
+
+function prepararAnexo(){
+  const contenedor = $('anexoFotos');
+  for(let i=0;i<ANEXO_TOTAL;i++){
+    const bloque=document.createElement('section');
+    bloque.className='anexo-foto';
+    bloque.innerHTML=`<h2>Foto ${i+1}</h2>
+      <div class="photo-pick-wrap">
+        <button type="button" class="photo-pick-btn" data-anexo-pick="${i}" aria-haspopup="menu" aria-expanded="false" aria-controls="anexoMenu${i}">Añadir / cambiar foto ${i+1}</button>
+        <div id="anexoMenu${i}" class="photo-pick-menu" data-anexo-menu role="menu" hidden>
+          <button type="button" class="photo-pick-option" data-source="camera" role="menuitem">Cámara</button>
+          <button type="button" class="photo-pick-option" data-source="gallery" role="menuitem">Galería</button>
+        </div>
+      </div>
+      <input id="anexoCamara${i}" type="file" accept="image/*" capture="environment" hidden>
+      <input id="anexoGaleria${i}" type="file" accept="image/*" hidden>
+      <img id="anexoPrev${i}" class="anexo-prev" alt="Vista previa de la foto ${i+1}" hidden>
+      <button id="anexoDel${i}" type="button" class="alt" hidden>Quitar foto ${i+1}</button>
+      <label for="anexoComentario${i}">Comentario de la foto ${i+1}</label>
+      <textarea id="anexoComentario${i}" rows="3" autocomplete="off"></textarea>
+      <div class="msg" id="anexoMsg${i}" role="status"></div>`;
+    contenedor.appendChild(bloque);
+    const btn=bloque.querySelector('[data-anexo-pick]'), menu=$('anexoMenu'+i);
+    btn.onclick=()=>{
+      const abrir=menu.hidden;
+      cerrarMenusAnexo(); closeFirmaPickMenu();
+      menu.hidden=!abrir; btn.setAttribute('aria-expanded',String(abrir));
+    };
+    menu.onclick=e=>{
+      const opcion=e.target.closest('[data-source]');
+      if(!opcion) return;
+      cerrarMenusAnexo();
+      const input=$(opcion.dataset.source==='camera'?'anexoCamara'+i:'anexoGaleria'+i);
+      input.click();
+    };
+    for(const id of ['anexoCamara','anexoGaleria']){
+      $(id+i).onchange=e=>{
+        const archivo=e.target.files && e.target.files[0];
+        e.target.value='';
+        if(archivo) anexoFotos[i].pendiente=leerFotoAnexo(archivo,i);
+      };
+    }
+    $('anexoComentario'+i).oninput=e=>{ anexoFotos[i].comentario=e.target.value; };
+    $('anexoDel'+i).onclick=()=>limpiarFotoAnexo(i);
+  }
+}
+
+function limpiarFotoAnexo(i){
+  const estado=anexoFotos[i];
+  estado.version++; estado.foto=null; estado.comentario=''; estado.pendiente=null;
+  const img=$('anexoPrev'+i);
+  img.removeAttribute('src'); img.hidden=true;
+  $('anexoDel'+i).hidden=true;
+  $('anexoComentario'+i).value='';
+  $('anexoCamara'+i).value=''; $('anexoGaleria'+i).value='';
+  $('anexoMsg'+i).textContent='';
+}
+
+async function decodificarFotoAnexo(file){
+  if(typeof createImageBitmap==='function'){
+    try{ return await createImageBitmap(file,{imageOrientation:'from-image'}); }catch(e){}
+  }
+  return new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(file), img=new Image();
+    img.onload=()=>{ URL.revokeObjectURL(url); resolve(img); };
+    img.onerror=()=>{ URL.revokeObjectURL(url); reject(new Error('Imagen no compatible')); };
+    img.src=url;
+  });
+}
+
+async function leerFotoAnexo(file,i){
+  const estado=anexoFotos[i], version=++estado.version;
+  const msg=$('anexoMsg'+i);
+  msg.className='msg'; msg.textContent='Preparando foto…';
+  let imagen=null;
+  try{
+    if(file.type && !file.type.startsWith('image/')) throw new Error('Selecciona una imagen.');
+    imagen=await decodificarFotoAnexo(file);
+    const escala=Math.min(1,ANEXO_MAX_W/imagen.width,ANEXO_MAX_H/imagen.height);
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(imagen.width*escala));
+    canvas.height=Math.max(1,Math.round(imagen.height*escala));
+    const ctx=canvas.getContext('2d');
+    if(!ctx) throw new Error('No se pudo preparar la imagen.');
+    ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(imagen,0,0,canvas.width,canvas.height);
+    const foto={dataUrl:canvas.toDataURL('image/jpeg',ANEXO_CALIDAD),format:'JPEG',w:canvas.width,h:canvas.height};
+    if(version!==estado.version) return;
+    estado.foto=foto;
+    const img=$('anexoPrev'+i); img.src=foto.dataUrl; img.hidden=false;
+    $('anexoDel'+i).hidden=false;
+    msg.textContent=canvas.width<1800?'La imagen original tiene poca resolución para imprimir a media página.':'';
+  }catch(e){
+    if(version===estado.version){ msg.className='msg err'; msg.textContent='No se pudo leer la foto. Elige otra imagen compatible.'; }
+  }finally{
+    if(imagen && typeof imagen.close==='function') imagen.close();
+  }
+}
+
+async function capturarAnexo(){
+  await Promise.all(anexoFotos.map(estado=>estado.pendiente));
+  return anexoFotos.flatMap((estado,i)=>estado.foto?[{...estado.foto,comentario:estado.comentario,numero:i+1}]:[]);
+}
+
+/** Siempre empieza después de la firma, dos fotos por A4, sin recortar ni deformar. */
+function dibujarAnexo(doc,fotos,M){
+  const W=doc.internal.pageSize.getWidth(), maxW=W-2*M;
+  const continuaciones=[];
+  for(let i=0;i<fotos.length;i++){
+    if(i%2===0){
+      doc.addPage(); doc.setTextColor(0); doc.setFont('helvetica','bold'); doc.setFontSize(13);
+      doc.text('Anexo Adicional (Fotos)',M,20);
+    }
+    const foto=fotos[i], top=31+(i%2)*124;
+    doc.setTextColor(0); doc.setFont('helvetica','bold'); doc.setFontSize(10);
+    doc.text('Foto '+foto.numero,M,top);
+    const escala=Math.min(maxW/foto.w,88/foto.h), w=foto.w*escala, h=foto.h*escala;
+    doc.addImage(foto.dataUrl,foto.format,M+(maxW-w)/2,top+4+(88-h)/2,w,h);
+    if(foto.comentario.trim()){
+      doc.setFont('helvetica','normal'); doc.setFontSize(9);
+      const lineas=doc.splitTextToSize(limpia(foto.comentario),maxW);
+      const largas=lineas.length>6;
+      doc.text(lineas.slice(0,largas?5:6),M,top+97,{lineHeightFactor:1.2});
+      if(largas){
+        doc.setFont('helvetica','italic'); doc.setFontSize(8);
+        doc.text('(Comentario: continúa al final del anexo)',M,top+117);
+        continuaciones.push({numero:foto.numero,lineas:lineas.slice(5)});
+      }
+    }
+  }
+  // Comentarios extensos: se conservan completos, sin invadir las fotos ni el pie.
+  for(const comentario of continuaciones){
+    let y=281;
+    for(const linea of comentario.lineas){
+      if(y>277){
+        doc.addPage(); doc.setTextColor(0); doc.setFont('helvetica','bold'); doc.setFontSize(11);
+        doc.text('Anexo - Comentario de la foto '+comentario.numero+' (continuación)',M,20);
+        doc.setFont('helvetica','normal'); doc.setFontSize(9); y=30;
+      }
+      doc.text(linea,M,y); y+=4;
+    }
+  }
+}
+
+prepararAnexo();
+document.addEventListener('click',e=>{ if(!e.target.closest('#anexoCard .photo-pick-wrap')) cerrarMenusAnexo(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') cerrarMenusAnexo(); });
+window.addEventListener('pageshow',e=>{ if(e.persisted){ anexoFotos.forEach((_,i)=>limpiarFotoAnexo(i)); cerrarMenusAnexo(); } });
+
 // ---------- PDF ----------
 const limpia = s => String(s).replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2013\u2014]/g,'-').replace(/\u2026/g,'...').replace(/[^\x00-\xFF]/g,'?');
 
@@ -826,6 +1000,7 @@ function dibujarFoto(doc, foto, nombreArchivo, M, maxW, y, verde, nueva){
 }
 
 async function generarPDF(x, omitir){
+  const anexo = await capturarAnexo();
   const {jsPDF}=window.jspdf, doc=new jsPDF({unit:'mm',format:'a4'});
   const p=x.punto, f=x.ficha, W=210, M=16, maxW=W-2*M, LW=58, VX=M+LW+2;
   const verde=[95,102,99]; let y=0; // mismo gris que el encabezado
@@ -878,6 +1053,7 @@ async function generarPDF(x, omitir){
   }
 
   y = await dibujarFirma(doc, y, M);
+  dibujarAnexo(doc, anexo, M);
 
   const n=doc.getNumberOfPages();
   for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(130);
@@ -888,6 +1064,7 @@ async function generarPDF(x, omitir){
 
 // ---------- PDF formato ficha (réplica del formulario en papel, con casillas marcadas) ----------
 async function generarPDFFicha(x){
+  const anexo = await capturarAnexo();
   const {jsPDF}=window.jspdf, doc=new jsPDF({unit:'mm',format:'a4'});
   const p=x.punto, f=x.ficha||{};
   const W=210, M=16, R=W-M, maxW=W-2*M, LW=58, VX=M+LW+2, LH=6, FS=9.5, BOX=3.2, BOTTOM=280;
@@ -1163,6 +1340,7 @@ async function generarPDFFicha(x){
 
   // =============== FIRMA ===============
   y = await dibujarFirma(doc, y, M);
+  dibujarAnexo(doc, anexo, M);
 
   // =============== PIE DE PÁGINA ===============
   const n=doc.getNumberOfPages();
