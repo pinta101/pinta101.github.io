@@ -1603,7 +1603,7 @@
             <button class="field-clear-btn" type="button" data-clear-target="pointDescInput" title="Borrar contenido" aria-label="Borrar contenido">
               <span data-icon="close" data-size="13"></span>
             </button>
-            <button id="voiceBtn" class="voice-btn" type="button">
+            <button class="voice-btn field-voice-btn" type="button" data-voice-target="pointDescInput">
               <span data-icon="mic" data-size="14"></span>
               <span>Dictar</span>
             </button>
@@ -4356,7 +4356,6 @@
         document.querySelectorAll(".bottom-sheet").forEach((s) => s.classList.remove("open"));
         backdrop.classList.remove("open", "picking-mode");
         document.getElementById("confirmClearBox").style.display = "none";
-        stopVoiceRecognition();
         if (typeof stopFieldVoice === "function") stopFieldVoice();
         if (typeof closeExportMenu === "function") closeExportMenu();
       }
@@ -4767,59 +4766,8 @@ ${url}`;
       });
 
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      const voiceBtn = document.getElementById("voiceBtn");
-      let recognition = null;
-      let isRecordingVoice = false;
-
-      function stopVoiceRecognition() {
-        if (recognition && isRecordingVoice) {
-          try { recognition.stop(); } catch {}
-        }
-        isRecordingVoice = false;
-        voiceBtn.classList.remove("recording");
-        voiceBtn.innerHTML = `${uiIcon("mic", 14)}<span>Dictar</span>`;
-      }
-
-      if (!SpeechRecognition) {
-        voiceBtn.style.display = "none";
-      } else {
-        voiceBtn.addEventListener("click", () => {
-          if (isRecordingVoice) {
-            stopVoiceRecognition();
-            return;
-          }
-          recognition = new SpeechRecognition();
-          recognition.lang = "es-ES";
-          recognition.interimResults = false;
-          recognition.maxAlternatives = 1;
-
-          recognition.onstart = () => {
-            isRecordingVoice = true;
-            voiceBtn.classList.add("recording");
-            voiceBtn.innerHTML = `${uiIcon("stop", 14)}<span>Escuchando…</span>`;
-          };
-
-          recognition.onresult = (event) => {
-            const transcript = event.results[0][0].transcript;
-            const ta = document.getElementById("pointDescInput");
-            ta.value = ta.value ? `${ta.value} ${transcript}` : transcript;
-          };
-
-          recognition.onerror = () => {
-            showToast("No se pudo capturar el dictado", "alert");
-            stopVoiceRecognition();
-          };
-
-          recognition.onend = () => {
-            stopVoiceRecognition();
-          };
-
-          recognition.start();
-        });
-      }
-
       // ===== Dictado y borrado por campo de la ficha =====
-      const FIELD_VOICE_IDS = ["f_direccionEjemplar", "f_inspector", "f_especie", "f_historialEntorno", "f_agentesBioticosSignosySintomas", "f_agentesAbioticosSignosySintomas", "f_suelo", "f_cuelloRadicular", "f_tronco", "f_cruz", "f_copa", "f_cambiosDinamicaViento", "f_dianasFijas", "f_dianasMovibles", "f_equipoOtro", "f_riesgoDanoAlarp", "f_actuacionPrescrita", "f_observacionesEspecificaciones"];
+      const FIELD_VOICE_IDS = ["pointDescInput", "f_direccionEjemplar", "f_inspector", "f_especie", "f_historialEntorno", "f_agentesBioticosSignosySintomas", "f_agentesAbioticosSignosySintomas", "f_suelo", "f_cuelloRadicular", "f_tronco", "f_cruz", "f_copa", "f_cambiosDinamicaViento", "f_dianasFijas", "f_dianasMovibles", "f_equipoOtro", "f_riesgoDanoAlarp", "f_actuacionPrescrita", "f_observacionesEspecificaciones"];
       let fieldRecognition = null;
       let fieldRecordingId = null;
 
@@ -4904,7 +4852,6 @@ ${url}`;
         if (voiceBtnField) {
           const id = voiceBtnField.dataset.voiceTarget;
           const wasActive = fieldRecordingId === id;
-          stopVoiceRecognition();
           stopFieldVoice();
           if (!wasActive && SpeechRecognition) startFieldVoice(id, voiceBtnField);
         }
@@ -4913,9 +4860,6 @@ ${url}`;
       if (!SpeechRecognition) {
         document.querySelectorAll(".field-voice-btn").forEach((b) => (b.style.display = "none"));
       }
-
-      // Si se inicia el dictado de la descripción, se detiene el de los campos
-      voiceBtn.addEventListener("click", () => stopFieldVoice(), true);
 
       function haversineMeters(lat1, lon1, lat2, lon2) {
         const R = 6371000;
