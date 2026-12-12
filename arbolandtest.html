@@ -219,14 +219,11 @@
       border: 3px solid #ffffff;
       box-shadow: 0 3px 8px rgba(15, 23, 42, 0.5);
       overflow: hidden;
-      background: #e2e8f0;
+      background-color: #e2e8f0;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
       flex-shrink: 0;
-    }
-    .pin-photo img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
     }
 
     .top-actions {
@@ -3818,7 +3815,7 @@
 
       const markerCluster = L.markerClusterGroup({
         maxClusterRadius: 55,
-        disableClusteringAtZoom: 16,
+        disableClusteringAtZoom: 18,
         showCoverageOnHover: false,
         removeOutsideVisibleBounds: true,
         animate: false,
@@ -3982,12 +3979,8 @@
         return icon;
       }
 
-      const PHOTO_ZOOM = 16;
-      const PHOTO_SIZES = { 16: 50, 17: 55, 18: 60, 19: 63, 20: 67, 21: 70 };
-      function photoSizeForZoom(z) {
-        const zi = Math.max(16, Math.min(21, Math.round(z)));
-        return PHOTO_SIZES[zi];
-      }
+      const PHOTO_ZOOM = 18;
+      const PHOTO_SIZE = 60;
       function createPointPhotoIcon(colorId, ringKind, photoUrl, size) {
         const cat = getCategory(colorId);
         const classes = ["custom-pin"];
@@ -3996,7 +3989,7 @@
         const safeUrl = String(photoUrl).replace(/"/g, "&quot;");
         return L.divIcon({
           className: "",
-          html: `<div class="pin-photo-wrap"><div class="pin-photo" style="width:${size}px;height:${size}px;border-color:${cat.color}"><img src="${safeUrl}" alt="" draggable="false"></div><div class="${classes.join(" ")}" style="background:${cat.color}"><div class="custom-pin-inner">${treeIconSvg("#ffffff")}</div></div></div>`,
+          html: `<div class="pin-photo-wrap"><div class="pin-photo" style="width:${size}px;height:${size}px;border-color:${cat.color};background-image:url(&quot;${safeUrl}&quot;)"></div><div class="${classes.join(" ")}" style="background:${cat.color}"><div class="custom-pin-inner">${treeIconSvg("#ffffff")}</div></div></div>`,
           iconSize: [size, size + 37],
           iconAnchor: [size / 2, size + 37]
         });
@@ -4158,7 +4151,7 @@
       function syncPointPhotos() {
         const show = map.getZoom() >= PHOTO_ZOOM;
         const bounds = show ? map.getBounds().pad(0.2) : null;
-        const size = photoSizeForZoom(map.getZoom());
+        const size = PHOTO_SIZE;
         leafletMarkers.forEach((m) => {
           const pt = m._pt;
           if (!pt) return;
