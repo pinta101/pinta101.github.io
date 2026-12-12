@@ -4770,6 +4770,7 @@ ${url}`;
       const FIELD_VOICE_IDS = ["pointDescInput", "f_direccionEjemplar", "f_inspector", "f_especie", "f_historialEntorno", "f_agentesBioticosSignosySintomas", "f_agentesAbioticosSignosySintomas", "f_suelo", "f_cuelloRadicular", "f_tronco", "f_cruz", "f_copa", "f_cambiosDinamicaViento", "f_dianasFijas", "f_dianasMovibles", "f_equipoOtro", "f_riesgoDanoAlarp", "f_actuacionPrescrita", "f_observacionesEspecificaciones"];
       let fieldRecognition = null;
       let fieldRecordingId = null;
+      let endingFieldRec = null;
 
       function todayISO() {
         const d = new Date();
@@ -4789,10 +4790,13 @@ ${url}`;
         fieldRecognition = null;
         fieldRecordingId = null;
         if (rec) {
-          rec.onend = null;
-          rec.onerror = null;
+          // Se recuerda hasta que el navegador confirme que terminó, por si se pulsa otro campo enseguida
+          endingFieldRec = rec;
+          const done = () => { if (endingFieldRec === rec) endingFieldRec = null; };
+          rec.onend = done;
+          rec.onerror = done;
           rec.onresult = null;
-          try { rec.stop(); } catch {}
+          try { rec.stop(); } catch { done(); }
         }
         resetFieldVoiceButtons();
       }
@@ -4805,6 +4809,32 @@ ${url}`;
         el.dispatchEvent(new Event("input", { bubbles: true }));
         el.dispatchEvent(new Event("change", { bubbles: true }));
         el.scrollTop = el.scrollHeight;
+      }
+
+      // Cambiar de campo mientras se escucha: se aborta el reconocimiento anterior y el nuevo
+      // arranca cuando el navegador confirma que terminó (si no, el nuevo se queda colgado).
+      function switchFieldVoice(id, btn) {
+        const old = fieldRecognition || endingFieldRec;
+        if (!old) {
+          startFieldVoice(id, btn);
+          return;
+        }
+        fieldRecognition = null;
+        endingFieldRec = null;
+        fieldRecordingId = null;
+        resetFieldVoiceButtons();
+        let started = false;
+        const go = () => {
+          if (started) return;
+          started = true;
+          clearTimeout(timer);
+          startFieldVoice(id, btn);
+        };
+        const timer = setTimeout(go, 700);
+        old.onresult = null;
+        old.onend = go;
+        old.onerror = go;
+        try { old.abort(); } catch { go(); }
       }
 
       function startFieldVoice(id, btn) {
@@ -4820,13 +4850,17 @@ ${url}`;
           btn.innerHTML = `${uiIcon("stop", 14)}<span>Escuchando…</span>`;
         };
         rec.onresult = (event) => {
+          if (fieldRecognition !== rec) return;
           appendDictation(el, event.results[0][0].transcript);
         };
-        rec.onerror = () => {
-          showToast("No se pudo capturar el dictado", "alert");
+        rec.onerror = (ev) => {
+          if (fieldRecognition !== rec) return;
+          if (!ev || ev.error !== "aborted") showToast("No se pudo capturar el dictado", "alert");
           stopFieldVoice();
         };
-        rec.onend = () => stopFieldVoice();
+        rec.onend = () => {
+          if (fieldRecognition === rec) stopFieldVoice();
+        };
         fieldRecognition = rec;
         try {
           rec.start();
@@ -4852,8 +4886,11 @@ ${url}`;
         if (voiceBtnField) {
           const id = voiceBtnField.dataset.voiceTarget;
           const wasActive = fieldRecordingId === id;
-          stopFieldVoice();
-          if (!wasActive && SpeechRecognition) startFieldVoice(id, voiceBtnField);
+          if (wasActive) {
+            stopFieldVoice();
+          } else if (SpeechRecognition) {
+            switchFieldVoice(id, voiceBtnField);
+          }
         }
       });
 
