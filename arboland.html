@@ -1388,6 +1388,13 @@
       border-color: #93c5fd;
       color: var(--accent-dark);
     }
+    #f_nivelRiesgoTraq:disabled {
+      background: #f1f5f9;
+      color: var(--text-main);
+      cursor: default;
+      opacity: 1;
+      font-weight: 700;
+    }
     #f_municipioEjemplar[readonly],
     #f_municipioEjemplar:disabled {
       background: #f1f5f9;
@@ -1992,13 +1999,14 @@
 
               <div class="field-group">
                 <label class="field-label" for="f_nivelRiesgoTraq">Nivel de riesgo TRAQ</label>
-                <select id="f_nivelRiesgoTraq" class="select-control select-compact">
-                  <option value="">— Seleccionar —</option>
+                <select id="f_nivelRiesgoTraq" class="select-control select-compact" disabled>
+                  <option value="">— Se calcula automáticamente —</option>
                   <option value="Bajo">Bajo</option>
                   <option value="Moderado">Moderado</option>
                   <option value="Alto">Alto</option>
                   <option value="Extremo">Extremo</option>
                 </select>
+                <span class="field-guide">Calculado a partir de probabilidad de fallo, probabilidad de impacto y consecuencias</span>
               </div>
             </div>
           </div>
@@ -2979,6 +2987,54 @@
         );
       }
 
+      // ===== Cálculo del nivel de riesgo TRAQ =====
+      const TRAQ_LIKELIHOOD_OF_FAILURE = ["Improbable", "Posible", "Probable", "Inminente"];
+      const TRAQ_LIKELIHOOD_OF_IMPACT = ["Muy baja", "Baja", "Media", "Alta"];
+      const TRAQ_CONSEQUENCES = ["Insignificante", "Menor", "Significativa", "Severa"];
+
+      // Filas: Probabilidad de fallo (Improbable -> Inminente)
+      // Columnas: Probabilidad de impacto (Muy baja -> Alta)
+      // Valores: 0 = Muy improbable, 1 = Algo probable, 2 = Probable, 3 = Muy probable
+      const TRAQ_MATRIX_FAILURE_AND_IMPACT = [
+        [0, 0, 0, 0],
+        [0, 0, 0, 1],
+        [0, 0, 1, 2],
+        [0, 1, 2, 3]
+      ];
+
+      // Filas: resultado de la matriz anterior (0..3)
+      // Columnas: Consecuencias del fallo (Insignificante -> Severa)
+      const TRAQ_MATRIX_RISK_RATING = [
+        ["Bajo", "Bajo",     "Bajo",     "Bajo"],
+        ["Bajo", "Bajo",     "Moderado", "Moderado"],
+        ["Bajo", "Moderado", "Alto",     "Alto"],
+        ["Bajo", "Moderado", "Alto",     "Extremo"]
+      ];
+
+      // Devuelve "Bajo" | "Moderado" | "Alto" | "Extremo", o "" si falta algún parámetro o no es válido.
+      function calculateTraqRisk(failureProb, impactProb, consequences) {
+        const fIdx = TRAQ_LIKELIHOOD_OF_FAILURE.indexOf(failureProb);
+        const iIdx = TRAQ_LIKELIHOOD_OF_IMPACT.indexOf(impactProb);
+        const cIdx = TRAQ_CONSEQUENCES.indexOf(consequences);
+        if (fIdx === -1 || iIdx === -1 || cIdx === -1) return "";
+        const combinedLikelihoodIdx = TRAQ_MATRIX_FAILURE_AND_IMPACT[fIdx][iIdx];
+        return TRAQ_MATRIX_RISK_RATING[combinedLikelihoodIdx][cIdx];
+      }
+
+      // Recalcula el campo "Nivel de riesgo TRAQ" a partir de los tres selectores.
+      // Si falta alguno de los tres parámetros, el campo queda en blanco.
+      function updateTraqRisk() {
+        document.getElementById("f_nivelRiesgoTraq").value = calculateTraqRisk(
+          document.getElementById("f_probabilidadFallo").value,
+          document.getElementById("f_probabilidadImpacto").value,
+          document.getElementById("f_consecuenciasFallo").value
+        );
+      }
+
+      ["f_probabilidadFallo", "f_probabilidadImpacto", "f_consecuenciasFallo"].forEach((id) => {
+        document.getElementById(id).addEventListener("change", () => updateTraqRisk());
+      });
+
       function fillFichaInputs(ficha, fallbackLat = null, fallbackLng = null) {
         const f = migrateFichaToV3(ficha, ficha?.puntoId || "", fallbackLat, fallbackLng);
         const idUb = f.identificacionUbicacion;
@@ -3049,6 +3105,7 @@
         document.getElementById("f_probabilidadImpacto").value = traq.probabilidadImpacto || "";
         document.getElementById("f_consecuenciasFallo").value = traq.consecuenciasFallo || "";
         document.getElementById("f_nivelRiesgoTraq").value = traq.nivelRiesgoTraq || "";
+        updateTraqRisk();
 
         document.getElementById("f_factorDiana").value = alarp.factorDiana || "";
         document.getElementById("f_factorTamano").value = alarp.factorTamano || "";
