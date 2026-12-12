@@ -279,7 +279,7 @@
     .wake-fab {
       position: fixed;
       left: calc(14px + var(--safe-left));
-      top: calc((100% + 38px + var(--safe-top) - var(--safe-bottom)) / 2 + 6px);
+      bottom: calc(130px + var(--safe-bottom));
       z-index: 500;
       opacity: 0.45; /* atenuado = desactivado */
     }
@@ -293,11 +293,60 @@
     .tree-fab {
       position: fixed;
       left: calc(14px + var(--safe-left));
-      top: calc((100% + 38px + var(--safe-top) - var(--safe-bottom)) / 2 - 54px);
+      bottom: calc(240px + var(--safe-bottom));
       z-index: 500;
       opacity: 0.7;
     }
     .tree-fab.active { opacity: 1; }
+
+    /* Exportar vista / municipio / todo: justo encima del indicador de la BD */
+    .export-fab {
+      position: fixed;
+      left: calc(14px + var(--safe-left));
+      bottom: calc(120px + var(--safe-bottom));
+      z-index: 500;
+    }
+    .export-menu {
+      position: fixed;
+      z-index: 520;
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 170px;
+      padding: 6px;
+      border-radius: 14px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    .export-menu.open { display: flex; }
+    .export-menu-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 4px 8px 2px;
+    }
+    .export-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border: 0;
+      background: transparent;
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .export-option:active { background: var(--bg-muted); }
+    .export-option small {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
     .tree-fab.busy { animation: treePulse 0.9s ease-in-out infinite; }
     @keyframes treePulse { 50% { transform: scale(0.88); opacity: 0.5; } }
 
@@ -1467,6 +1516,16 @@
   <button id="treeDetectBtn" class="fab-secondary tree-fab" type="button" title="Detectar posibles árboles (guía visual)" aria-label="Detectar posibles árboles" aria-pressed="false">
     <span data-icon="treeScan" data-size="22"></span>
   </button>
+
+  <button id="exportFabBtn" class="fab-secondary export-fab" type="button" title="Exportar puntos a JSON" aria-label="Exportar puntos a JSON" aria-haspopup="true" aria-expanded="false">
+    <span data-icon="packageOut" data-size="21"></span>
+  </button>
+  <div id="exportMenu" class="export-menu" role="menu">
+    <div class="export-menu-title">Exportar a JSON</div>
+    <button class="export-option" type="button" role="menuitem" data-export="vista"><span>Vista</span><small></small></button>
+    <button class="export-option" type="button" role="menuitem" data-export="municipio"><span>Municipio</span><small></small></button>
+    <button class="export-option" type="button" role="menuitem" data-export="todo"><span>Todo</span><small></small></button>
+  </div>
 
   <div class="fab-stack-right">
     <button id="layerBtn" class="fab-secondary" type="button" title="Cambiar capa de satélite" aria-label="Cambiar capa de mapa">
@@ -4299,6 +4358,7 @@
         document.getElementById("confirmClearBox").style.display = "none";
         stopVoiceRecognition();
         if (typeof stopFieldVoice === "function") stopFieldVoice();
+        if (typeof closeExportMenu === "function") closeExportMenu();
       }
 
       function openSheet(sheetId) {
@@ -5398,6 +5458,98 @@ ${url}`;
         }
       });
 
+      /* ---------- Exportar JSON: Vista / Municipio / Todo ---------- */
+      const exportFabBtn = document.getElementById("exportFabBtn");
+      const exportMenu = document.getElementById("exportMenu");
+
+      function getViewExportPoints() {
+        const bounds = map.getBounds();
+        return points.filter(
+          (pt) =>
+            pt &&
+            typeof pt.lat === "number" &&
+            typeof pt.lng === "number" &&
+            bounds.contains([pt.lat, pt.lng]) &&
+            pointVisibleForSelectedMunicipio(pt)
+        );
+      }
+
+      function hasMunicipioSelected() {
+        return !!selectedMunicipio && !isMunicipioTodos();
+      }
+
+      function closeExportMenu() {
+        exportMenu.classList.remove("open");
+        exportFabBtn.setAttribute("aria-expanded", "false");
+      }
+
+      function openExportMenu() {
+        const showMun = hasMunicipioSelected();
+        const munBtn = exportMenu.querySelector('[data-export="municipio"]');
+        munBtn.style.display = showMun ? "" : "none";
+        exportMenu.querySelector('[data-export="vista"] small').textContent = getViewExportPoints().length;
+        if (showMun) munBtn.querySelector("small").textContent = getExportPointsForMunicipio().length;
+        exportMenu.querySelector('[data-export="todo"] small').textContent = points.length;
+        exportMenu.classList.add("open");
+        const r = exportFabBtn.getBoundingClientRect();
+        const mh = exportMenu.getBoundingClientRect().height;
+        exportMenu.style.left = `${r.right + 10}px`;
+        exportMenu.style.top = `${Math.max(8, r.bottom - mh)}px`;
+        exportFabBtn.setAttribute("aria-expanded", "true");
+      }
+
+      function runExport(kind) {
+        let pts;
+        let tag;
+        let full = false;
+        if (kind === "vista") {
+          pts = getViewExportPoints();
+          tag = "VISTA";
+        } else if (kind === "municipio") {
+          pts = getExportPointsForMunicipio();
+          tag = String(municipioFileTag()).replace(/[\\/:*?"<>|]+/g, "_").trim() || "MUNICIPIO";
+        } else {
+          pts = points.slice();
+          tag = "TODOS";
+          full = true;
+        }
+        if (!pts.length && !(full && fichasCache.size)) {
+          showToast(kind === "vista" ? "No hay puntos en la vista actual" : "No hay datos para exportar");
+          return;
+        }
+        try {
+          const obj = full ? buildFullPackageJsonObject() : buildFullPackageJsonObject(pts);
+          downloadFile(
+            `${dateTimeStamp()}-${tag}_puntos_arboland.json`,
+            JSON.stringify(obj),
+            "application/json;charset=utf-8"
+          );
+          showToast("JSON exportado", "packageOut");
+        } catch (err) {
+          console.error("Error exportando JSON:", err);
+          showToast("No se pudo exportar el JSON", "alert");
+        }
+      }
+
+      exportFabBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (exportMenu.classList.contains("open")) closeExportMenu();
+        else openExportMenu();
+      });
+      exportMenu.addEventListener("click", (e) => {
+        const opt = e.target.closest("[data-export]");
+        if (!opt) return;
+        closeExportMenu();
+        runExport(opt.dataset.export);
+      });
+      document.addEventListener("click", (e) => {
+        if (!exportMenu.contains(e.target) && e.target !== exportFabBtn) closeExportMenu();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeExportMenu();
+      });
+      map.on("movestart", closeExportMenu);
+
       // Una importación a la vez: también se bloquea el borrado durante la copia previa.
       let importInProgress = false;
 
@@ -6064,29 +6216,27 @@ ${url}`;
         wakeLockBtn.setAttribute("aria-label", txt);
       }
 
-      // Columna izquierda: detección de árboles encima de pantalla siempre encendida,
-      // centrados en el hueco entre la parte superior (arriba) e indicador de espacio de la BD (abajo).
+      // Columna izquierda (de arriba abajo): detección de árboles, pantalla siempre encendida, exportar;
+      // pegada justo encima del indicador de espacio de la BD.
       const LEFT_FAB_GAP = 10;
       function positionLeftFabs() {
         const below = document.getElementById("idbSizeBadge");
         if (!below) return;
         const b = below.getBoundingClientRect();
         if (!b.height) return;
-        const topEdge = document.getElementById("map").getBoundingClientRect().top + 76;
-        const mid = (topEdge + b.top) / 2;
-        const treeBtnEl = document.getElementById("treeDetectBtn");
-        const wakeVisible = wakeLockBtn && wakeLockBtn.style.display !== "none";
-        const treeH = (treeBtnEl && treeBtnEl.getBoundingClientRect().height) || 48;
-        const wakeH = (wakeLockBtn && wakeLockBtn.getBoundingClientRect().height) || 48;
-        if (wakeVisible && treeBtnEl) {
-          const total = treeH + LEFT_FAB_GAP + wakeH;
-          const top0 = mid - total / 2;
-          treeBtnEl.style.top = `${top0}px`;
-          wakeLockBtn.style.top = `${top0 + treeH + LEFT_FAB_GAP}px`;
-        } else if (wakeVisible) {
-          wakeLockBtn.style.top = `${mid - wakeH / 2}px`;
-        } else if (treeBtnEl) {
-          treeBtnEl.style.top = `${mid - treeH / 2}px`;
+        // De abajo hacia arriba: exportar (justo encima de la BD), pantalla encendida, detección de árboles.
+        let bottomEdge = b.top - LEFT_FAB_GAP;
+        const stack = [
+          document.getElementById("exportFabBtn"),
+          wakeLockBtn && wakeLockBtn.style.display !== "none" ? wakeLockBtn : null,
+          document.getElementById("treeDetectBtn")
+        ];
+        for (const el of stack) {
+          if (!el) continue;
+          const h = el.getBoundingClientRect().height || 48;
+          el.style.bottom = "auto";
+          el.style.top = `${bottomEdge - h}px`;
+          bottomEdge -= h + LEFT_FAB_GAP;
         }
       }
       function positionWakeFab() { positionLeftFabs(); }
