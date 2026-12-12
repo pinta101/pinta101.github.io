@@ -4781,8 +4781,19 @@ ${url}`;
         });
       }
 
+      function capitalizeDictation(text) {
+        const t = String(text || "").trim();
+        if (!t) return "";
+        // Primera letra en mayúscula (resto tal cual lo devuelve el reconocedor)
+        try {
+          return t.charAt(0).toLocaleUpperCase("es-ES") + t.slice(1);
+        } catch {
+          return t.charAt(0).toUpperCase() + t.slice(1);
+        }
+      }
+
       function appendDictation(el, transcript) {
-        const text = (transcript || "").trim();
+        const text = capitalizeDictation(transcript);
         if (!text) return;
         const current = el.value.trim();
         el.value = current ? `${current} - ${todayISO()} ${text}` : text;
@@ -4791,14 +4802,22 @@ ${url}`;
         el.scrollTop = el.scrollHeight;
       }
 
-      /* Dictado con UNA sola instancia de SpeechRecognition reutilizada.
-         En iOS (Safari y Chrome, que usan WebKit) crear una instancia nueva por cada pulsación hace que
-         a partir del segundo campo se quede "escuchando" sin captar nada; reutilizar la misma funciona. */
+      /* Dictado por voz.
+         En iOS (Safari y Chrome/WebKit) SpeechRecognition es frágil:
+         - start() debe ejecutarse DENTRO del gesto del usuario (tap).
+         - Arrancar el siguiente dictado desde onend (sin gesto) deja el micrófono
+           "escuchando" sin captar nada a partir del segundo campo.
+         - Por eso se aborta/reinicia de forma síncrona en el mismo click y se
+           crea una instancia limpia en cada inicio. */
+      const isIOSWebKit = (() => {
+        const ua = navigator.userAgent || "";
+        const iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        return iOS;
+      })();
       let sharedRec = null;
       let recState = "idle"; // idle | listening | stopping
       let recTarget = null;  // id del campo en el que se dicta
       let recBtn = null;
-      let recPending = null; // { id, btn } campo al que cambiar cuando termine el dictado actual
       let recSession = 0;
       let recTimer = null;
 
@@ -4809,67 +4828,127 @@ ${url}`;
         btn.innerHTML = `${uiIcon("stop", 14)}<span>Escuchando…</span>`;
       }
 
-      function finishFieldVoice() {
+      function hardResetRec() {
         clearTimeout(recTimer);
+        recTimer = null;
+        if (sharedRec) {
+          try { sharedRec.onresult = null; } catch {}
+          try { sharedRec.onerror = null; } catch {}
+          try { sharedRec.onend = null; } catch {}
+          try { sharedRec.abort(); } catch {}
+          try { sharedRec.stop(); } catch {}
+          sharedRec = null;
+        }
         recState = "idle";
         recTarget = null;
         recBtn = null;
         resetFieldVoiceButtons();
-        if (recPending) {
-          const p = recPending;
-          recPending = null;
-          beginFieldVoice(p.id, p.btn);
+      }
+
+      function finishFieldVoice() {
+        clearTimeout(recTimer);
+        recTimer = null;
+        recState = "idle";
+        recTarget = null;
+        recBtn = null;
+        resetFieldVoiceButtons();
+        // En iOS no se reutiliza el objeto: se destruye para el siguiente start()
+        if (isIOSWebKit && sharedRec) {
+          try { sharedRec.onresult = null; } catch {}
+          try { sharedRec.onerror = null; } catch {}
+          try { sharedRec.onend = null; } catch {}
+          sharedRec = null;
         }
       }
 
-      function getSharedRec() {
-        if (sharedRec) return sharedRec;
+      function createRecognition() {
         const rec = new SpeechRecognition();
         rec.lang = "es-ES";
         rec.interimResults = false;
         rec.maxAlternatives = 1;
+        // continuous=false: una frase por pulsación (más fiable en iOS)
         rec.continuous = false;
         rec.onresult = (event) => {
           const el = recTarget && document.getElementById(recTarget);
           if (!el) return;
           let text = "";
           for (let i = event.resultIndex; i < event.results.length; i++) {
-            text += `${event.results[i][0].transcript} `;
+            if (event.results[i].isFinal || !isIOSWebKit) {
+              text += `${event.results[i][0].transcript} `;
+            }
           }
           appendDictation(el, text);
         };
         rec.onerror = (ev) => {
-          if (!ev || ev.error !== "aborted") showToast("No se pudo capturar el dictado", "alert");
-          // Algunos navegadores (iOS) no siempre envían "end" tras un error
+          const err = ev && ev.error;
+          // "aborted" / "no-speech" son esperables al cambiar de campo o al callar
+          if (err && err !== "aborted" && err !== "no-speech") {
+            showToast("No se pudo capturar el dictado", "alert");
+          }
           const sid = recSession;
           setTimeout(() => {
             if (sid === recSession && recState !== "idle") finishFieldVoice();
-          }, 600);
+          }, 250);
         };
-        rec.onend = () => finishFieldVoice();
-        sharedRec = rec;
+        rec.onend = () => {
+          // Solo cierra si sigue siendo la sesión actual
+          finishFieldVoice();
+        };
         return rec;
       }
 
-      // Debe ejecutarse dentro del gesto de pulsación (iOS exige un gesto del usuario para iniciar el micrófono)
+      function getSharedRec() {
+        if (sharedRec) return sharedRec;
+        sharedRec = createRecognition();
+        return sharedRec;
+      }
+
+      // Debe ejecutarse dentro del gesto de pulsación (iOS exige gesto de usuario para el micrófono)
       function beginFieldVoice(id, btn) {
         if (!document.getElementById(id)) return;
+        // Limpia cualquier sesión previa ANTES de start() (sigue dentro del gesto)
+        if (sharedRec || recState !== "idle") {
+          hardResetRec();
+        }
         recSession++;
         recState = "listening";
         recTarget = id;
         recBtn = btn;
         setRecordingButton(btn);
         try {
-          getSharedRec().start();
+          const rec = getSharedRec();
+          rec.start();
+          // Seguridad: si iOS no dispara onend/onerror, no dejar el botón colgado
+          clearTimeout(recTimer);
+          recTimer = setTimeout(() => {
+            if (recState === "listening") {
+              try { if (sharedRec) sharedRec.stop(); } catch {}
+              setTimeout(() => {
+                if (recState !== "idle") finishFieldVoice();
+              }, 800);
+            }
+          }, 15000);
         } catch (err) {
           console.warn("No se pudo iniciar el dictado:", err);
-          showToast("No se pudo iniciar el dictado", "alert");
-          finishFieldVoice();
+          // Reintento único: recrear instancia (estado residual en WebKit)
+          try {
+            hardResetRec();
+            recSession++;
+            recState = "listening";
+            recTarget = id;
+            recBtn = btn;
+            setRecordingButton(btn);
+            const rec2 = getSharedRec();
+            rec2.start();
+          } catch (err2) {
+            console.warn("Reintento de dictado fallido:", err2);
+            showToast("No se pudo iniciar el dictado", "alert");
+            finishFieldVoice();
+          }
         }
       }
 
       function stopFieldVoice() {
-        recPending = null;
         if (recState === "idle") {
           resetFieldVoiceButtons();
           return;
@@ -4877,34 +4956,26 @@ ${url}`;
         recState = "stopping";
         resetFieldVoiceButtons();
         const sid = recSession;
-        try { sharedRec.stop(); } catch {}
+        try { if (sharedRec) sharedRec.stop(); } catch {}
         // Si el navegador no confirma el final, se fuerza
         clearTimeout(recTimer);
         recTimer = setTimeout(() => {
-          if (sid === recSession && recState !== "idle") finishFieldVoice();
-        }, 1200);
+          if (sid === recSession && recState !== "idle") {
+            try { if (sharedRec) sharedRec.abort(); } catch {}
+            finishFieldVoice();
+          }
+        }, 800);
       }
 
       function requestFieldVoice(id, btn) {
-        if (recState === "idle") {
-          beginFieldVoice(id, btn);
-        } else if (recTarget === id && recState === "listening") {
+        // Misma pulsación: si ya escucha ese campo, detener
+        if (recTarget === id && recState === "listening") {
           stopFieldVoice();
-        } else {
-          // Cambio de campo: se para el dictado actual y el nuevo arranca al terminar
-          recPending = { id, btn };
-          recState = "stopping";
-          resetFieldVoiceButtons();
-          const sid = recSession;
-          try { sharedRec.stop(); } catch {}
-          clearTimeout(recTimer);
-          recTimer = setTimeout(() => {
-            if (sid === recSession && recState !== "idle") {
-              try { sharedRec.abort(); } catch {}
-              finishFieldVoice();
-            }
-          }, 1200);
+          return;
         }
+        // Cualquier otro caso (idle u otro campo): arrancar YA en este gesto de usuario.
+        // No se programa un arranque diferido tras onend (eso falla en iOS).
+        beginFieldVoice(id, btn);
       }
 
       document.addEventListener("click", (e) => {
