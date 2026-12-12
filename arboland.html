@@ -645,26 +645,6 @@
       resize: vertical;
     }
 
-    .voice-btn {
-      border: 1px solid var(--border);
-      background: var(--bg-muted);
-      color: var(--text-main);
-      border-radius: 999px;
-      padding: 5px 11px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .voice-btn.recording {
-      background: #fef2f2;
-      border-color: var(--danger);
-      color: var(--danger);
-    }
-
     .field-label > label { cursor: pointer; }
     .field-tools {
       display: inline-flex;
@@ -692,8 +672,6 @@
       border-color: var(--danger);
       color: var(--danger);
     }
-
-    .field-voice-btn { padding: 4px 10px; }
 
     .color-row {
       display: flex;
@@ -1603,11 +1581,7 @@
             <button class="field-clear-btn" type="button" data-clear-target="pointDescInput" title="Borrar contenido" aria-label="Borrar contenido">
               <span data-icon="close" data-size="13"></span>
             </button>
-            <button class="voice-btn field-voice-btn" type="button" data-voice-target="pointDescInput">
-              <span data-icon="mic" data-size="14"></span>
-              <span>Dictar</span>
-            </button>
-          </span>
+            </span>
         </div>
         <textarea id="pointDescInput" class="textarea-control" placeholder="Escribe o dicta observaciones rápidas..."></textarea>
       </div>
@@ -1634,7 +1608,7 @@
             <div class="ficha-sec-title">1. Datos de identificación y ubicación</div>
             <div class="ficha-grid-2">
               <div class="field-group">
-                <div class="field-label"><label for="f_direccionEjemplar">Dirección del ejemplar</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_direccionEjemplar" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_direccionEjemplar"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <div class="field-label"><label for="f_direccionEjemplar">Dirección del ejemplar</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_direccionEjemplar" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button></span></div>
                 <input id="f_direccionEjemplar" class="input-control input-compact" type="text" placeholder="Calle, plaza, parque o paraje" />
               </div>
 
@@ -1646,7 +1620,7 @@
               </div>
 
               <div class="field-group ficha-span-2">
-                <div class="field-label"><label for="f_inspector">Inspector</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_inspector" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_inspector"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <div class="field-label"><label for="f_inspector">Inspector</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_inspector" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button></span></div>
                 <textarea id="f_inspector" class="textarea-control textarea-compact" rows="2" placeholder="Nombre del inspector"></textarea>
               </div>
 
@@ -1666,7 +1640,7 @@
               </div>
 
               <div class="field-group">
-                <div class="field-label"><label for="f_especie">Especie</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_especie" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_especie"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <div class="field-label"><label for="f_especie">Especie</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_especie" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button></span></div>
                 <input id="f_especie" class="input-control input-compact" type="text" placeholder="Nombre científico / común" />
                 <span class="field-guide">Nombre científico / común</span>
               </div>
@@ -1769,7 +1743,7 @@
               </div>
 
               <div class="field-group ficha-span-2">
-                <div class="field-label"><label for="f_historialEntorno">Historial del entorno</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_historialEntorno" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_historialEntorno"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <div class="field-label"><label for="f_historialEntorno">Historial del entorno</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_historialEntorno" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button></span></div>
                 <textarea id="f_historialEntorno" class="textarea-control textarea-compact" placeholder="Obras, zanjas, podas previas"></textarea>
                 <span class="field-guide">Obras, zanjas, podas previas</span>
               </div>
@@ -1812,13 +1786,13 @@
             <div class="ficha-sec-title">3. Agentes bióticos y abióticos</div>
             <div class="ficha-grid-2">
               <div class="field-group ficha-span-2">
-                <div class="field-label"><label for="f_agentesBioticosSignosySintomas">Agentes bióticos: signos y síntomas</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_agentesBioticosSignosySintomas" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_agentesBioticosSignosySintomas"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <div class="field-label"><label for="f_agentesBioticosSignosySintomas">Agentes bióticos: signos y síntomas</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_agentesBioticosSignosySintomas" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button></span></div>
                 <textarea id="f_agentesBioticosSignosySintomas" class="textarea-control textarea-compact" placeholder="Plagas, enfermedades, hongos xilófagos"></textarea>
                 <span class="field-guide">Plagas, enfermedades, hongos xilófagos</span>
               </div>
 
               <div class="field-group ficha-span-2">
-                <div class="field-label"><label for="f_agentesAbioticosSignosySintomas">Agentes abióticos: signos y síntomas</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_agentesAbioticosSignosySintomas" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_agentesAbioticosSignosySintomas"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <div class="field-label"><label for="f_agentesAbioticosSignosySintomas">Agentes abióticos: signos y síntomas</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_agentesAbioticosSignosySintomas" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button></span></div>
                 <textarea id="f_agentesAbioticosSignosySintomas" class="textarea-control textarea-compact" placeholder="Estrés hídrico, compactación, heridas mecánicas, rayos"></textarea>
                 <span class="field-guide">Estrés hídrico, compactación, heridas mecánicas, rayos</span>
               </div>
@@ -1830,31 +1804,31 @@
             <div class="ficha-sec-title">4. Biomecánica y estática</div>
             <div class="ficha-grid-2">
               <div class="field-group ficha-span-2">
-                <div class="field-label"><label for="f_suelo">Suelo</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_suelo" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_suelo"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <div class="field-label"><label for="f_suelo">Suelo</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_suelo" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button></span></div>
                 <textarea id="f_suelo" class="textarea-control textarea-compact" placeholder="Grietas, levantamiento"></textarea>
                 <span class="field-guide">Grietas, levantamiento</span>
               </div>
 
               <div class="field-group ficha-span-2">
-                <div class="field-label"><label for="f_cuelloRadicular">Cuello radicular</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_cuelloRadicular" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_cuelloRadicular"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <div class="field-label"><label for="f_cuelloRadicular">Cuello radicular</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_cuelloRadicular" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button></span></div>
                 <textarea id="f_cuelloRadicular" class="textarea-control textarea-compact" placeholder="Pudriciones, estrangulamiento"></textarea>
                 <span class="field-guide">Pudriciones, estrangulamiento</span>
               </div>
 
               <div class="field-group ficha-span-2">
-                <div class="field-label"><label for="f_tronco">Tronco</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_tronco" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_tronco"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <div class="field-label"><label for="f_tronco">Tronco</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_tronco" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button></span></div>
                 <textarea id="f_tronco" class="textarea-control textarea-compact" placeholder="Cavidades, fisuras, descortezamiento"></textarea>
                 <span class="field-guide">Cavidades, fisuras, descortezamiento</span>
               </div>
 
               <div class="field-group ficha-span-2">
-                <div class="field-label"><label for="f_cruz">Cruz</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_cruz" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_cruz"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <div class="field-label"><label for="f_cruz">Cruz</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_cruz" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button></span></div>
                 <textarea id="f_cruz" class="textarea-control textarea-compact" placeholder="Horquillas en V, uniones débiles"></textarea>
                 <span class="field-guide">Horquillas en V, uniones débiles</span>
               </div>
 
               <div class="field-group ficha-span-2">
-                <div class="field-label"><label for="f_copa">Copa</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_copa" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_copa"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <div class="field-label"><label for="f_copa">Copa</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_copa" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button></span></div>
                 <textarea id="f_copa" class="textarea-control textarea-compact" placeholder="Ramas secas, brazo de palanca"></textarea>
                 <span class="field-guide">Ramas secas, brazo de palanca</span>
               </div>
@@ -1923,7 +1897,7 @@
               </div>
 
               <div class="field-group ficha-span-2">
-                <div class="field-label"><label for="f_cambiosDinamicaViento">Cambios en la dinámica del viento</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_cambiosDinamicaViento" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_cambiosDinamicaViento"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <div class="field-label"><label for="f_cambiosDinamicaViento">Cambios en la dinámica del viento</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_cambiosDinamicaViento" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button></span></div>
                 <textarea id="f_cambiosDinamicaViento" class="textarea-control textarea-compact" placeholder="Talas cercanas, nuevas edificaciones"></textarea>
                 <span class="field-guide">Talas cercanas, nuevas edificaciones</span>
               </div>
@@ -1935,13 +1909,13 @@
             <div class="ficha-sec-title">5. Evaluación de dianas (objetivos)</div>
             <div class="ficha-grid-2">
               <div class="field-group ficha-span-2">
-                <div class="field-label"><label for="f_dianasFijas">Dianas fijas</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_dianasFijas" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_dianasFijas"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <div class="field-label"><label for="f_dianasFijas">Dianas fijas</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_dianasFijas" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button></span></div>
                 <textarea id="f_dianasFijas" class="textarea-control textarea-compact" rows="2" placeholder="Edificios, mobiliario, vehículos estacionados"></textarea>
                 <span class="field-guide">Edificios, mobiliario, vehículos estacionados</span>
               </div>
 
               <div class="field-group ficha-span-2">
-                <div class="field-label"><label for="f_dianasMovibles">Dianas movibles</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_dianasMovibles" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_dianasMovibles"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <div class="field-label"><label for="f_dianasMovibles">Dianas movibles</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_dianasMovibles" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button></span></div>
                 <textarea id="f_dianasMovibles" class="textarea-control textarea-compact" rows="2" placeholder="Contenedores, terrazas, parques infantiles"></textarea>
                 <span class="field-guide">Contenedores, terrazas, parques infantiles</span>
               </div>
@@ -2003,7 +1977,7 @@
               </div>
 
               <div class="field-group ficha-span-2">
-                <div class="field-label"><label for="f_equipoOtro">Equipo: otro</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_equipoOtro" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_equipoOtro"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <div class="field-label"><label for="f_equipoOtro">Equipo: otro</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_equipoOtro" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button></span></div>
                 <textarea id="f_equipoOtro" class="textarea-control textarea-compact" rows="2" placeholder="Especificar otro equipo empleado"></textarea>
               </div>
             </div>
@@ -2101,7 +2075,7 @@
               </div>
 
               <div class="field-group">
-                <div class="field-label"><label for="f_riesgoDanoAlarp">Riesgo de daño (ALARP)</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_riesgoDanoAlarp" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_riesgoDanoAlarp"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <div class="field-label"><label for="f_riesgoDanoAlarp">Riesgo de daño (ALARP)</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_riesgoDanoAlarp" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button></span></div>
                 <textarea id="f_riesgoDanoAlarp" class="textarea-control textarea-compact" rows="2" placeholder="Valor / cálculo ALARP"></textarea>
               </div>
 
@@ -2133,7 +2107,7 @@
               </div>
 
               <div class="field-group ficha-span-2">
-                <div class="field-label"><label for="f_actuacionPrescrita">Actuación prescrita</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_actuacionPrescrita" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_actuacionPrescrita"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <div class="field-label"><label for="f_actuacionPrescrita">Actuación prescrita</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_actuacionPrescrita" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button></span></div>
                 <textarea id="f_actuacionPrescrita" class="textarea-control textarea-compact" placeholder="Ej.: poda de saneamiento, cableado, apeo, sin actuación"></textarea>
                 <span class="field-guide">Ej.: poda de saneamiento, cableado, apeo, sin actuación</span>
               </div>
@@ -2168,7 +2142,7 @@
               </div>
 
               <div class="field-group ficha-span-2">
-                <div class="field-label"><label for="f_observacionesEspecificaciones">Observaciones / especificaciones</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_observacionesEspecificaciones" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button><button class="voice-btn field-voice-btn" type="button" data-voice-target="f_observacionesEspecificaciones"><span data-icon="mic" data-size="14"></span><span>Dictar</span></button></span></div>
+                <div class="field-label"><label for="f_observacionesEspecificaciones">Observaciones / especificaciones</label><span class="field-tools"><button class="field-clear-btn" type="button" data-clear-target="f_observacionesEspecificaciones" title="Borrar contenido" aria-label="Borrar contenido"><span data-icon="close" data-size="13"></span></button></span></div>
                 <textarea id="f_observacionesEspecificaciones" class="textarea-control textarea-compact" placeholder="Observaciones o especificaciones adicionales"></textarea>
               </div>
             </div>
@@ -4356,7 +4330,6 @@
         document.querySelectorAll(".bottom-sheet").forEach((s) => s.classList.remove("open"));
         backdrop.classList.remove("open", "picking-mode");
         document.getElementById("confirmClearBox").style.display = "none";
-        if (typeof stopFieldVoice === "function") stopFieldVoice();
         if (typeof closeExportMenu === "function") closeExportMenu();
       }
 
@@ -4765,218 +4738,60 @@ ${url}`;
         }
       });
 
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      // ===== Dictado y borrado por campo de la ficha =====
-      const FIELD_VOICE_IDS = ["pointDescInput", "f_direccionEjemplar", "f_inspector", "f_especie", "f_historialEntorno", "f_agentesBioticosSignosySintomas", "f_agentesAbioticosSignosySintomas", "f_suelo", "f_cuelloRadicular", "f_tronco", "f_cruz", "f_copa", "f_cambiosDinamicaViento", "f_dianasFijas", "f_dianasMovibles", "f_equipoOtro", "f_riesgoDanoAlarp", "f_actuacionPrescrita", "f_observacionesEspecificaciones"];
-      function todayISO() {
-        const d = new Date();
-        const pad = (n) => String(n).padStart(2, "0");
-        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      // ===== Campos de texto de la ficha: borrar con ✕ y mayúsculas en lo que se escribe o dicta con el teclado =====
+      const TEXT_FIELD_IDS = ["pointDescInput", "f_direccionEjemplar", "f_inspector", "f_especie", "f_historialEntorno", "f_agentesBioticosSignosySintomas", "f_agentesAbioticosSignosySintomas", "f_suelo", "f_cuelloRadicular", "f_tronco", "f_cruz", "f_copa", "f_cambiosDinamicaViento", "f_dianasFijas", "f_dianasMovibles", "f_equipoOtro", "f_riesgoDanoAlarp", "f_actuacionPrescrita", "f_observacionesEspecificaciones"];
+      const TEXT_FIELD_SET = new Set(TEXT_FIELD_IDS);
+      const textFieldLast = new Map(); // id -> último valor procesado
+
+      function snapshotTextField(el) {
+        textFieldLast.set(el.id, el.value);
       }
 
-      function resetFieldVoiceButtons() {
-        document.querySelectorAll(".field-voice-btn").forEach((b) => {
-          b.classList.remove("recording");
-          b.innerHTML = `${uiIcon("mic", 14)}<span>Dictar</span>`;
-        });
-      }
-
-      function capitalizeDictation(text) {
-        const t = String(text || "").trim();
-        if (!t) return "";
-        // Primera letra en mayúscula (resto tal cual lo devuelve el reconocedor)
+      /* Lo que el usuario inserta (teclado o dictado del teclado) se escribe donde está el cursor. Si lo insertado
+         empieza al principio del campo, tras un punto (o ! ?) o tras un salto de línea, su primera letra pasa a
+         mayúscula; también las que sigan a ". " dentro del texto insertado. Se conserva la posición del cursor. */
+      function capitalizeInsertedText(el) {
+        const oldV = textFieldLast.has(el.id) ? textFieldLast.get(el.id) : "";
+        const newV = el.value;
+        textFieldLast.set(el.id, newV);
+        if (newV === oldV) return;
+        let pre = 0;
+        const minLen = Math.min(oldV.length, newV.length);
+        while (pre < minLen && oldV[pre] === newV[pre]) pre++;
+        let suf = 0;
+        while (suf < minLen - pre && oldV[oldV.length - 1 - suf] === newV[newV.length - 1 - suf]) suf++;
+        const end = newV.length - suf;
+        const seg = newV.slice(pre, end);
+        if (seg.length < 2) return; // una sola letra tecleada: ya la gestiona el teclado
+        const before = newV.slice(0, pre);
+        let out = seg;
+        if (/^\s*$/.test(before) || /[.!?]\s*$/.test(before) || /\n\s*$/.test(before)) {
+          out = out.replace(/^(\s*)(\p{L})/u, (_m, sp, ch) => sp + ch.toUpperCase());
+        }
+        out = out.replace(/([.!?]\s+)(\p{L})/gu, (_m, sp, ch) => sp + ch.toUpperCase());
+        if (out === seg || out.length !== seg.length) return;
+        const selStart = el.selectionStart;
+        const selEnd = el.selectionEnd;
         try {
-          return t.charAt(0).toLocaleUpperCase("es-ES") + t.slice(1);
+          el.setRangeText(out, pre, end, "preserve");
+          el.setSelectionRange(selStart, selEnd);
         } catch {
-          return t.charAt(0).toUpperCase() + t.slice(1);
+          el.value = newV.slice(0, pre) + out + newV.slice(end);
         }
+        textFieldLast.set(el.id, el.value);
       }
 
-      function appendDictation(el, transcript) {
-        const text = capitalizeDictation(transcript);
-        if (!text) return;
-        const current = el.value.trim();
-        el.value = current ? `${current} - ${todayISO()} ${text}` : text;
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-        el.dispatchEvent(new Event("change", { bubbles: true }));
-        el.scrollTop = el.scrollHeight;
-      }
-
-      /* Dictado por voz.
-         En iOS (Safari y Chrome/WebKit) SpeechRecognition es frágil:
-         - start() debe ejecutarse DENTRO del gesto del usuario (tap).
-         - Arrancar el siguiente dictado desde onend (sin gesto) deja el micrófono
-           "escuchando" sin captar nada a partir del segundo campo.
-         - Por eso se aborta/reinicia de forma síncrona en el mismo click y se
-           crea una instancia limpia en cada inicio. */
-      const isIOSWebKit = (() => {
-        const ua = navigator.userAgent || "";
-        const iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-        return iOS;
-      })();
-      let sharedRec = null;
-      let recState = "idle"; // idle | listening | stopping
-      let recTarget = null;  // id del campo en el que se dicta
-      let recBtn = null;
-      let recSession = 0;
-      let recTimer = null;
-
-      function setRecordingButton(btn) {
-        resetFieldVoiceButtons();
-        if (!btn) return;
-        btn.classList.add("recording");
-        btn.innerHTML = `${uiIcon("stop", 14)}<span>Escuchando…</span>`;
-      }
-
-      function hardResetRec() {
-        clearTimeout(recTimer);
-        recTimer = null;
-        if (sharedRec) {
-          try { sharedRec.onresult = null; } catch {}
-          try { sharedRec.onerror = null; } catch {}
-          try { sharedRec.onend = null; } catch {}
-          try { sharedRec.abort(); } catch {}
-          try { sharedRec.stop(); } catch {}
-          sharedRec = null;
-        }
-        recState = "idle";
-        recTarget = null;
-        recBtn = null;
-        resetFieldVoiceButtons();
-      }
-
-      function finishFieldVoice() {
-        clearTimeout(recTimer);
-        recTimer = null;
-        recState = "idle";
-        recTarget = null;
-        recBtn = null;
-        resetFieldVoiceButtons();
-        // En iOS no se reutiliza el objeto: se destruye para el siguiente start()
-        if (isIOSWebKit && sharedRec) {
-          try { sharedRec.onresult = null; } catch {}
-          try { sharedRec.onerror = null; } catch {}
-          try { sharedRec.onend = null; } catch {}
-          sharedRec = null;
-        }
-      }
-
-      function createRecognition() {
-        const rec = new SpeechRecognition();
-        rec.lang = "es-ES";
-        rec.interimResults = false;
-        rec.maxAlternatives = 1;
-        // continuous=false: una frase por pulsación (más fiable en iOS)
-        rec.continuous = false;
-        rec.onresult = (event) => {
-          const el = recTarget && document.getElementById(recTarget);
-          if (!el) return;
-          let text = "";
-          for (let i = event.resultIndex; i < event.results.length; i++) {
-            if (event.results[i].isFinal || !isIOSWebKit) {
-              text += `${event.results[i][0].transcript} `;
-            }
-          }
-          appendDictation(el, text);
-        };
-        rec.onerror = (ev) => {
-          const err = ev && ev.error;
-          // "aborted" / "no-speech" son esperables al cambiar de campo o al callar
-          if (err && err !== "aborted" && err !== "no-speech") {
-            showToast("No se pudo capturar el dictado", "alert");
-          }
-          const sid = recSession;
-          setTimeout(() => {
-            if (sid === recSession && recState !== "idle") finishFieldVoice();
-          }, 250);
-        };
-        rec.onend = () => {
-          // Solo cierra si sigue siendo la sesión actual
-          finishFieldVoice();
-        };
-        return rec;
-      }
-
-      function getSharedRec() {
-        if (sharedRec) return sharedRec;
-        sharedRec = createRecognition();
-        return sharedRec;
-      }
-
-      // Debe ejecutarse dentro del gesto de pulsación (iOS exige gesto de usuario para el micrófono)
-      function beginFieldVoice(id, btn) {
-        if (!document.getElementById(id)) return;
-        // Limpia cualquier sesión previa ANTES de start() (sigue dentro del gesto)
-        if (sharedRec || recState !== "idle") {
-          hardResetRec();
-        }
-        recSession++;
-        recState = "listening";
-        recTarget = id;
-        recBtn = btn;
-        setRecordingButton(btn);
-        try {
-          const rec = getSharedRec();
-          rec.start();
-          // Seguridad: si iOS no dispara onend/onerror, no dejar el botón colgado
-          clearTimeout(recTimer);
-          recTimer = setTimeout(() => {
-            if (recState === "listening") {
-              try { if (sharedRec) sharedRec.stop(); } catch {}
-              setTimeout(() => {
-                if (recState !== "idle") finishFieldVoice();
-              }, 800);
-            }
-          }, 15000);
-        } catch (err) {
-          console.warn("No se pudo iniciar el dictado:", err);
-          // Reintento único: recrear instancia (estado residual en WebKit)
-          try {
-            hardResetRec();
-            recSession++;
-            recState = "listening";
-            recTarget = id;
-            recBtn = btn;
-            setRecordingButton(btn);
-            const rec2 = getSharedRec();
-            rec2.start();
-          } catch (err2) {
-            console.warn("Reintento de dictado fallido:", err2);
-            showToast("No se pudo iniciar el dictado", "alert");
-            finishFieldVoice();
-          }
-        }
-      }
-
-      function stopFieldVoice() {
-        if (recState === "idle") {
-          resetFieldVoiceButtons();
-          return;
-        }
-        recState = "stopping";
-        resetFieldVoiceButtons();
-        const sid = recSession;
-        try { if (sharedRec) sharedRec.stop(); } catch {}
-        // Si el navegador no confirma el final, se fuerza
-        clearTimeout(recTimer);
-        recTimer = setTimeout(() => {
-          if (sid === recSession && recState !== "idle") {
-            try { if (sharedRec) sharedRec.abort(); } catch {}
-            finishFieldVoice();
-          }
-        }, 800);
-      }
-
-      function requestFieldVoice(id, btn) {
-        // Misma pulsación: si ya escucha ese campo, detener
-        if (recTarget === id && recState === "listening") {
-          stopFieldVoice();
-          return;
-        }
-        // Cualquier otro caso (idle u otro campo): arrancar YA en este gesto de usuario.
-        // No se programa un arranque diferido tras onend (eso falla en iOS).
-        beginFieldVoice(id, btn);
-      }
+      // En fase de captura para que se aplique antes que otros escuchadores del campo
+      document.addEventListener("focusin", (e) => {
+        if (TEXT_FIELD_SET.has(e.target.id)) snapshotTextField(e.target);
+      }, true);
+      document.addEventListener("input", (e) => {
+        if (!TEXT_FIELD_SET.has(e.target.id) || e.isComposing) return;
+        capitalizeInsertedText(e.target);
+      }, true);
+      document.addEventListener("compositionend", (e) => {
+        if (TEXT_FIELD_SET.has(e.target.id)) capitalizeInsertedText(e.target);
+      }, true);
 
       document.addEventListener("click", (e) => {
         const clearBtn = e.target.closest("[data-clear-target]");
@@ -4984,23 +4799,14 @@ ${url}`;
           const id = clearBtn.dataset.clearTarget;
           const el = document.getElementById(id);
           if (!el) return;
-          if (recTarget === id) stopFieldVoice();
           el.value = "";
           el.dispatchEvent(new Event("input", { bubbles: true }));
           el.dispatchEvent(new Event("change", { bubbles: true }));
+          snapshotTextField(el);
           el.focus();
           return;
         }
-        const voiceBtnField = e.target.closest("[data-voice-target]");
-        if (voiceBtnField) {
-          const id = voiceBtnField.dataset.voiceTarget;
-          if (SpeechRecognition) requestFieldVoice(id, voiceBtnField);
-        }
       });
-
-      if (!SpeechRecognition) {
-        document.querySelectorAll(".field-voice-btn").forEach((b) => (b.style.display = "none"));
-      }
 
       function haversineMeters(lat1, lon1, lat2, lon2) {
         const R = 6371000;
