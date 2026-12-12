@@ -129,7 +129,7 @@ dt{color:var(--mut)} dd{margin:0}
   </div>
 
   <div class="card" id="anexoCard">
-    <label class="t">3. Anexo Adicional (Fotos)</label>
+    <label class="t">3. Anexo adicional (Fotos)</label>
     <div class="anexo-grid" id="anexoFotos"></div>
   </div>
 
@@ -884,7 +884,7 @@ function dibujarAnexo(doc,fotos,M){
   for(let i=0;i<fotos.length;i++){
     if(i%2===0){
       doc.addPage(); doc.setTextColor(0); doc.setFont('helvetica','bold'); doc.setFontSize(13);
-      doc.text('Anexo Adicional (Fotos)',M,20);
+      doc.text('Anexo adicional (Fotos)',M,20);
     }
     const foto=fotos[i], top=31+(i%2)*128;
     // Marco gris oscuro sutil alrededor de foto y comentario
