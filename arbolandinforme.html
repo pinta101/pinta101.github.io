@@ -1379,8 +1379,8 @@ async function generarPDFFicha(x){
   item('Factor Fallo:',O([['3','3'],['30','30'],['300','300'],['3.000','3000']],alarp.factorFallo));
   item('Riesgo de Daño (ALARP):',[{c:alarp.riesgoDanoAlarp,w:40}]);
   item('Resultado ALARP:',[]);
-  item('',[{o:'< 10.000 (Riesgo No Tolerable)',on:norm(alarp.resultadoAlarp)==='<10.000',last:true}],2);
-  item('',[{o:'> 10.000 (Riesgo Tolerable - Aplica criterio de conservación)',on:norm(alarp.resultadoAlarp)==='>10.000',last:true}],2);
+  item('',[{o:'< 10.000 (Riesgo No Tolerable)',on:norm(alarp.resultadoAlarp).startsWith('<10.000'),last:true}],2);
+  item('',[{o:'> 10.000 (Riesgo Tolerable - Aplica criterio de conservación)',on:norm(alarp.resultadoAlarp).startsWith('>10.000'),last:true}],2);
 
   // =============== DICTAMEN ===============
   titulo('DICTAMEN Y ACTUACIÓN');

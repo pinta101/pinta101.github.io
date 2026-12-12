@@ -1388,12 +1388,36 @@
       border-color: #93c5fd;
       color: var(--accent-dark);
     }
+    #f_riesgoDanoAlarp[readonly],
+    #f_resultadoAlarp:disabled {
+      background: #f1f5f9;
+      color: var(--text-main);
+      cursor: default;
+      opacity: 1;
+      font-weight: 700;
+    }
     #f_nivelRiesgoTraq:disabled {
       background: #f1f5f9;
       color: var(--text-main);
       cursor: default;
       opacity: 1;
       font-weight: 700;
+    }
+    /* Campos calculados vacíos: mismo tono gris que el placeholder de Riesgo de daño (ALARP) */
+    #f_riesgoDanoAlarp::placeholder {
+      color: #757575;
+      opacity: 1;
+    }
+    #f_nivelRiesgoTraq:disabled.is-empty,
+    #f_resultadoAlarp:disabled.is-empty {
+      color: #757575;
+      -webkit-text-fill-color: #757575;
+    }
+    #f_coordenadasGps[readonly] {
+      background: #f1f5f9;
+      color: var(--text-main);
+      cursor: default;
+      opacity: 1;
     }
     #f_municipioEjemplar[readonly],
     #f_municipioEjemplar:disabled {
@@ -1612,7 +1636,7 @@
 
               <div class="field-group">
                 <label class="field-label" for="f_coordenadasGps">Coordenadas GPS</label>
-                <input id="f_coordenadasGps" class="input-control input-compact" type="text" placeholder="Lat, Lon" />
+                <input id="f_coordenadasGps" class="input-control input-compact" type="text" placeholder="Lat, Lon" readonly />
               </div>
 
               <div class="field-group">
@@ -1999,8 +2023,8 @@
 
               <div class="field-group">
                 <label class="field-label" for="f_nivelRiesgoTraq">Nivel de riesgo TRAQ</label>
-                <select id="f_nivelRiesgoTraq" class="select-control select-compact" disabled>
-                  <option value="">— Se calcula automáticamente —</option>
+                <select id="f_nivelRiesgoTraq" class="select-control select-compact is-empty" disabled>
+                  <option value="">Se calcula automáticamente</option>
                   <option value="Bajo">Bajo</option>
                   <option value="Moderado">Moderado</option>
                   <option value="Alto">Alto</option>
@@ -2024,7 +2048,7 @@
                   <option value="300">300</option>
                   <option value="3000">3.000</option>
                 </select>
-                <span class="field-guide">(numérica)</span>
+                <span class="field-guide">3 = Muy concurrido (Colegios, plazas) - 30 = Paso frecuente (Aceras, parques) - 300 = Paso ocasional (Caminos) - 3.000 = Casi nadie (Zonas aisladas)</span>
               </div>
 
               <div class="field-group">
@@ -2036,7 +2060,7 @@
                   <option value="25">25</option>
                   <option value="450">450</option>
                 </select>
-                <span class="field-guide">(numérica)</span>
+                <span class="field-guide">1 = Árbol entero o rama > 45 cm - 4 = Rama grande (25 – 45 cm) - 25 = Rama mediana (10 – 25 cm)- 450 = Rama pequeña (< 10 cm)</span>
               </div>
 
               <div class="field-group">
@@ -2048,20 +2072,21 @@
                   <option value="300">300</option>
                   <option value="3000">3.000</option>
                 </select>
-                <span class="field-guide">(numérica)</span>
+                <span class="field-guide">3 = Inminente (Se cae ya) - 30 = Probable (Raja o pudrición grave) - 300 = Posible (Defecto moderado) - 3.000 = Improbable (Árbol sano)</span>
               </div>
 
               <div class="field-group">
                 <div class="field-label"><label for="f_riesgoDanoAlarp">Riesgo de daño (ALARP)</label></div>
-                <textarea id="f_riesgoDanoAlarp" class="textarea-control textarea-compact" rows="2" placeholder="Valor / cálculo ALARP"></textarea>
+                <input type="text" id="f_riesgoDanoAlarp" class="input-control input-compact" placeholder="Se calcula automáticamente" readonly>
+                <span class="field-guide">Factor diana × Factor tamaño × Factor fallo</span>
               </div>
 
               <div class="field-group ficha-span-2">
                 <label class="field-label" for="f_resultadoAlarp">Resultado ALARP</label>
-                <select id="f_resultadoAlarp" class="select-control select-compact">
-                  <option value="">— Seleccionar —</option>
-                  <option value="< 10.000">&lt; 10.000</option>
-                  <option value="> 10.000">&gt; 10.000</option>
+                <select id="f_resultadoAlarp" class="select-control select-compact is-empty" disabled>
+                  <option value="">Se calcula automáticamente</option>
+                  <option value="< 10.000 = Riesgo no tolerable">&lt; 10.000 = Riesgo no tolerable</option>
+                  <option value="> 10.000 = Riesgo tolerable">&gt; 10.000 = Riesgo tolerable (aplica criterio de conservación)</option>
                 </select>
                 <span class="field-guide">&lt; 10.000 = riesgo no tolerable. &gt; 10.000 = riesgo tolerable, aplica criterio de conservación</span>
               </div>
@@ -3024,15 +3049,59 @@
       // Recalcula el campo "Nivel de riesgo TRAQ" a partir de los tres selectores.
       // Si falta alguno de los tres parámetros, el campo queda en blanco.
       function updateTraqRisk() {
-        document.getElementById("f_nivelRiesgoTraq").value = calculateTraqRisk(
+        const out = document.getElementById("f_nivelRiesgoTraq");
+        out.value = calculateTraqRisk(
           document.getElementById("f_probabilidadFallo").value,
           document.getElementById("f_probabilidadImpacto").value,
           document.getElementById("f_consecuenciasFallo").value
         );
+        out.classList.toggle("is-empty", !out.value);
       }
 
       ["f_probabilidadFallo", "f_probabilidadImpacto", "f_consecuenciasFallo"].forEach((id) => {
         document.getElementById(id).addEventListener("change", () => updateTraqRisk());
+      });
+
+      // ===== Cálculo ALARP =====
+      const ALARP_THRESHOLD = 10000;
+
+      // Formatea un entero con punto como separador de miles (p. ej. 27000 -> "27.000").
+      function formatAlarpNumber(n) {
+        return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+      }
+
+      // Riesgo de daño = Factor diana × Factor tamaño × Factor fallo. Devuelve null si falta algún factor.
+      function calculateAlarpRisk(factorDiana, factorTamano, factorFallo) {
+        const d = parseFloat(factorDiana);
+        const t = parseFloat(factorTamano);
+        const f = parseFloat(factorFallo);
+        if (![d, t, f].every((v) => Number.isFinite(v) && v > 0)) return null;
+        return d * t * f;
+      }
+
+      // Resultado ALARP según el riesgo de daño. Devuelve "" si no hay valor.
+      function calculateAlarpResult(risk) {
+        if (risk === null) return "";
+        return risk < ALARP_THRESHOLD
+          ? "< 10.000 = Riesgo no tolerable"
+          : "> 10.000 = Riesgo tolerable";
+      }
+
+      // Recalcula "Riesgo de daño (ALARP)" y "Resultado ALARP". Si falta algún factor, ambos quedan en blanco.
+      function updateAlarp() {
+        const risk = calculateAlarpRisk(
+          document.getElementById("f_factorDiana").value,
+          document.getElementById("f_factorTamano").value,
+          document.getElementById("f_factorFallo").value
+        );
+        document.getElementById("f_riesgoDanoAlarp").value = risk === null ? "" : formatAlarpNumber(risk);
+        const out = document.getElementById("f_resultadoAlarp");
+        out.value = calculateAlarpResult(risk);
+        out.classList.toggle("is-empty", !out.value);
+      }
+
+      ["f_factorDiana", "f_factorTamano", "f_factorFallo"].forEach((id) => {
+        document.getElementById(id).addEventListener("change", updateAlarp);
       });
 
       function fillFichaInputs(ficha, fallbackLat = null, fallbackLng = null) {
@@ -3112,6 +3181,7 @@
         document.getElementById("f_factorFallo").value = alarp.factorFallo || "";
         document.getElementById("f_riesgoDanoAlarp").value = alarp.riesgoDanoAlarp || "";
         document.getElementById("f_resultadoAlarp").value = alarp.resultadoAlarp || "";
+        updateAlarp();
 
         document.getElementById("f_nivelRiesgoGlobal").value = dict.nivelRiesgoGlobal || "";
         document.getElementById("f_riesgoResidual").value = dict.riesgoResidual || "";
@@ -4765,7 +4835,7 @@ ${url}`;
       });
 
       // ===== Campos de texto de la ficha: mayúsculas en lo que se escribe o dicta con el teclado =====
-      const TEXT_FIELD_IDS = ["pointDescInput", "f_direccionEjemplar", "f_inspector", "f_especie", "f_historialEntorno", "f_agentesBioticosSignosySintomas", "f_agentesAbioticosSignosySintomas", "f_suelo", "f_cuelloRadicular", "f_tronco", "f_cruz", "f_copa", "f_cambiosDinamicaViento", "f_dianasFijas", "f_dianasMovibles", "f_equipoOtro", "f_riesgoDanoAlarp", "f_actuacionPrescrita", "f_observacionesEspecificaciones"];
+      const TEXT_FIELD_IDS = ["pointDescInput", "f_direccionEjemplar", "f_inspector", "f_especie", "f_historialEntorno", "f_agentesBioticosSignosySintomas", "f_agentesAbioticosSignosySintomas", "f_suelo", "f_cuelloRadicular", "f_tronco", "f_cruz", "f_copa", "f_cambiosDinamicaViento", "f_dianasFijas", "f_dianasMovibles", "f_equipoOtro", "f_actuacionPrescrita", "f_observacionesEspecificaciones"];
       const TEXT_FIELD_SET = new Set(TEXT_FIELD_IDS);
       const textFieldLast = new Map(); // id -> último valor procesado
 
