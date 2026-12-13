@@ -191,6 +191,41 @@
       box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.28);
     }
 
+    .zoom-indicator {
+      flex: 1 1 auto;
+      min-width: 0;
+      text-align: center;
+      color: #facc15;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* Foto redondeada encima del punto (zoom cercano) */
+    .pin-photo-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .pin-photo {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      border: 3px solid #ffffff;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.5);
+      overflow: hidden;
+      background-color: #e2e8f0;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      flex-shrink: 0;
+    }
+
     .top-actions {
       pointer-events: auto;
       display: flex;
@@ -1466,6 +1501,8 @@
       </span>
     </div>
 
+    <div id="zoomIndicator" class="zoom-indicator" title="Zoom actual">x15</div>
+
     <div class="top-actions">
       <button id="openListBtn" class="icon-btn" type="button" title="Puntos guardados" aria-label="Puntos guardados">
         <span data-icon="pins" data-size="20"></span>
@@ -2223,29 +2260,29 @@
       <div class="data-grid">
         <button id="exportKmlBtn" class="data-card-btn" type="button">
           <span class="data-card-icon" data-icon="globe" data-size="20"></span>
-          <span>Exportar KML</span>
+          <span>Exportar KML (puntos sin ficha y sin foto)</span>
         </button>
         <label class="data-card-btn" style="cursor:pointer;">
           <span class="data-card-icon" data-icon="download" data-size="20"></span>
-          <span>Importar KML</span>
+          <span>Importar KML (puntos solamente)</span>
           <input id="importFileInput" type="file" accept=".kml,.xml,application/vnd.google-earth.kml+xml,application/xml,text/xml" hidden />
         </label>
         <button id="exportBundleBtn" class="data-card-btn" type="button">
           <span class="data-card-icon" data-icon="packageOut" data-size="20"></span>
-          <span>Exportar JSON</span>
+          <span>Exportar JSON (puntos con ficha y con foto)</span>
         </button>
         <label class="data-card-btn" style="cursor:pointer;">
           <span class="data-card-icon" data-icon="packageIn" data-size="20"></span>
-          <span>Importar JSON</span>
+          <span>Importar JSON (puntos con ficha y con foto)</span>
           <input id="importBundleInput" type="file" accept=".json,.txt,application/json,text/plain" hidden />
         </label>
         <button id="shareBundleBtn" class="data-card-btn wide-card" type="button" style="flex-direction:row; justify-content:center;">
-          <span class="data-card-icon" data-icon="share" data-size="20"></span>
-          <span>Exportar JSON Municipio</span>
+          <span class="data-card-icon" data-icon="packageOut" data-size="20"></span>
+          <span>Exportar JSON Municipio (puntos con ficha y con foto)</span>
         </button>
         <button id="exportGpkgBtn" class="data-card-btn wide-card" type="button" style="flex-direction:row; justify-content:center;">
           <span class="data-card-icon" data-icon="globe" data-size="20"></span>
-          <span id="exportGpkgLabel">Exportar GeoPackage (QGIS) Municipio</span>
+          <span id="exportGpkgLabel">Exportar GeoPackage (QGIS) Municipio (puntos con ficha y con foto)</span>
         </button>
         <button id="clearAllBtn" class="data-card-btn danger-card" type="button">
           <span data-icon="alert" data-size="18"></span>
@@ -3942,6 +3979,22 @@
         return icon;
       }
 
+      const PHOTO_ZOOM = 19;
+      const PHOTO_SIZE = 60;
+      function createPointPhotoIcon(colorId, ringKind, photoUrl, size) {
+        const cat = getCategory(colorId);
+        const classes = ["custom-pin"];
+        if (ringKind === "noficha") classes.push("ring-blue");
+        else if (ringKind === "nomun") classes.push("ring-amber");
+        const safeUrl = String(photoUrl).replace(/"/g, "&quot;");
+        return L.divIcon({
+          className: "",
+          html: `<div class="pin-photo-wrap"><div class="pin-photo" style="width:${size}px;height:${size}px;border-color:${cat.color};background-image:url(&quot;${safeUrl}&quot;)"></div><div class="${classes.join(" ")}" style="background:${cat.color}"><div class="custom-pin-inner">${treeIconSvg("#ffffff")}</div></div></div>`,
+          iconSize: [size, size + 37],
+          iconAnchor: [size / 2, size + 37]
+        });
+      }
+
       function removeTempPreviewMarker() {
         if (tempPreviewMarker) {
           map.removeLayer(tempPreviewMarker);
@@ -4045,6 +4098,8 @@
           title: pt.name || "Punto"
         });
         marker._ptName = pt.name || pt.puntoId || "Punto";
+        marker._pt = pt;
+        marker._photoShown = false;
         marker.on("click", () => {
           if (isMovingDraftPoint) return;
           openPointSheetForEdit(pt.id);
@@ -4086,6 +4141,46 @@
       }
       map.on("moveend zoomend", syncPointLabels);
 
+      /* Foto redondeada encima de los puntos visibles a partir de zoom 16 */
+      function getPointPhotoUrl(pt) {
+        if (!pt || !pt.puntoId) return "";
+        const f = fichasCache.get(pt.puntoId);
+        return (f && f.identificacionUbicacion && f.identificacionUbicacion.fotografiaEjemplarDataUrl) || "";
+      }
+
+      function syncPointPhotos() {
+        const show = map.getZoom() >= PHOTO_ZOOM;
+        const bounds = show ? map.getBounds().pad(0.2) : null;
+        const size = PHOTO_SIZE;
+        leafletMarkers.forEach((m) => {
+          const pt = m._pt;
+          if (!pt) return;
+          const wantPhoto = show && bounds.contains(m.getLatLng());
+          const url = wantPhoto ? getPointPhotoUrl(pt) : "";
+          if (url) {
+            const key = size + "|" + url.length + "|" + url.slice(-40);
+            if (m._photoShown !== key) {
+              m.setIcon(createPointPhotoIcon(pt.color || "green", pointMapRingKind(pt), url, size));
+              m._photoShown = key;
+            }
+          } else if (m._photoShown) {
+            m.setIcon(createPointIcon(pt.color || "green", false, pointMapRingKind(pt)));
+            m._photoShown = false;
+          }
+        });
+      }
+      map.on("moveend zoomend", syncPointPhotos);
+
+      /* Indicador de zoom en la barra superior */
+      const zoomIndicatorEl = document.getElementById("zoomIndicator");
+      function updateZoomIndicator() {
+        if (!zoomIndicatorEl) return;
+        const z = map.getZoom();
+        zoomIndicatorEl.textContent = "x" + (Number.isInteger(z) ? z : z.toFixed(1));
+      }
+      map.on("zoom zoomend", updateZoomIndicator);
+      updateZoomIndicator();
+
       let markerRenderToken = 0;
       const removedWhileRendering = new Set();
 
@@ -4119,7 +4214,7 @@
             }
             if (batch.length) markerCluster.addLayers(batch);
             if (i < valid.length) setTimeout(step, 0);
-            else syncPointLabels();
+            else { syncPointLabels(); syncPointPhotos(); }
           };
           step();
           updateBadge();
@@ -4142,6 +4237,7 @@
         leafletMarkers.set(pt.id, marker);
         markerCluster.addLayer(marker);
         syncPointLabels();
+        syncPointPhotos();
       }
 
       function removePointMarker(id) {
