@@ -1180,6 +1180,25 @@
       resize: vertical;
     }
 
+    /* Fechas de la ficha: que no se salgan por la derecha en el móvil */
+    #f_fechaInspeccion,
+    #f_proximaRevision {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      min-height: 38px;
+      box-sizing: border-box;
+      text-align: left;
+      overflow: hidden;
+    }
+    #f_fechaInspeccion::-webkit-date-and-time-value,
+    #f_proximaRevision::-webkit-date-and-time-value { text-align: left; min-height: 1.2em; }
+    #f_fechaInspeccion::-webkit-datetime-edit,
+    #f_proximaRevision::-webkit-datetime-edit { padding: 0; }
+
     /* Historial de trabajos: tabla Fecha / Trabajo */
     .hist-tabla {
       display: flex;
