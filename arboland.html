@@ -2276,6 +2276,10 @@
           <span>Importar JSON (puntos con ficha y con foto)</span>
           <input id="importBundleInput" type="file" accept=".json,.txt,application/json,text/plain" hidden />
         </label>
+        <button id="exportKmlRichBtn" class="data-card-btn wide-card" type="button" style="flex-direction:row; justify-content:center;">
+          <span class="data-card-icon" data-icon="globe" data-size="20"></span>
+          <span>Exportar KML enriquecido Municipio (puntos con ficha en la descripción y con foto)</span>
+        </button>
         <button id="shareBundleBtn" class="data-card-btn wide-card" type="button" style="flex-direction:row; justify-content:center;">
           <span class="data-card-icon" data-icon="packageOut" data-size="20"></span>
           <span>Exportar JSON Municipio (puntos con ficha y con foto)</span>
@@ -5159,7 +5163,93 @@ ${url}`;
         return `${nLng},${nLat},${nAlt}`;
       }
 
-      function buildKmlString(sourcePoints) {
+      /* Campos de la ficha en el orden del formulario (la foto no se incluye). */
+      const KML_ENRICHED_FIELDS = [
+        ["identificacionUbicacion", "direccionEjemplar", "Dirección del ejemplar"],
+        ["identificacionUbicacion", "municipioEjemplar", "Municipio"],
+        ["identificacionUbicacion", "inspector", "Inspector"],
+        ["identificacionUbicacion", "fechaInspeccion", "Fecha de inspección"],
+        ["identificacionUbicacion", "codigoId", "Código ID"],
+        ["identificacionUbicacion", "coordenadasGps", "Coordenadas GPS"],
+        ["identificacionUbicacion", "especie", "Especie"],
+        ["identificacionUbicacion", "edadCronologica", "Edad cronológica"],
+        ["identificacionUbicacion", "tipoInspeccion", "Tipo inspección"],
+        ["caracteristicasFisicasEstado", "altura", "Altura"],
+        ["caracteristicasFisicasEstado", "perimetroTronco", "Perímetro del tronco"],
+        ["caracteristicasFisicasEstado", "diametroCopa", "Diámetro de copa"],
+        ["caracteristicasFisicasEstado", "historialEntorno", "Historial del entorno"],
+        ["caracteristicasFisicasEstado", "estadoFisiologico", "Estado fisiológico"],
+        ["caracteristicasFisicasEstado", "vitalidad", "Vitalidad"],
+        ["caracteristicasFisicasEstado", "vegetacion", "Vegetación"],
+        ["agentesBioticosAbioticos", "agentesBioticosSignosySintomas", "Agentes bióticos: signos y síntomas"],
+        ["agentesBioticosAbioticos", "agentesAbioticosSignosySintomas", "Agentes abióticos: signos y síntomas"],
+        ["biomecanicaEstatica", "suelo", "Suelo"],
+        ["biomecanicaEstatica", "cuelloRadicular", "Cuello radicular"],
+        ["biomecanicaEstatica", "tronco", "Tronco"],
+        ["biomecanicaEstatica", "cruz", "Cruz"],
+        ["biomecanicaEstatica", "copa", "Copa"],
+        ["biomecanicaEstatica", "exposicionViento", "Exposición al viento"],
+        ["biomecanicaEstatica", "carga", "Carga"],
+        ["biomecanicaEstatica", "palanca", "Palanca"],
+        ["biomecanicaEstatica", "excentricidad", "Excentricidad"],
+        ["biomecanicaEstatica", "inclinacionTronco", "Inclinación del tronco"],
+        ["biomecanicaEstatica", "inclinacionGrados", "Inclinación: grados"],
+        ["biomecanicaEstatica", "corregidaEnCopa", "¿Corregida en copa?"],
+        ["biomecanicaEstatica", "cambiosDinamicaViento", "Cambios en la dinámica del viento"],
+        ["evaluacionDianas", "dianasFijas", "Dianas fijas"],
+        ["evaluacionDianas", "dianasMovibles", "Dianas movibles"],
+        ["evaluacionDianas", "dianasMoviles", "Dianas móviles"],
+        ["evaluacionDianas", "nivelesPermanenciaHumana", "Niveles de permanencia humana"],
+        ["evaluacionDianas", "frecuenciaPasoHumano", "Frecuencia de paso humano"],
+        ["evaluacionDianas", "frecuenciaPasoVehiculos", "Frecuencia de paso de vehículos"],
+        ["evaluacionDianas", "equipoEmpleado", "Equipo empleado"],
+        ["evaluacionDianas", "equipoOtro", "Equipo: otro"],
+        ["valoracionTraq", "probabilidadFallo", "Probabilidad de fallo"],
+        ["valoracionTraq", "probabilidadImpacto", "Probabilidad de impacto"],
+        ["valoracionTraq", "consecuenciasFallo", "Consecuencias del fallo"],
+        ["valoracionTraq", "nivelRiesgoTraq", "Nivel de riesgo TRAQ"],
+        ["valoracionAlarp", "factorDiana", "Factor diana"],
+        ["valoracionAlarp", "factorTamano", "Factor tamaño"],
+        ["valoracionAlarp", "factorFallo", "Factor fallo"],
+        ["valoracionAlarp", "riesgoDanoAlarp", "Riesgo de daño (ALARP)"],
+        ["valoracionAlarp", "resultadoAlarp", "Resultado ALARP"],
+        ["dictamenActuacion", "nivelRiesgoGlobal", "Nivel de riesgo global"],
+        ["dictamenActuacion", "actuacionPrescrita", "Actuación prescrita"],
+        ["dictamenActuacion", "riesgoResidual", "Riesgo residual"],
+        ["dictamenActuacion", "prioridadEjecucion", "Prioridad de ejecución"],
+        ["dictamenActuacion", "proximaRevision", "Próxima revisión"],
+        ["dictamenActuacion", "observacionesEspecificaciones", "Observaciones / especificaciones"]
+      ];
+
+      /** HTML de la descripción: "<b>Título:</b> contenido" separados por línea en blanco. Sin vacíos ni foto. */
+      function buildEnrichedDescriptionHtml(pt) {
+        const blocks = [];
+        const add = (title, value) => {
+          const text = Array.isArray(value)
+            ? value.map((v) => String(v == null ? "" : v).trim()).filter(Boolean).join(", ")
+            : String(value == null ? "" : value).trim();
+          if (!text) return;
+          blocks.push(`<b>${escapeHtml(title)}:</b> ${escapeHtml(text).replace(/\r?\n/g, "<br>")}`);
+        };
+        const ficha = pt.puntoId ? fichasCache.get(pt.puntoId) : null;
+        // Foto (si existe) al principio, incrustada en base64
+        const photoUrl = ficha && ficha.identificacionUbicacion
+          ? String(ficha.identificacionUbicacion.fotografiaEjemplarDataUrl || "")
+          : "";
+        if (/^data:image\/[a-z0-9.+-]+;base64,/i.test(photoUrl)) {
+          blocks.push(`<img src="${photoUrl}" width="300" />`);
+        }
+        add("Descripción", pt.description);
+        if (ficha) {
+          KML_ENRICHED_FIELDS.forEach(([section, key, title]) => {
+            const sec = ficha[section];
+            add(title, sec ? sec[key] : "");
+          });
+        }
+        return blocks.join("<br><br>");
+      }
+
+      function buildKmlString(sourcePoints, enriched = false) {
         const pts = Array.isArray(sourcePoints) ? sourcePoints : points;
         const stylesXml = CATEGORIES.map(
             (c) => `
@@ -5180,10 +5270,17 @@ ${url}`;
             const coordStr = formatKmlCoordTuple(pt.lat, pt.lng, 0);
             if (!coordStr) return "";
             const descClean = String(pt.description || "").trim();
-            const descXml = descClean
+            let descXml = descClean
               ? `
       <description><![CDATA[${escapeHtml(descClean)}]]></description>`
               : "";
+            if (enriched) {
+              const richHtml = buildEnrichedDescriptionHtml(pt);
+              descXml = richHtml
+                ? `
+      <description><![CDATA[${richHtml}]]></description>`
+                : "";
+            }
 
             return `
     <Placemark id="${escapeXml(pt.puntoId)}">
@@ -5476,6 +5573,26 @@ ${url}`;
         const kml = buildKmlString();
         downloadFile(`${dateTimeStamp()}-puntos_arbolado.kml`, kml, "application/vnd.google-earth.kml+xml;charset=utf-8");
         showToast("KML exportado", "globe");
+      });
+
+      document.getElementById("exportKmlRichBtn").addEventListener("click", () => {
+        const exportPts = getExportPointsForMunicipio();
+        if (!exportPts.length) {
+          showToast("No hay datos para exportar");
+          return;
+        }
+        try {
+          const kml = buildKmlString(exportPts, true);
+          downloadFile(
+            `${dateTimeStamp()}-puntos_arbolado_enriquecido_${municipioFileTag()}.kml`,
+            kml,
+            "application/vnd.google-earth.kml+xml;charset=utf-8"
+          );
+          showToast("KML enriquecido exportado", "globe");
+        } catch (err) {
+          console.error("Error exportando KML enriquecido:", err);
+          showToast("No se pudo exportar el KML", "alert");
+        }
       });
 
       document.getElementById("exportBundleBtn").addEventListener("click", () => {
