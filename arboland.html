@@ -1180,6 +1180,67 @@
       resize: vertical;
     }
 
+    /* Historial de trabajos: tabla Fecha / Trabajo */
+    .hist-tabla {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .hist-cabecera, .hist-fila {
+      display: grid;
+      grid-template-columns: 132px 1fr 34px;
+      gap: 6px;
+      align-items: start;
+    }
+    .hist-cabecera {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 0 2px;
+    }
+    #histFilas {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .hist-fila .textarea-compact {
+      min-height: 38px;
+      resize: none;
+      overflow-y: auto;
+      line-height: 1.35;
+      field-sizing: content;
+    }
+    /* Filas anteriores en gris; al editarlas recuperan el fondo blanco */
+    #histFilas .input-control,
+    #histFilas .textarea-control {
+      background: #f1f5f9;
+      color: #64748b;
+      border-color: #e2e8f0;
+    }
+    #histFilas .input-control:focus,
+    #histFilas .textarea-control:focus {
+      background: #fff;
+      color: var(--text-main);
+      border-color: var(--accent);
+    }
+    .hist-fecha-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .hist-btn-del {
+      width: 34px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid #fecaca;
+      background: #fef2f2;
+      color: var(--danger);
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+    }
+
     .multi-check-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -2181,8 +2242,18 @@
               </div>
 
               <div class="field-group ficha-span-2">
-                <div class="field-label"><label for="f_historialTrabajos">Historial de trabajos</label></div>
-                <textarea id="f_historialTrabajos" class="textarea-control textarea-compact" placeholder="Trabajos realizados previamente (podas, tratamientos, etc). Sugerencia formato: Fecha - trabajo"></textarea>
+                <div class="field-label"><label for="histNuevoTrabajo">Historial de trabajos</label></div>
+                <div class="hist-tabla" id="histTabla">
+                  <div class="hist-cabecera"><span>Fecha</span><span>Trabajo</span><span></span></div>
+                  <div class="hist-fila hist-fila-nueva">
+                    <div class="hist-fecha-wrap">
+                      <input id="histNuevaFecha" class="input-control input-compact" type="date" aria-label="Fecha del nuevo trabajo" />
+                    </div>
+                    <textarea id="histNuevoTrabajo" class="textarea-control textarea-compact hist-trabajo-input" rows="1" placeholder="Nuevo trabajo realizado (poda, tratamiento, etc.)"></textarea>
+                    <span></span>
+                  </div>
+                  <div id="histFilas"></div>
+                </div>
               </div>
 
               <div class="field-group ficha-span-2">
@@ -3152,6 +3223,124 @@
         document.getElementById(id).addEventListener("change", updateAlarp);
       });
 
+      // ===== Historial de trabajos: tabla Fecha / Trabajo =====
+      // Se guarda en un único campo de texto, una línea por trabajo ("dd/mm/aaaa: Trabajo"), el más reciente arriba.
+      let histSeq = 0;
+      const HIST_LINE_RE = /^\s*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})\s*[:\-–—]\s*(.*)$/;
+
+      function histIsoToEs(iso) {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+        return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
+      }
+
+      function histParse(text) {
+        const rows = [];
+        String(text || "").split(/\r?\n/).forEach((line) => {
+          if (!line.trim()) return;
+          const m = HIST_LINE_RE.exec(line);
+          if (m) {
+            const iso = normalizeDateForInput(`${m[1]}/${m[2]}/${m[3]}`);
+            const d = new Date(iso + "T00:00:00");
+            if (iso && !isNaN(d.getTime()) && d.getDate() === Number(m[1])) {
+              rows.push({ iso, trabajo: m[4].trim() });
+              return;
+            }
+          }
+          rows.push({ iso: "", trabajo: line.trim() });
+        });
+        return rows;
+      }
+
+      function histSerialize(rows) {
+        return rows
+          .map((r) => {
+            const t = String(r.trabajo || "").replace(/\s*[\r\n]+\s*/g, " ").trim();
+            const f = histIsoToEs(r.iso);
+            if (!t && !f) return "";
+            return f ? (t ? `${f}: ${t}` : `${f}:`) : t;
+          })
+          .filter(Boolean)
+          .join("\n");
+      }
+
+      function histAutosize(el) {
+        if (!el.scrollHeight) return; // campo oculto: se ajusta al enfocarlo
+        el.style.height = "auto";
+        el.style.height = el.scrollHeight + 2 + "px";
+      }
+
+      function histCreateRow(r) {
+        const div = document.createElement("div");
+        div.className = "hist-fila";
+        const fecha = document.createElement("input");
+        fecha.type = "date";
+        fecha.className = "input-control input-compact hist-fecha-input";
+        fecha.setAttribute("aria-label", "Fecha del trabajo");
+        fecha.value = r.iso || "";
+        const trabajo = document.createElement("textarea");
+        trabajo.id = "hist_trabajo_" + ++histSeq;
+        trabajo.className = "textarea-control textarea-compact hist-trabajo-input";
+        trabajo.setAttribute("aria-label", "Trabajo realizado");
+        trabajo.value = r.trabajo || "";
+        trabajo.rows = Math.min(6, Math.max(1, Math.ceil((r.trabajo || "").length / 30)));
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "hist-btn-del";
+        del.setAttribute("aria-label", "Borrar este trabajo");
+        del.title = "Borrar";
+        del.textContent = "×";
+        div.append(fecha, trabajo, del);
+        return div;
+      }
+
+      // Rellena la tabla desde el texto guardado y deja en blanco la fila de entrada
+      function histRender(text) {
+        const cont = document.getElementById("histFilas");
+        cont.textContent = "";
+        histParse(text).forEach((r) => cont.appendChild(histCreateRow(r)));
+        document.getElementById("histNuevaFecha").value = "";
+        const nuevo = document.getElementById("histNuevoTrabajo");
+        nuevo.value = "";
+        nuevo.style.height = "";
+      }
+
+      // Devuelve el texto a guardar: la fila nueva (si tiene trabajo) arriba y después las demás filas
+      function histCollect() {
+        const rows = [];
+        const nt = document.getElementById("histNuevoTrabajo").value;
+        if (nt.trim()) rows.push({ iso: document.getElementById("histNuevaFecha").value, trabajo: nt });
+        document.querySelectorAll("#histFilas .hist-fila").forEach((div) => {
+          rows.push({
+            iso: div.querySelector(".hist-fecha-input").value,
+            trabajo: div.querySelector(".hist-trabajo-input").value
+          });
+        });
+        return histSerialize(rows);
+      }
+
+      (function initHistorialTrabajos() {
+        const tabla = document.getElementById("histTabla");
+        document.getElementById("histFilas").addEventListener("click", (e) => {
+          const btn = e.target.closest(".hist-btn-del");
+          if (btn) btn.closest(".hist-fila").remove();
+        });
+        tabla.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && e.target.classList.contains("hist-trabajo-input")) e.preventDefault();
+        });
+        tabla.addEventListener("input", (e) => {
+          const el = e.target;
+          if (!el.classList.contains("hist-trabajo-input")) return;
+          if (/[\r\n]/.test(el.value)) {
+            el.value = el.value.replace(/\s*[\r\n]+\s*/g, " ");
+            textFieldLast.set(el.id, el.value);
+          }
+          histAutosize(el);
+        });
+        tabla.addEventListener("focusin", (e) => {
+          if (e.target.classList.contains("hist-trabajo-input")) histAutosize(e.target);
+        });
+      })();
+
       function fillFichaInputs(ficha, fallbackLat = null, fallbackLng = null) {
         const f = migrateFichaToV3(ficha, ficha?.puntoId || "", fallbackLat, fallbackLng);
         const idUb = f.identificacionUbicacion;
@@ -3237,7 +3426,7 @@
         document.getElementById("f_prioridadEjecucion").value = dict.prioridadEjecucion || "";
         document.getElementById("f_proximaRevision").value =
           normalizeDateForInput(dict.proximaRevision) || normalizeDateForInput(f.fechaRevision) || "";
-        document.getElementById("f_historialTrabajos").value = dict.historialTrabajos || "";
+        histRender(dict.historialTrabajos || "");
         document.getElementById("f_observacionesEspecificaciones").value = dict.observacionesEspecificaciones || "";
       }
 
@@ -3324,7 +3513,7 @@
             actuacionPrescrita: document.getElementById("f_actuacionPrescrita").value.trim(),
             prioridadEjecucion: document.getElementById("f_prioridadEjecucion").value,
             proximaRevision: proximaRevVal,
-            historialTrabajos: document.getElementById("f_historialTrabajos").value.trim(),
+            historialTrabajos: histCollect(),
             observacionesEspecificaciones: document.getElementById("f_observacionesEspecificaciones").value.trim()
           },
           updatedAt: new Date().toISOString()
@@ -4944,8 +5133,9 @@ ${url}`;
       });
 
       // ===== Campos de texto de la ficha: mayúsculas en lo que se escribe o dicta con el teclado =====
-      const TEXT_FIELD_IDS = ["pointDescInput", "f_direccionEjemplar", "f_inspector", "f_especie", "f_historialEntorno", "f_agentesBioticosSignosySintomas", "f_agentesAbioticosSignosySintomas", "f_suelo", "f_cuelloRadicular", "f_tronco", "f_cruz", "f_copa", "f_cambiosDinamicaViento", "f_dianasFijas", "f_dianasMovibles", "f_equipoOtro", "f_actuacionPrescrita", "f_historialTrabajos", "f_observacionesEspecificaciones"];
+      const TEXT_FIELD_IDS = ["pointDescInput", "f_direccionEjemplar", "f_inspector", "f_especie", "f_historialEntorno", "f_agentesBioticosSignosySintomas", "f_agentesAbioticosSignosySintomas", "f_suelo", "f_cuelloRadicular", "f_tronco", "f_cruz", "f_copa", "f_cambiosDinamicaViento", "f_dianasFijas", "f_dianasMovibles", "f_equipoOtro", "f_actuacionPrescrita", "f_observacionesEspecificaciones"];
       const TEXT_FIELD_SET = new Set(TEXT_FIELD_IDS);
+      const isTextFieldEl = (el) => TEXT_FIELD_SET.has(el.id) || (el.classList && el.classList.contains("hist-trabajo-input"));
       const textFieldLast = new Map(); // id -> último valor procesado
 
       function snapshotTextField(el) {
@@ -4988,14 +5178,14 @@ ${url}`;
 
       // En fase de captura para que se aplique antes que otros escuchadores del campo
       document.addEventListener("focusin", (e) => {
-        if (TEXT_FIELD_SET.has(e.target.id)) snapshotTextField(e.target);
+        if (isTextFieldEl(e.target)) snapshotTextField(e.target);
       }, true);
       document.addEventListener("input", (e) => {
-        if (!TEXT_FIELD_SET.has(e.target.id) || e.isComposing) return;
+        if (!isTextFieldEl(e.target) || e.isComposing) return;
         capitalizeInsertedText(e.target);
       }, true);
       document.addEventListener("compositionend", (e) => {
-        if (TEXT_FIELD_SET.has(e.target.id)) capitalizeInsertedText(e.target);
+        if (isTextFieldEl(e.target)) capitalizeInsertedText(e.target);
       }, true);
 
       function haversineMeters(lat1, lon1, lat2, lon2) {
