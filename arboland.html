@@ -1188,7 +1188,7 @@
     }
     .hist-cabecera, .hist-fila {
       display: grid;
-      grid-template-columns: 132px 1fr 34px;
+      grid-template-columns: 132px minmax(0, 1fr) 34px;
       gap: 6px;
       align-items: start;
     }
@@ -1239,6 +1239,24 @@
       font-weight: 700;
       line-height: 1;
       cursor: pointer;
+    }
+    .hist-fila > *, .hist-cabecera > * { min-width: 0; }
+    .hist-fila input[type="date"] { min-width: 0; max-width: 100%; }
+
+    /* Móvil: fecha y borrar en una línea y el trabajo debajo, para que no se solapen */
+    @media (max-width: 480px) {
+      .hist-cabecera { display: none; }
+      #histFilas { gap: 10px; }
+      .hist-fila {
+        grid-template-columns: minmax(0, 1fr) 34px;
+        grid-template-areas: "fecha del" "trabajo trabajo";
+        row-gap: 4px;
+      }
+      .hist-fila > .hist-fecha-input,
+      .hist-fila > .hist-fecha-wrap { grid-area: fecha; }
+      .hist-fila > .hist-trabajo-input { grid-area: trabajo; }
+      .hist-fila > .hist-btn-del,
+      .hist-fila > span { grid-area: del; }
     }
 
     .multi-check-grid {
