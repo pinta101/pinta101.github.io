@@ -1180,6 +1180,74 @@
       resize: vertical;
     }
 
+    /* Historial de trabajos: tabla Fecha / Trabajo */
+    .hist-tabla {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .hist-cabecera, .hist-fila {
+      display: grid;
+      grid-template-columns: 124px minmax(0, 1fr);
+      gap: 6px;
+      align-items: start;
+    }
+    .hist-cabecera {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 0 2px;
+    }
+    #histFilas {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .hist-fila .textarea-compact {
+      min-height: 38px;
+      resize: none;
+      overflow-y: auto;
+      line-height: 1.35;
+      field-sizing: content;
+    }
+    /* Filas anteriores en gris; al editarlas recuperan el fondo blanco */
+    #histFilas .input-control,
+    #histFilas .textarea-control {
+      background: #f1f5f9;
+      color: #64748b;
+      border-color: #e2e8f0;
+    }
+    #histFilas .input-control:focus,
+    #histFilas .textarea-control:focus {
+      background: #fff;
+      color: var(--text-main);
+      border-color: var(--accent);
+    }
+    .hist-fecha-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .hist-fila > *, .hist-cabecera > * { min-width: 0; }
+    .hist-fila input[type="date"],
+    .hist-fecha-wrap input[type="date"] {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      min-height: 38px;
+      box-sizing: border-box;
+      text-align: left;
+      overflow: hidden;
+      padding-left: 8px;
+      padding-right: 6px;
+      font-size: 13px;
+    }
+    .hist-fila input[type="date"]::-webkit-date-and-time-value { text-align: left; min-height: 1.2em; }
+    .hist-fila input[type="date"]::-webkit-datetime-edit { padding: 0; }
+
     .multi-check-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -1658,7 +1726,7 @@
 
               <div class="field-group ficha-span-2">
                 <div class="field-label"><label for="f_inspector">Inspector</label></div>
-                <textarea id="f_inspector" class="textarea-control textarea-compact" rows="2" placeholder="Nombre del inspector"></textarea>
+                <input id="f_inspector" class="input-control input-compact" type="text" placeholder="Nombre del inspector" />
               </div>
 
               <div class="field-group">
@@ -2181,6 +2249,20 @@
               </div>
 
               <div class="field-group ficha-span-2">
+                <div class="field-label"><label for="histNuevoTrabajo">Historial de trabajos</label></div>
+                <div class="hist-tabla" id="histTabla">
+                  <div class="hist-cabecera"><span>Fecha</span><span>Trabajo</span></div>
+                  <div class="hist-fila hist-fila-nueva">
+                    <div class="hist-fecha-wrap">
+                      <input id="histNuevaFecha" class="input-control input-compact" type="date" aria-label="Fecha del nuevo trabajo" />
+                    </div>
+                    <textarea id="histNuevoTrabajo" class="textarea-control textarea-compact hist-trabajo-input" rows="1" placeholder="Nuevo trabajo realizado (poda, tratamiento, etc.)"></textarea>
+                  </div>
+                  <div id="histFilas"></div>
+                </div>
+              </div>
+
+              <div class="field-group ficha-span-2">
                 <div class="field-label"><label for="f_observacionesEspecificaciones">Observaciones / especificaciones</label></div>
                 <textarea id="f_observacionesEspecificaciones" class="textarea-control textarea-compact" placeholder="Observaciones o especificaciones adicionales"></textarea>
               </div>
@@ -2260,29 +2342,33 @@
       <div class="data-grid">
         <button id="exportKmlBtn" class="data-card-btn" type="button">
           <span class="data-card-icon" data-icon="globe" data-size="20"></span>
-          <span>Exportar KML</span>
+          <span>Exportar KML (puntos sin ficha y sin foto)</span>
         </button>
         <label class="data-card-btn" style="cursor:pointer;">
           <span class="data-card-icon" data-icon="download" data-size="20"></span>
-          <span>Importar KML</span>
+          <span>Importar KML (puntos solamente)</span>
           <input id="importFileInput" type="file" accept=".kml,.xml,application/vnd.google-earth.kml+xml,application/xml,text/xml" hidden />
         </label>
         <button id="exportBundleBtn" class="data-card-btn" type="button">
           <span class="data-card-icon" data-icon="packageOut" data-size="20"></span>
-          <span>Exportar JSON</span>
+          <span>Exportar JSON (puntos con ficha y con foto)</span>
         </button>
         <label class="data-card-btn" style="cursor:pointer;">
           <span class="data-card-icon" data-icon="packageIn" data-size="20"></span>
-          <span>Importar JSON</span>
+          <span>Importar JSON (puntos con ficha y con foto)</span>
           <input id="importBundleInput" type="file" accept=".json,.txt,application/json,text/plain" hidden />
         </label>
+        <button id="exportKmlRichBtn" class="data-card-btn wide-card" type="button" style="flex-direction:row; justify-content:center;">
+          <span class="data-card-icon" data-icon="globe" data-size="20"></span>
+          <span>Exportar KML enriquecido Municipio (puntos con ficha en la descripción y con foto)</span>
+        </button>
         <button id="shareBundleBtn" class="data-card-btn wide-card" type="button" style="flex-direction:row; justify-content:center;">
           <span class="data-card-icon" data-icon="packageOut" data-size="20"></span>
-          <span>Exportar JSON Municipio</span>
+          <span>Exportar JSON Municipio (puntos con ficha y con foto)</span>
         </button>
         <button id="exportGpkgBtn" class="data-card-btn wide-card" type="button" style="flex-direction:row; justify-content:center;">
           <span class="data-card-icon" data-icon="globe" data-size="20"></span>
-          <span id="exportGpkgLabel">Exportar GeoPackage (QGIS) Municipio</span>
+          <span id="exportGpkgLabel">Exportar GeoPackage (QGIS) Municipio (puntos con ficha y con foto)</span>
         </button>
         <button id="clearAllBtn" class="data-card-btn danger-card" type="button">
           <span data-icon="alert" data-size="18"></span>
@@ -2679,6 +2765,7 @@
             actuacionPrescrita: "",
             prioridadEjecucion: "",
             proximaRevision: "",
+            historialTrabajos: "",
             observacionesEspecificaciones: ""
           },
           updatedAt: new Date().toISOString()
@@ -2812,6 +2899,7 @@
               "",
             prioridadEjecucion: dict.prioridadEjecucion || raw.datosFinales?.prioridad || "",
             proximaRevision: legacyProxima || legacyRev || "",
+            historialTrabajos: dict.historialTrabajos || "",
             observacionesEspecificaciones:
               dict.observacionesEspecificaciones ||
               [raw.datosFinales?.observaciones, raw.datosFinales?.especificaciones].filter(Boolean).join(" — ") ||
@@ -3141,6 +3229,114 @@
         document.getElementById(id).addEventListener("change", updateAlarp);
       });
 
+      // ===== Historial de trabajos: tabla Fecha / Trabajo =====
+      // Se guarda en un único campo de texto, una línea por trabajo ("dd/mm/aaaa: Trabajo"), el más reciente arriba.
+      let histSeq = 0;
+      const HIST_LINE_RE = /^\s*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})\s*[:\-–—]\s*(.*)$/;
+
+      function histIsoToEs(iso) {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+        return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
+      }
+
+      function histParse(text) {
+        const rows = [];
+        String(text || "").split(/\r?\n/).forEach((line) => {
+          if (!line.trim()) return;
+          const m = HIST_LINE_RE.exec(line);
+          if (m) {
+            const iso = normalizeDateForInput(`${m[1]}/${m[2]}/${m[3]}`);
+            const d = new Date(iso + "T00:00:00");
+            if (iso && !isNaN(d.getTime()) && d.getDate() === Number(m[1])) {
+              rows.push({ iso, trabajo: m[4].trim() });
+              return;
+            }
+          }
+          rows.push({ iso: "", trabajo: line.trim() });
+        });
+        return rows;
+      }
+
+      function histSerialize(rows) {
+        return rows
+          .map((r) => {
+            const t = String(r.trabajo || "").replace(/\s*[\r\n]+\s*/g, " ").trim();
+            const f = histIsoToEs(r.iso);
+            if (!t) return ""; // sin trabajo la fila se elimina (así se borra una línea)
+            return f ? `${f}: ${t}` : t;
+          })
+          .filter(Boolean)
+          .join("\n");
+      }
+
+      function histAutosize(el) {
+        if (!el.scrollHeight) return; // campo oculto: se ajusta al enfocarlo
+        el.style.height = "auto";
+        el.style.height = el.scrollHeight + 2 + "px";
+      }
+
+      function histCreateRow(r) {
+        const div = document.createElement("div");
+        div.className = "hist-fila";
+        const fecha = document.createElement("input");
+        fecha.type = "date";
+        fecha.className = "input-control input-compact hist-fecha-input";
+        fecha.setAttribute("aria-label", "Fecha del trabajo");
+        fecha.value = r.iso || "";
+        const trabajo = document.createElement("textarea");
+        trabajo.id = "hist_trabajo_" + ++histSeq;
+        trabajo.className = "textarea-control textarea-compact hist-trabajo-input";
+        trabajo.setAttribute("aria-label", "Trabajo realizado");
+        trabajo.value = r.trabajo || "";
+        trabajo.rows = Math.min(6, Math.max(1, Math.ceil((r.trabajo || "").length / 30)));
+        div.append(fecha, trabajo);
+        return div;
+      }
+
+      // Rellena la tabla desde el texto guardado y deja en blanco la fila de entrada
+      function histRender(text) {
+        const cont = document.getElementById("histFilas");
+        cont.textContent = "";
+        histParse(text).forEach((r) => cont.appendChild(histCreateRow(r)));
+        document.getElementById("histNuevaFecha").value = "";
+        const nuevo = document.getElementById("histNuevoTrabajo");
+        nuevo.value = "";
+        nuevo.style.height = "";
+      }
+
+      // Devuelve el texto a guardar: la fila nueva (si tiene trabajo) arriba y después las demás filas
+      function histCollect() {
+        const rows = [];
+        const nt = document.getElementById("histNuevoTrabajo").value;
+        if (nt.trim()) rows.push({ iso: document.getElementById("histNuevaFecha").value, trabajo: nt });
+        document.querySelectorAll("#histFilas .hist-fila").forEach((div) => {
+          rows.push({
+            iso: div.querySelector(".hist-fecha-input").value,
+            trabajo: div.querySelector(".hist-trabajo-input").value
+          });
+        });
+        return histSerialize(rows);
+      }
+
+      (function initHistorialTrabajos() {
+        const tabla = document.getElementById("histTabla");
+        tabla.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && e.target.classList.contains("hist-trabajo-input")) e.preventDefault();
+        });
+        tabla.addEventListener("input", (e) => {
+          const el = e.target;
+          if (!el.classList.contains("hist-trabajo-input")) return;
+          if (/[\r\n]/.test(el.value)) {
+            el.value = el.value.replace(/\s*[\r\n]+\s*/g, " ");
+            textFieldLast.set(el.id, el.value);
+          }
+          histAutosize(el);
+        });
+        tabla.addEventListener("focusin", (e) => {
+          if (e.target.classList.contains("hist-trabajo-input")) histAutosize(e.target);
+        });
+      })();
+
       function fillFichaInputs(ficha, fallbackLat = null, fallbackLng = null) {
         const f = migrateFichaToV3(ficha, ficha?.puntoId || "", fallbackLat, fallbackLng);
         const idUb = f.identificacionUbicacion;
@@ -3226,6 +3422,7 @@
         document.getElementById("f_prioridadEjecucion").value = dict.prioridadEjecucion || "";
         document.getElementById("f_proximaRevision").value =
           normalizeDateForInput(dict.proximaRevision) || normalizeDateForInput(f.fechaRevision) || "";
+        histRender(dict.historialTrabajos || "");
         document.getElementById("f_observacionesEspecificaciones").value = dict.observacionesEspecificaciones || "";
       }
 
@@ -3312,6 +3509,7 @@
             actuacionPrescrita: document.getElementById("f_actuacionPrescrita").value.trim(),
             prioridadEjecucion: document.getElementById("f_prioridadEjecucion").value,
             proximaRevision: proximaRevVal,
+            historialTrabajos: histCollect(),
             observacionesEspecificaciones: document.getElementById("f_observacionesEspecificaciones").value.trim()
           },
           updatedAt: new Date().toISOString()
@@ -3815,7 +4013,7 @@
 
       const markerCluster = L.markerClusterGroup({
         maxClusterRadius: 55,
-        disableClusteringAtZoom: 18,
+        disableClusteringAtZoom: 19,
         showCoverageOnHover: false,
         removeOutsideVisibleBounds: true,
         animate: false,
@@ -3979,7 +4177,7 @@
         return icon;
       }
 
-      const PHOTO_ZOOM = 18;
+      const PHOTO_ZOOM = 19;
       const PHOTO_SIZE = 60;
       function createPointPhotoIcon(colorId, ringKind, photoUrl, size) {
         const cat = getCategory(colorId);
@@ -4933,6 +5131,7 @@ ${url}`;
       // ===== Campos de texto de la ficha: mayúsculas en lo que se escribe o dicta con el teclado =====
       const TEXT_FIELD_IDS = ["pointDescInput", "f_direccionEjemplar", "f_inspector", "f_especie", "f_historialEntorno", "f_agentesBioticosSignosySintomas", "f_agentesAbioticosSignosySintomas", "f_suelo", "f_cuelloRadicular", "f_tronco", "f_cruz", "f_copa", "f_cambiosDinamicaViento", "f_dianasFijas", "f_dianasMovibles", "f_equipoOtro", "f_actuacionPrescrita", "f_observacionesEspecificaciones"];
       const TEXT_FIELD_SET = new Set(TEXT_FIELD_IDS);
+      const isTextFieldEl = (el) => TEXT_FIELD_SET.has(el.id) || (el.classList && el.classList.contains("hist-trabajo-input"));
       const textFieldLast = new Map(); // id -> último valor procesado
 
       function snapshotTextField(el) {
@@ -4975,14 +5174,14 @@ ${url}`;
 
       // En fase de captura para que se aplique antes que otros escuchadores del campo
       document.addEventListener("focusin", (e) => {
-        if (TEXT_FIELD_SET.has(e.target.id)) snapshotTextField(e.target);
+        if (isTextFieldEl(e.target)) snapshotTextField(e.target);
       }, true);
       document.addEventListener("input", (e) => {
-        if (!TEXT_FIELD_SET.has(e.target.id) || e.isComposing) return;
+        if (!isTextFieldEl(e.target) || e.isComposing) return;
         capitalizeInsertedText(e.target);
       }, true);
       document.addEventListener("compositionend", (e) => {
-        if (TEXT_FIELD_SET.has(e.target.id)) capitalizeInsertedText(e.target);
+        if (isTextFieldEl(e.target)) capitalizeInsertedText(e.target);
       }, true);
 
       function haversineMeters(lat1, lon1, lat2, lon2) {
@@ -5159,7 +5358,94 @@ ${url}`;
         return `${nLng},${nLat},${nAlt}`;
       }
 
-      function buildKmlString(sourcePoints) {
+      /* Campos de la ficha en el orden del formulario (la foto no se incluye). */
+      const KML_ENRICHED_FIELDS = [
+        ["identificacionUbicacion", "direccionEjemplar", "Dirección del ejemplar"],
+        ["identificacionUbicacion", "municipioEjemplar", "Municipio"],
+        ["identificacionUbicacion", "inspector", "Inspector"],
+        ["identificacionUbicacion", "fechaInspeccion", "Fecha de inspección"],
+        ["identificacionUbicacion", "codigoId", "Código ID"],
+        ["identificacionUbicacion", "coordenadasGps", "Coordenadas GPS"],
+        ["identificacionUbicacion", "especie", "Especie"],
+        ["identificacionUbicacion", "edadCronologica", "Edad cronológica"],
+        ["identificacionUbicacion", "tipoInspeccion", "Tipo inspección"],
+        ["caracteristicasFisicasEstado", "altura", "Altura"],
+        ["caracteristicasFisicasEstado", "perimetroTronco", "Perímetro del tronco"],
+        ["caracteristicasFisicasEstado", "diametroCopa", "Diámetro de copa"],
+        ["caracteristicasFisicasEstado", "historialEntorno", "Historial del entorno"],
+        ["caracteristicasFisicasEstado", "estadoFisiologico", "Estado fisiológico"],
+        ["caracteristicasFisicasEstado", "vitalidad", "Vitalidad"],
+        ["caracteristicasFisicasEstado", "vegetacion", "Vegetación"],
+        ["agentesBioticosAbioticos", "agentesBioticosSignosySintomas", "Agentes bióticos: signos y síntomas"],
+        ["agentesBioticosAbioticos", "agentesAbioticosSignosySintomas", "Agentes abióticos: signos y síntomas"],
+        ["biomecanicaEstatica", "suelo", "Suelo"],
+        ["biomecanicaEstatica", "cuelloRadicular", "Cuello radicular"],
+        ["biomecanicaEstatica", "tronco", "Tronco"],
+        ["biomecanicaEstatica", "cruz", "Cruz"],
+        ["biomecanicaEstatica", "copa", "Copa"],
+        ["biomecanicaEstatica", "exposicionViento", "Exposición al viento"],
+        ["biomecanicaEstatica", "carga", "Carga"],
+        ["biomecanicaEstatica", "palanca", "Palanca"],
+        ["biomecanicaEstatica", "excentricidad", "Excentricidad"],
+        ["biomecanicaEstatica", "inclinacionTronco", "Inclinación del tronco"],
+        ["biomecanicaEstatica", "inclinacionGrados", "Inclinación: grados"],
+        ["biomecanicaEstatica", "corregidaEnCopa", "¿Corregida en copa?"],
+        ["biomecanicaEstatica", "cambiosDinamicaViento", "Cambios en la dinámica del viento"],
+        ["evaluacionDianas", "dianasFijas", "Dianas fijas"],
+        ["evaluacionDianas", "dianasMovibles", "Dianas movibles"],
+        ["evaluacionDianas", "dianasMoviles", "Dianas móviles"],
+        ["evaluacionDianas", "nivelesPermanenciaHumana", "Niveles de permanencia humana"],
+        ["evaluacionDianas", "frecuenciaPasoHumano", "Frecuencia de paso humano"],
+        ["evaluacionDianas", "frecuenciaPasoVehiculos", "Frecuencia de paso de vehículos"],
+        ["evaluacionDianas", "equipoEmpleado", "Equipo empleado"],
+        ["evaluacionDianas", "equipoOtro", "Equipo: otro"],
+        ["valoracionTraq", "probabilidadFallo", "Probabilidad de fallo"],
+        ["valoracionTraq", "probabilidadImpacto", "Probabilidad de impacto"],
+        ["valoracionTraq", "consecuenciasFallo", "Consecuencias del fallo"],
+        ["valoracionTraq", "nivelRiesgoTraq", "Nivel de riesgo TRAQ"],
+        ["valoracionAlarp", "factorDiana", "Factor diana"],
+        ["valoracionAlarp", "factorTamano", "Factor tamaño"],
+        ["valoracionAlarp", "factorFallo", "Factor fallo"],
+        ["valoracionAlarp", "riesgoDanoAlarp", "Riesgo de daño (ALARP)"],
+        ["valoracionAlarp", "resultadoAlarp", "Resultado ALARP"],
+        ["dictamenActuacion", "nivelRiesgoGlobal", "Nivel de riesgo global"],
+        ["dictamenActuacion", "actuacionPrescrita", "Actuación prescrita"],
+        ["dictamenActuacion", "riesgoResidual", "Riesgo residual"],
+        ["dictamenActuacion", "prioridadEjecucion", "Prioridad de ejecución"],
+        ["dictamenActuacion", "proximaRevision", "Próxima revisión"],
+        ["dictamenActuacion", "historialTrabajos", "Historial de trabajos"],
+        ["dictamenActuacion", "observacionesEspecificaciones", "Observaciones / especificaciones"]
+      ];
+
+      /** HTML de la descripción: "<b>Título:</b> contenido" separados por línea en blanco. Sin vacíos ni foto. */
+      function buildEnrichedDescriptionHtml(pt) {
+        const blocks = [];
+        const add = (title, value) => {
+          const text = Array.isArray(value)
+            ? value.map((v) => String(v == null ? "" : v).trim()).filter(Boolean).join(", ")
+            : String(value == null ? "" : value).trim();
+          if (!text) return;
+          blocks.push(`<b>${escapeHtml(title)}:</b> ${escapeHtml(text).replace(/\r?\n/g, "<br>")}`);
+        };
+        const ficha = pt.puntoId ? fichasCache.get(pt.puntoId) : null;
+        // Foto (si existe) al principio, incrustada en base64
+        const photoUrl = ficha && ficha.identificacionUbicacion
+          ? String(ficha.identificacionUbicacion.fotografiaEjemplarDataUrl || "")
+          : "";
+        if (/^data:image\/[a-z0-9.+-]+;base64,/i.test(photoUrl)) {
+          blocks.push(`<img src="${photoUrl}" width="300" />`);
+        }
+        add("Descripción", pt.description);
+        if (ficha) {
+          KML_ENRICHED_FIELDS.forEach(([section, key, title]) => {
+            const sec = ficha[section];
+            add(title, sec ? sec[key] : "");
+          });
+        }
+        return blocks.join("<br><br>");
+      }
+
+      function buildKmlString(sourcePoints, enriched = false) {
         const pts = Array.isArray(sourcePoints) ? sourcePoints : points;
         const stylesXml = CATEGORIES.map(
             (c) => `
@@ -5168,7 +5454,7 @@ ${url}`;
           <color>${c.kmlColor}</color>
           <scale>1.1</scale>
           <Icon>
-            <href>https://maps.google.com/mapfiles/kml/paddle/${c.id === "amber" ? "ylw" : c.id === "purple" ? "purple" : c.id}-circle.png</href>
+            <href>https://maps.google.com/mapfiles/kml/paddle/wht-circle.png</href>
           </Icon>
         </IconStyle>
       </Style>`
@@ -5180,10 +5466,17 @@ ${url}`;
             const coordStr = formatKmlCoordTuple(pt.lat, pt.lng, 0);
             if (!coordStr) return "";
             const descClean = String(pt.description || "").trim();
-            const descXml = descClean
+            let descXml = descClean
               ? `
       <description><![CDATA[${escapeHtml(descClean)}]]></description>`
               : "";
+            if (enriched) {
+              const richHtml = buildEnrichedDescriptionHtml(pt);
+              descXml = richHtml
+                ? `
+      <description><![CDATA[${richHtml}]]></description>`
+                : "";
+            }
 
             return `
     <Placemark id="${escapeXml(pt.puntoId)}">
@@ -5476,6 +5769,26 @@ ${url}`;
         const kml = buildKmlString();
         downloadFile(`${dateTimeStamp()}-puntos_arbolado.kml`, kml, "application/vnd.google-earth.kml+xml;charset=utf-8");
         showToast("KML exportado", "globe");
+      });
+
+      document.getElementById("exportKmlRichBtn").addEventListener("click", () => {
+        const exportPts = getExportPointsForMunicipio();
+        if (!exportPts.length) {
+          showToast("No hay datos para exportar");
+          return;
+        }
+        try {
+          const kml = buildKmlString(exportPts, true);
+          downloadFile(
+            `${dateTimeStamp()}-puntos_arbolado_enriquecido_${municipioFileTag()}.kml`,
+            kml,
+            "application/vnd.google-earth.kml+xml;charset=utf-8"
+          );
+          showToast("KML enriquecido exportado", "globe");
+        } catch (err) {
+          console.error("Error exportando KML enriquecido:", err);
+          showToast("No se pudo exportar el KML", "alert");
+        }
       });
 
       document.getElementById("exportBundleBtn").addEventListener("click", () => {
