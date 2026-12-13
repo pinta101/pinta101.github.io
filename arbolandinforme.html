@@ -173,6 +173,7 @@ const ORDEN_DICTAMEN = [
   'riesgoResidual',
   'prioridadEjecucion',
   'proximaRevision',
+  'historialTrabajos',
   'observacionesEspecificaciones'
 ];
 
@@ -232,6 +233,7 @@ const CAMPOS = {
   actuacionPrescrita:      'Actuación prescrita',
   prioridadEjecucion:      'Prioridad de ejecución',
   proximaRevision:         'Próxima revisión',
+  historialTrabajos:       'Historial de trabajos',
   observacionesEspecificaciones:'Observaciones / especificaciones'
 };
 
@@ -1391,6 +1393,8 @@ async function generarPDFFicha(x){
   item('Prioridad de ejecución:',O(['Baja','Media','Alta','Muy alta','Inminente'],dic.prioridadEjecucion));
   const pr=partesFecha(dic.proximaRevision||f.fechaRevision);
   item('Próxima Revisión:',[{c:pr[0],w:8},{t:'/ '},{c:pr[1],w:8},{t:'/ '},{c:pr[2],w:12}]);
+  item('Historial de Trabajos:',[]);
+  lineas(M+7,dic.historialTrabajos,4);
   item('Observaciones / Especificaciones:',[]);
   lineas(M+7,dic.observacionesEspecificaciones,4);
 

@@ -2181,6 +2181,11 @@
               </div>
 
               <div class="field-group ficha-span-2">
+                <div class="field-label"><label for="f_historialTrabajos">Historial de trabajos</label></div>
+                <textarea id="f_historialTrabajos" class="textarea-control textarea-compact" placeholder="Trabajos realizados previamente (podas, tratamientos, etc). Sugerencia formato: Fecha - trabajo"></textarea>
+              </div>
+
+              <div class="field-group ficha-span-2">
                 <div class="field-label"><label for="f_observacionesEspecificaciones">Observaciones / especificaciones</label></div>
                 <textarea id="f_observacionesEspecificaciones" class="textarea-control textarea-compact" placeholder="Observaciones o especificaciones adicionales"></textarea>
               </div>
@@ -2683,6 +2688,7 @@
             actuacionPrescrita: "",
             prioridadEjecucion: "",
             proximaRevision: "",
+            historialTrabajos: "",
             observacionesEspecificaciones: ""
           },
           updatedAt: new Date().toISOString()
@@ -2816,6 +2822,7 @@
               "",
             prioridadEjecucion: dict.prioridadEjecucion || raw.datosFinales?.prioridad || "",
             proximaRevision: legacyProxima || legacyRev || "",
+            historialTrabajos: dict.historialTrabajos || "",
             observacionesEspecificaciones:
               dict.observacionesEspecificaciones ||
               [raw.datosFinales?.observaciones, raw.datosFinales?.especificaciones].filter(Boolean).join(" — ") ||
@@ -3230,6 +3237,7 @@
         document.getElementById("f_prioridadEjecucion").value = dict.prioridadEjecucion || "";
         document.getElementById("f_proximaRevision").value =
           normalizeDateForInput(dict.proximaRevision) || normalizeDateForInput(f.fechaRevision) || "";
+        document.getElementById("f_historialTrabajos").value = dict.historialTrabajos || "";
         document.getElementById("f_observacionesEspecificaciones").value = dict.observacionesEspecificaciones || "";
       }
 
@@ -3316,6 +3324,7 @@
             actuacionPrescrita: document.getElementById("f_actuacionPrescrita").value.trim(),
             prioridadEjecucion: document.getElementById("f_prioridadEjecucion").value,
             proximaRevision: proximaRevVal,
+            historialTrabajos: document.getElementById("f_historialTrabajos").value.trim(),
             observacionesEspecificaciones: document.getElementById("f_observacionesEspecificaciones").value.trim()
           },
           updatedAt: new Date().toISOString()
@@ -4935,7 +4944,7 @@ ${url}`;
       });
 
       // ===== Campos de texto de la ficha: mayúsculas en lo que se escribe o dicta con el teclado =====
-      const TEXT_FIELD_IDS = ["pointDescInput", "f_direccionEjemplar", "f_inspector", "f_especie", "f_historialEntorno", "f_agentesBioticosSignosySintomas", "f_agentesAbioticosSignosySintomas", "f_suelo", "f_cuelloRadicular", "f_tronco", "f_cruz", "f_copa", "f_cambiosDinamicaViento", "f_dianasFijas", "f_dianasMovibles", "f_equipoOtro", "f_actuacionPrescrita", "f_observacionesEspecificaciones"];
+      const TEXT_FIELD_IDS = ["pointDescInput", "f_direccionEjemplar", "f_inspector", "f_especie", "f_historialEntorno", "f_agentesBioticosSignosySintomas", "f_agentesAbioticosSignosySintomas", "f_suelo", "f_cuelloRadicular", "f_tronco", "f_cruz", "f_copa", "f_cambiosDinamicaViento", "f_dianasFijas", "f_dianasMovibles", "f_equipoOtro", "f_actuacionPrescrita", "f_historialTrabajos", "f_observacionesEspecificaciones"];
       const TEXT_FIELD_SET = new Set(TEXT_FIELD_IDS);
       const textFieldLast = new Map(); // id -> último valor procesado
 
@@ -5218,6 +5227,7 @@ ${url}`;
         ["dictamenActuacion", "riesgoResidual", "Riesgo residual"],
         ["dictamenActuacion", "prioridadEjecucion", "Prioridad de ejecución"],
         ["dictamenActuacion", "proximaRevision", "Próxima revisión"],
+        ["dictamenActuacion", "historialTrabajos", "Historial de trabajos"],
         ["dictamenActuacion", "observacionesEspecificaciones", "Observaciones / especificaciones"]
       ];
 
