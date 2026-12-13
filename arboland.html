@@ -153,16 +153,17 @@
 
     /* Nombre del punto sobre el mapa (solo con zoom cercano) */
     .leaflet-tooltip.pt-label {
-      background: rgba(255, 255, 255, 0.94);
+      background: rgba(255, 255, 255, 0.45);
       color: #0f172a;
-      border: 1px solid rgba(15, 23, 42, 0.18);
+      border: 1px solid rgba(15, 23, 42, 0.08);
       border-radius: 6px;
-      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
-      padding: 1px 6px;
+      box-shadow: none;
+      text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff;
+      padding: 1px 5px;
       font-size: 11px;
       font-weight: 600;
       line-height: 1.35;
-      max-width: 130px;
+      max-width: 100px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
