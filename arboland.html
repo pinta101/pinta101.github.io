@@ -1180,6 +1180,25 @@
       resize: vertical;
     }
 
+    /* Fechas de la ficha: que no se salgan por la derecha en el móvil */
+    #f_fechaInspeccion,
+    #f_proximaRevision {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      min-height: 38px;
+      box-sizing: border-box;
+      text-align: left;
+      overflow: hidden;
+    }
+    #f_fechaInspeccion::-webkit-date-and-time-value,
+    #f_proximaRevision::-webkit-date-and-time-value { text-align: left; min-height: 1.2em; }
+    #f_fechaInspeccion::-webkit-datetime-edit,
+    #f_proximaRevision::-webkit-datetime-edit { padding: 0; }
+
     /* Historial de trabajos: tabla Fecha / Trabajo */
     .hist-tabla {
       display: flex;
@@ -1188,7 +1207,7 @@
     }
     .hist-cabecera, .hist-fila {
       display: grid;
-      grid-template-columns: 132px minmax(0, 1fr) 34px;
+      grid-template-columns: 124px minmax(0, 1fr);
       gap: 6px;
       align-items: start;
     }
@@ -1228,36 +1247,25 @@
       flex-direction: column;
       gap: 4px;
     }
-    .hist-btn-del {
-      width: 34px;
-      height: 36px;
-      border-radius: 10px;
-      border: 1px solid #fecaca;
-      background: #fef2f2;
-      color: var(--danger);
-      font-size: 17px;
-      font-weight: 700;
-      line-height: 1;
-      cursor: pointer;
-    }
     .hist-fila > *, .hist-cabecera > * { min-width: 0; }
-    .hist-fila input[type="date"] { min-width: 0; max-width: 100%; }
-
-    /* Móvil: fecha y borrar en una línea y el trabajo debajo, para que no se solapen */
-    @media (max-width: 480px) {
-      .hist-cabecera { display: none; }
-      #histFilas { gap: 10px; }
-      .hist-fila {
-        grid-template-columns: minmax(0, 1fr) 34px;
-        grid-template-areas: "fecha del" "trabajo trabajo";
-        row-gap: 4px;
-      }
-      .hist-fila > .hist-fecha-input,
-      .hist-fila > .hist-fecha-wrap { grid-area: fecha; }
-      .hist-fila > .hist-trabajo-input { grid-area: trabajo; }
-      .hist-fila > .hist-btn-del,
-      .hist-fila > span { grid-area: del; }
+    .hist-fila input[type="date"],
+    .hist-fecha-wrap input[type="date"] {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      min-height: 38px;
+      box-sizing: border-box;
+      text-align: left;
+      overflow: hidden;
+      padding-left: 8px;
+      padding-right: 6px;
+      font-size: 13px;
     }
+    .hist-fila input[type="date"]::-webkit-date-and-time-value { text-align: left; min-height: 1.2em; }
+    .hist-fila input[type="date"]::-webkit-datetime-edit { padding: 0; }
 
     .multi-check-grid {
       display: grid;
@@ -2262,13 +2270,12 @@
               <div class="field-group ficha-span-2">
                 <div class="field-label"><label for="histNuevoTrabajo">Historial de trabajos</label></div>
                 <div class="hist-tabla" id="histTabla">
-                  <div class="hist-cabecera"><span>Fecha</span><span>Trabajo</span><span></span></div>
+                  <div class="hist-cabecera"><span>Fecha</span><span>Trabajo</span></div>
                   <div class="hist-fila hist-fila-nueva">
                     <div class="hist-fecha-wrap">
                       <input id="histNuevaFecha" class="input-control input-compact" type="date" aria-label="Fecha del nuevo trabajo" />
                     </div>
                     <textarea id="histNuevoTrabajo" class="textarea-control textarea-compact hist-trabajo-input" rows="1" placeholder="Nuevo trabajo realizado (poda, tratamiento, etc.)"></textarea>
-                    <span></span>
                   </div>
                   <div id="histFilas"></div>
                 </div>
@@ -3274,8 +3281,8 @@
           .map((r) => {
             const t = String(r.trabajo || "").replace(/\s*[\r\n]+\s*/g, " ").trim();
             const f = histIsoToEs(r.iso);
-            if (!t && !f) return "";
-            return f ? (t ? `${f}: ${t}` : `${f}:`) : t;
+            if (!t) return ""; // sin trabajo la fila se elimina (así se borra una línea)
+            return f ? `${f}: ${t}` : t;
           })
           .filter(Boolean)
           .join("\n");
@@ -3301,13 +3308,7 @@
         trabajo.setAttribute("aria-label", "Trabajo realizado");
         trabajo.value = r.trabajo || "";
         trabajo.rows = Math.min(6, Math.max(1, Math.ceil((r.trabajo || "").length / 30)));
-        const del = document.createElement("button");
-        del.type = "button";
-        del.className = "hist-btn-del";
-        del.setAttribute("aria-label", "Borrar este trabajo");
-        del.title = "Borrar";
-        del.textContent = "×";
-        div.append(fecha, trabajo, del);
+        div.append(fecha, trabajo);
         return div;
       }
 
@@ -3338,10 +3339,6 @@
 
       (function initHistorialTrabajos() {
         const tabla = document.getElementById("histTabla");
-        document.getElementById("histFilas").addEventListener("click", (e) => {
-          const btn = e.target.closest(".hist-btn-del");
-          if (btn) btn.closest(".hist-fila").remove();
-        });
         tabla.addEventListener("keydown", (e) => {
           if (e.key === "Enter" && e.target.classList.contains("hist-trabajo-input")) e.preventDefault();
         });
