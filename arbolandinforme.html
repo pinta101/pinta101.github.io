@@ -166,6 +166,17 @@ const SECCIONES = {
   dictamenActuacion:             'Dictamen y actuación'
 };
 
+/** Orden de campos dentro de Características físicas y estado fisiológico (PDF con tablas) */
+const ORDEN_FISICAS = [
+  'altura',
+  'perimetroTronco',
+  'diametroCopa',
+  'estadoFisiologico',
+  'vitalidad',
+  'vegetacion',
+  'historialEntorno'
+];
+
 /** Orden de campos dentro de Dictamen y actuación (PDF con tablas) */
 const ORDEN_DICTAMEN = [
   'nivelRiesgoGlobal',
@@ -192,10 +203,10 @@ const CAMPOS = {
   altura:                  'Altura',
   perimetroTronco:         'Perímetro del tronco',
   diametroCopa:            'Diámetro de copa',
-  historialEntorno:        'Historial y entorno',
   estadoFisiologico:       'Estado fisiológico',
   vitalidad:               'Vitalidad',
   vegetacion:              'Vegetación',
+  historialEntorno:        'Historial y entorno',
   agentesBioticosSignosySintomas:'Agentes bióticos',
   agentesAbioticosSignosySintomas:'Agentes abióticos',
   suelo:                   'Suelo',
@@ -1079,6 +1090,12 @@ async function generarPDF(x, omitir){
         .filter(([,v])=>!omitir||!vacio(v))
         .map(([k,v])=>[k, formatValor(k,v)]);
       // Orden fijo en Dictamen: Nivel de riesgo global → Actuación prescrita → Riesgo residual → resto
+      if(key==='caracteristicasFisicasEstado'){
+        filas.sort((a,b)=>{
+          const ia=ORDEN_FISICAS.indexOf(a[0]), ib=ORDEN_FISICAS.indexOf(b[0]);
+          return (ia<0?999:ia)-(ib<0?999:ib);
+        });
+      }
       if(key==='dictamenActuacion'){
         filas.sort((a,b)=>{
           const ia=ORDEN_DICTAMEN.indexOf(a[0]), ib=ORDEN_DICTAMEN.indexOf(b[0]);
@@ -1297,10 +1314,10 @@ async function generarPDFFicha(x){
   item('Altura:',O([['0 - 5 m','0-5 m'],['5 - 10 m','5-10 m'],['10 - 15 m','10-15 m'],'+15 m'],fis.altura));
   item('Perímetro del tronco (a 1,30 m):',O(['< 50 cm','50 a 100 cm','100 a 150 cm','+150 cm'],fis.perimetroTronco));
   item('Diámetro de copa:',O(['< 5 m','5 a 10 m','10 a 15 m','15 a 20 m','+20 m'],fis.diametroCopa));
-  itemTexto('Historial del entorno (obras, zanjas, podas previas):',fis.historialEntorno);
   item('Estado fisiológico:',O(['Normal','Alterado','Moribundo'],fis.estadoFisiologico));
   item('Vitalidad:',O(['Normal','Baja','Muy baja'],fis.vitalidad));
   item('Vegetación (densidad/color foliar):',O(['Normal','Baja','Muy baja'],fis.vegetacion));
+  itemTexto('Historial del entorno (obras, zanjas, podas previas):',fis.historialEntorno);
 
   // =============== AGENTES ===============
   titulo('AGENTES BIÓTICOS Y ABIÓTICOS');

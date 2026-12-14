@@ -1867,12 +1867,6 @@
                 </select>
               </div>
 
-              <div class="field-group ficha-span-2">
-                <div class="field-label"><label for="f_historialEntorno">Historial del entorno</label></div>
-                <textarea id="f_historialEntorno" class="textarea-control textarea-compact" placeholder="Obras, zanjas, podas previas"></textarea>
-                <span class="field-guide">Obras, zanjas, podas previas</span>
-              </div>
-
               <div class="field-group">
                 <label class="field-label" for="f_estadoFisiologico">Estado fisiológico</label>
                 <select id="f_estadoFisiologico" class="select-control select-compact">
@@ -1902,6 +1896,12 @@
                   <option value="Muy baja">Muy baja</option>
                 </select>
                 <span class="field-guide">Densidad/color foliar</span>
+              </div>
+
+              <div class="field-group ficha-span-2">
+                <div class="field-label"><label for="f_historialEntorno">Historial del entorno</label></div>
+                <textarea id="f_historialEntorno" class="textarea-control textarea-compact" placeholder="Obras, zanjas, podas previas"></textarea>
+                <span class="field-guide">Obras, zanjas, podas previas</span>
               </div>
             </div>
           </div>
@@ -2732,10 +2732,10 @@
             altura: "",
             perimetroTronco: "",
             diametroCopa: "",
-            historialEntorno: "",
             estadoFisiologico: "",
             vitalidad: "",
-            vegetacion: ""
+            vegetacion: "",
+            historialEntorno: ""
           },
           agentesBioticosAbioticos: {
             agentesBioticosSignosySintomas: "",
@@ -2858,10 +2858,10 @@
             altura: cfEst.altura || raw.caracteristicasFisicas?.altura || "",
             perimetroTronco: cfEst.perimetroTronco || raw.caracteristicasFisicas?.perimetroTronco || "",
             diametroCopa: cfEst.diametroCopa || raw.caracteristicasFisicas?.diametroCopa || "",
-            historialEntorno: cfEst.historialEntorno || raw.caracteristicasFisicas?.historialEntorno || "",
             estadoFisiologico: cfEst.estadoFisiologico || raw.caracteristicasFisicas?.estadoFisiologico || "",
             vitalidad: cfEst.vitalidad || raw.caracteristicasFisicas?.vitalidad || "",
-            vegetacion: cfEst.vegetacion || raw.caracteristicasFisicas?.densidadCopaCapacidadFotosintetica || ""
+            vegetacion: cfEst.vegetacion || raw.caracteristicasFisicas?.densidadCopaCapacidadFotosintetica || "",
+            historialEntorno: cfEst.historialEntorno || raw.caracteristicasFisicas?.historialEntorno || ""
           },
           agentesBioticosAbioticos: {
             agentesBioticosSignosySintomas: dbAb.agentesBioticosSignosySintomas || "",
@@ -3392,10 +3392,10 @@
         document.getElementById("f_altura").value = cfEst.altura || "";
         document.getElementById("f_perimetroTronco").value = cfEst.perimetroTronco || "";
         document.getElementById("f_diametroCopa").value = cfEst.diametroCopa || "";
-        document.getElementById("f_historialEntorno").value = cfEst.historialEntorno || "";
         document.getElementById("f_estadoFisiologico").value = cfEst.estadoFisiologico || "";
         document.getElementById("f_vitalidad").value = cfEst.vitalidad || "";
         document.getElementById("f_vegetacion").value = cfEst.vegetacion || "";
+        document.getElementById("f_historialEntorno").value = cfEst.historialEntorno || "";
 
         document.getElementById("f_agentesBioticosSignosySintomas").value = dbAb.agentesBioticosSignosySintomas || "";
         document.getElementById("f_agentesAbioticosSignosySintomas").value = dbAb.agentesAbioticosSignosySintomas || "";
@@ -3476,10 +3476,10 @@
             altura: document.getElementById("f_altura").value,
             perimetroTronco: document.getElementById("f_perimetroTronco").value,
             diametroCopa: document.getElementById("f_diametroCopa").value,
-            historialEntorno: document.getElementById("f_historialEntorno").value.trim(),
             estadoFisiologico: document.getElementById("f_estadoFisiologico").value,
             vitalidad: document.getElementById("f_vitalidad").value,
-            vegetacion: document.getElementById("f_vegetacion").value
+            vegetacion: document.getElementById("f_vegetacion").value,
+            historialEntorno: document.getElementById("f_historialEntorno").value.trim()
           },
           agentesBioticosAbioticos: {
             agentesBioticosSignosySintomas: document.getElementById("f_agentesBioticosSignosySintomas").value.trim(),
@@ -5392,10 +5392,10 @@ ${url}`;
         ["caracteristicasFisicasEstado", "altura", "Altura"],
         ["caracteristicasFisicasEstado", "perimetroTronco", "Perímetro del tronco"],
         ["caracteristicasFisicasEstado", "diametroCopa", "Diámetro de copa"],
-        ["caracteristicasFisicasEstado", "historialEntorno", "Historial del entorno"],
         ["caracteristicasFisicasEstado", "estadoFisiologico", "Estado fisiológico"],
         ["caracteristicasFisicasEstado", "vitalidad", "Vitalidad"],
         ["caracteristicasFisicasEstado", "vegetacion", "Vegetación"],
+        ["caracteristicasFisicasEstado", "historialEntorno", "Historial del entorno"],
         ["agentesBioticosAbioticos", "agentesBioticosSignosySintomas", "Agentes bióticos: signos y síntomas"],
         ["agentesBioticosAbioticos", "agentesAbioticosSignosySintomas", "Agentes abióticos: signos y síntomas"],
         ["biomecanicaEstatica", "suelo", "Suelo"],
