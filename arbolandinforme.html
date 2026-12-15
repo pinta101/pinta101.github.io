@@ -154,12 +154,14 @@ dt{color:var(--mut)} dd{margin:0}
    Lógica del generador de informes (carga desde archivo JSON)
    ============================================================ */
 const $ = id => document.getElementById(id);
+const SCHEMA_VERSION = 4;   // versión del paquete JSON / fichas de ARBOLAND que entiende este informe
 
 const SECCIONES = {
   identificacionUbicacion:       'Identificación y ubicación',
   caracteristicasFisicasEstado:  'Características físicas y estado',
   agentesBioticosAbioticos:   'Agentes bióticos y abióticos',
-  biomecanicaEstatica:           'Biomecánica y estática',
+  biomecanica:                   'Biomecánica',
+  estatica:                      'Estática',
   evaluacionDianas:              'Evaluación de dianas',
   valoracionTraq:                'Valoración TRAQ',
   valoracionAlarp:               'Valoración ALARP',
@@ -248,7 +250,7 @@ const CAMPOS = {
   observacionesEspecificaciones:'Observaciones / especificaciones'
 };
 
-const CAMPOS_FECHA = new Set(['fechaInspeccion','fechaRevision','proximaRevision']);
+const CAMPOS_FECHA = new Set(['fechaInspeccion','proximaRevision']);
 const CAMPOS_BASE64 = new Set(['fotografiaEjemplarDataUrl']);
 const CAMPOS_NOMBRE_FOTO = new Set(['fotografiaEjemplarNombre']);
 
@@ -411,13 +413,14 @@ function info(){
   }
   $('info').innerHTML = `<dt>ID</dt><dd>${esc(p.puntoId)}</dd>
     <dt>Coordenadas</dt><dd>${fc7(p.lat)}, ${fc7(p.lng)}</dd>
-    <dt>Fecha de revisión</dt><dd>${f?esc(fechaES(f.fechaRevision)||'—'):'—'}</dd>
+    <dt>Fecha de revisión</dt><dd>${f?esc(fechaES(f.dictamenActuacion?.proximaRevision)||'—'):'—'}</dd>
     <dt>Campos rellenos</dt><dd>${f?`${lleno} de ${tot}`:'Sin ficha'}</dd>`;
 }
 
 function cargar(json, origen = 'del archivo JSON'){
   try{
     if(!Array.isArray(json.points)) throw new Error('El archivo JSON no contiene la lista "points".');
+    if(json.version !== SCHEMA_VERSION) throw new Error(`Formato no compatible: se esperaba la versión ${SCHEMA_VERSION} del paquete de ARBOLAND.`);
     const fichas = Array.isArray(json.fichas)?json.fichas:[];
     datos=json;
     lista = json.points.map(p=>({punto:p, ficha:fichas.find(f=>f.puntoId===p.puntoId)||null}));
@@ -493,10 +496,13 @@ async function leerBdApp(){
   const db=await abrirBdApp();
   try{
     const [points,fichas]=await Promise.all([leerStore(db,APP_DB.puntos),leerStore(db,APP_DB.fichas)]);
+    const fichasOk=fichas.filter(f=>f && f.puntoId);
+    if(fichasOk.some(f=>f.schemaVersion!==SCHEMA_VERSION)) throw new Error('La base de datos de la app tiene un formato antiguo. Abre la app para recrearla con el formato nuevo.');
     return {
       app:'ARBOLAND',
+      version:SCHEMA_VERSION,
       points:points.filter(p=>p && typeof p.lat==='number' && typeof p.lng==='number'),
-      fichas:fichas.filter(f=>f && f.puntoId)
+      fichas:fichasOk
     };
   } finally { db.close(); }
 }
@@ -1025,7 +1031,7 @@ function dibujarCabeceraResumen(doc, p, f, W, M, maxW, VX, _color){
   const tieneAlt = p.alt != null && Number(p.alt) !== 0;
   const meta = [
     ['Coordenadas', `${fc7(p.lat)}, ${fc7(p.lng)}` + (tieneAlt ? `  |  Alt. ${p.alt} m` : '')],
-    ['Fecha próxima revisión', f && f.fechaRevision ? fechaES(f.fechaRevision) : '—'],
+    ['Fecha próxima revisión', f && f.dictamenActuacion?.proximaRevision ? fechaES(f.dictamenActuacion.proximaRevision) : '—'],
     ['Punto creado', p.createdAt ? new Date(p.createdAt).toLocaleString('es-ES') : '—'],
     ['Última modificación', (f && f.updatedAt) || p.updatedAt ? new Date((f && f.updatedAt) || p.updatedAt).toLocaleString('es-ES') : '—']
   ];
@@ -1145,7 +1151,7 @@ async function generarPDFFicha(x){
   const W=210, M=16, R=W-M, maxW=W-2*M, LW=58, VX=M+LW+2, LH=6, FS=9.5, BOX=3.2, BOTTOM=280;
   const verde=[95,102,99]; // mismo gris que el encabezado
   const id=f.identificacionUbicacion||{}, fis=f.caracteristicasFisicasEstado||{}, dba=f.agentesBioticosAbioticos||{},
-        bio=f.biomecanicaEstatica||{}, dia=f.evaluacionDianas||{}, traq=f.valoracionTraq||{},
+        bio=f.biomecanica||{}, est=f.estatica||{}, dia=f.evaluacionDianas||{}, traq=f.valoracionTraq||{},
         alarp=f.valoracionAlarp||{}, dic=f.dictamenActuacion||{};
   const fotos=await precargarFotosFicha(f);
   const foto=fotos['identificacionUbicacion.fotografiaEjemplarDataUrl']||null;
@@ -1325,47 +1331,26 @@ async function generarPDFFicha(x){
   itemTexto('Agentes abióticos (estrés hídrico, compactación, heridas mecánicas, rayos):',dba.agentesAbioticosSignosySintomas);
 
   // =============== BIOMECÁNICA ===============
-  titulo('BIOMECÁNICA Y ESTÁTICA');
-  const C1=62, C2=(R-M)-62;
-  function filaTabla(a,b,cabecera){
-    // columna izquierda: siempre en negrita -> se mide en negrita
-    set('bold',9.5);
-    const la=doc.splitTextToSize(txt(a),C1-4);
-    // columna derecha: negrita en cabecera, normal en filas
-    set(cabecera?'bold':'normal',9.5);
-    const ls=b?doc.splitTextToSize(txt(b),C2-4):[''];
-    const h=Math.max(8,Math.max(ls.length,la.length)*4.6+4);
-    if(!cabecera && y+h>BOTTOM){ nueva(); filaTabla('Parte / Factor','Evaluación / Defectos observados',true); }
-    asegurar(h);
-    if(cabecera){ doc.setFillColor(240,240,240); doc.rect(M,y-5.2,C1+C2,h,'F'); }
-    doc.setDrawColor(150); doc.setLineWidth(0.25);
-    doc.rect(M,y-5.2,C1,h); doc.rect(M+C1,y-5.2,C2,h);
-    set('bold',9.5);
-    la.forEach((l,i)=>doc.text(l,cabecera?M+C1/2:M+2,y+i*4.6,cabecera?{align:'center'}:undefined));
-    set(cabecera?'bold':'normal',9.5,cabecera?[0,0,0]:INK);
-    if(cabecera) doc.text(txt(b),M+C1+C2/2,y,{align:'center'});
-    else ls.forEach((l,i)=>doc.text(l,M+C1+2,y+i*4.6));
-    y+=h;
-  }
-  filaTabla('Parte / Factor','Evaluación / Defectos observados',true);
-  filaTabla('Suelo (grietas, levantamiento)',bio.suelo);
-  filaTabla('Cuello radicular (pudriciones, estrangulamiento)',bio.cuelloRadicular);
-  filaTabla('Tronco (cavidades, fisuras, corteza incluida)',bio.tronco);
-  filaTabla('Cruz (horquillas en V, uniones débiles)',bio.cruz);
-  filaTabla('Copa (ramas secas, descompensación)',bio.copa);
-  y+=3;
+  titulo('BIOMECÁNICA');
+  itemTexto('Suelo (grietas, levantamiento):',bio.suelo);
+  itemTexto('Cuello radicular (pudriciones, estrangulamiento):',bio.cuelloRadicular);
+  itemTexto('Tronco (cavidades, fisuras, corteza incluida):',bio.tronco);
+  itemTexto('Cruz (horquillas en V, uniones débiles):',bio.cruz);
+  itemTexto('Copa (ramas secas, descompensación):',bio.copa);
 
-  item('Exposición al viento:',O(['Baja','Media','Alta'],bio.exposicionViento));
-  item('Carga:',O(['Baja','Alta','Muy alta'],bio.carga));
-  item('Palanca:',O(['Baja','Alta','Muy alta'],bio.palanca));
-  item('Excentricidad:',O(['Normal','Alta','Extrema'],bio.excentricidad));
+  // =============== ESTÁTICA ===============
+  titulo('ESTÁTICA');
+  item('Exposición al viento:',O(['Baja','Media','Alta'],est.exposicionViento));
+  item('Carga:',O(['Baja','Alta','Muy alta'],est.carga));
+  item('Palanca:',O(['Baja','Alta','Muy alta'],est.palanca));
+  item('Excentricidad:',O(['Normal','Alta','Extrema'],est.excentricidad));
   item('Inclinación del tronco:',[
-    ...O(['No'],bio.inclinacionTronco).map(o=>({...o,last:false})),
-    {o:'Sí',on:norm(bio.inclinacionTronco)==='si',last:true},
-    {t:' (Grados: '},{c:bio.inclinacionGrados,w:12},{t:'°)  -  ¿Corregida en copa?: ',b:true},
-    ...O(['Sí','No'],bio.corregidaEnCopa)
+    ...O(['No'],est.inclinacionTronco).map(o=>({...o,last:false})),
+    {o:'Sí',on:norm(est.inclinacionTronco)==='si',last:true},
+    {t:' (Grados: '},{c:est.inclinacionGrados,w:12},{t:'°)  -  ¿Corregida en copa?: ',b:true},
+    ...O(['Sí','No'],est.corregidaEnCopa)
   ]);
-  itemTexto('Cambios en la dinámica del viento (talas cercanas, nuevas edificaciones):',bio.cambiosDinamicaViento);
+  itemTexto('Cambios en la dinámica del viento (talas cercanas, nuevas edificaciones):',est.cambiosDinamicaViento);
 
   // =============== DIANAS ===============
   titulo('EVALUACIÓN DE DIANAS (OBJETIVOS)');
@@ -1408,7 +1393,7 @@ async function generarPDFFicha(x){
   item('Riesgo Residual (tras actuación):',O(r4,dic.riesgoResidual));
   itemTexto('Actuación Prescrita (Ej. Poda de saneamiento, cableado, apeo, sin actuación):',dic.actuacionPrescrita);
   item('Prioridad de ejecución:',O(['Baja','Media','Alta','Muy alta','Inminente'],dic.prioridadEjecucion));
-  const pr=partesFecha(dic.proximaRevision||f.fechaRevision);
+  const pr=partesFecha(dic.proximaRevision);
   item('Próxima Revisión:',[{c:pr[0],w:8},{t:'/ '},{c:pr[1],w:8},{t:'/ '},{c:pr[2],w:12}]);
   item('Historial de Trabajos:',[]);
   lineas(M+7,dic.historialTrabajos,4);

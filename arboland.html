@@ -1927,9 +1927,9 @@
             </div>
           </div>
 
-          <!-- 4. Biomecánica y estática -->
+          <!-- 4. Biomecánica -->
           <div class="ficha-block">
-            <div class="ficha-sec-title">4. Biomecánica y estática</div>
+            <div class="ficha-sec-title">4. Biomecánica</div>
             <div class="ficha-grid-2">
               <div class="field-group ficha-span-2">
                 <div class="field-label"><label for="f_suelo">Suelo</label></div>
@@ -1960,7 +1960,13 @@
                 <textarea id="f_copa" class="textarea-control textarea-compact" placeholder="Ramas secas, brazo de palanca"></textarea>
                 <span class="field-guide">Ramas secas, brazo de palanca</span>
               </div>
+            </div>
+          </div>
 
+          <!-- 5. Estática -->
+          <div class="ficha-block">
+            <div class="ficha-sec-title">5. Estática</div>
+            <div class="ficha-grid-2">
               <div class="field-group">
                 <label class="field-label" for="f_exposicionViento">Exposición al viento</label>
                 <select id="f_exposicionViento" class="select-control select-compact">
@@ -2032,9 +2038,9 @@
             </div>
           </div>
 
-          <!-- 5. Evaluación de dianas (objetivos) -->
+          <!-- 6. Evaluación de dianas (objetivos) -->
           <div class="ficha-block">
-            <div class="ficha-sec-title">5. Evaluación de dianas (objetivos)</div>
+            <div class="ficha-sec-title">6. Evaluación de dianas (objetivos)</div>
             <div class="ficha-grid-2">
               <div class="field-group ficha-span-2">
                 <div class="field-label"><label for="f_dianasFijas">Dianas fijas</label></div>
@@ -2111,9 +2117,9 @@
             </div>
           </div>
 
-          <!-- 6. Valoración cualitativa (método TRAQ) -->
+          <!-- 7. Valoración cualitativa (método TRAQ) -->
           <div class="ficha-block">
-            <div class="ficha-sec-title">6. Valoración cualitativa (método TRAQ)</div>
+            <div class="ficha-sec-title">7. Valoración cualitativa (método TRAQ)</div>
             <div class="ficha-grid-2">
               <div class="field-group">
                 <label class="field-label" for="f_probabilidadFallo">Probabilidad de fallo</label>
@@ -2163,9 +2169,9 @@
             </div>
           </div>
 
-          <!-- 7. Valoración cuantitativa (criterios ALARP) -->
+          <!-- 8. Valoración cuantitativa (criterios ALARP) -->
           <div class="ficha-block">
-            <div class="ficha-sec-title">7. Valoración cuantitativa (criterios ALARP)</div>
+            <div class="ficha-sec-title">8. Valoración cuantitativa (criterios ALARP)</div>
             <div class="ficha-grid-2">
               <div class="field-group">
                 <label class="field-label" for="f_factorDiana">Factor diana</label>
@@ -2221,9 +2227,9 @@
             </div>
           </div>
 
-          <!-- 8. Dictamen y actuación -->
+          <!-- 9. Dictamen y actuación -->
           <div class="ficha-block">
-            <div class="ficha-sec-title">8. Dictamen y actuación</div>
+            <div class="ficha-sec-title">9. Dictamen y actuación</div>
             <div class="ficha-grid-2">
               <div class="field-group ficha-span-2">
                 <label class="field-label" for="f_nivelRiesgoGlobal">Nivel de riesgo global</label>
@@ -2425,11 +2431,10 @@
   <script>
     (() => {
       const IDB_NAME = "geopgps_arbolado_fichas_db";
-      const IDB_VERSION = 3;
+      const IDB_VERSION = 4;
+      const SCHEMA_VERSION = 4; // estructura de la ficha y del JSON exportado
       const IDB_STORE = "fichas_arbolado";
       const IDB_POINTS_STORE = "puntos_arbolado";
-      const IDB_STATE_STORE = "estado_arbolado";
-      const PACKAGE_DOC_KEY = "paquete_json_arbolado_v1";
 
       const CATEGORIES = [
         { id: "green", label: "Verde", color: "#16a34a", kmlColor: "ff4aa316" },
@@ -2673,38 +2678,16 @@
           }
           const req = indexedDB.open(IDB_NAME, IDB_VERSION);
           req.onupgradeneeded = (ev) => {
+            // Sin migraciones: cualquier almacén previo se descarta y se crea limpio.
             const db = ev.target.result;
-            if (!db.objectStoreNames.contains(IDB_STORE)) {
-              const store = db.createObjectStore(IDB_STORE, { keyPath: "puntoId" });
-              store.createIndex("by_fechaRevision", "fechaRevision", { unique: false });
-            } else {
-              const store = ev.target.transaction.objectStore(IDB_STORE);
-              if (!store.indexNames.contains("by_fechaRevision")) {
-                store.createIndex("by_fechaRevision", "fechaRevision", { unique: false });
-              }
-            }
-            if (!db.objectStoreNames.contains(IDB_POINTS_STORE)) {
-              const pStore = db.createObjectStore(IDB_POINTS_STORE, { keyPath: "id" });
-              pStore.createIndex("by_puntoId", "puntoId", { unique: false });
-            }
-            if (!db.objectStoreNames.contains(IDB_STATE_STORE)) {
-              db.createObjectStore(IDB_STATE_STORE, { keyPath: "key" });
-            }
+            Array.from(db.objectStoreNames).forEach((name) => db.deleteObjectStore(name));
+            db.createObjectStore(IDB_STORE, { keyPath: "puntoId" });
+            const pStore = db.createObjectStore(IDB_POINTS_STORE, { keyPath: "id" });
+            pStore.createIndex("by_puntoId", "puntoId", { unique: false });
           };
           req.onsuccess = () => resolve(req.result);
           req.onerror = () => reject(req.error);
         });
-      }
-
-      function normalizeDateForInput(val) {
-        if (!val) return "";
-        const s = String(val).trim();
-        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-        const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-        if (m) {
-          return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-        }
-        return "";
       }
 
       function createEmptyFicha(puntoId, lat = null, lng = null, alt = null) {
@@ -2714,9 +2697,8 @@
             ? `${Number(lat).toFixed(7)}, ${Number(lng).toFixed(7)}`
             : "";
         return {
-          schemaVersion: 3,
+          schemaVersion: SCHEMA_VERSION,
           puntoId,
-          fechaRevision: "",
           coords: { lat, lng, alt },
           identificacionUbicacion: {
             direccionEjemplar: "",
@@ -2744,12 +2726,14 @@
             agentesBioticosSignosySintomas: "",
             agentesAbioticosSignosySintomas: ""
           },
-          biomecanicaEstatica: {
+          biomecanica: {
             suelo: "",
             cuelloRadicular: "",
             tronco: "",
             cruz: "",
-            copa: "",
+            copa: ""
+          },
+          estatica: {
             exposicionViento: "",
             carga: "",
             palanca: "",
@@ -2805,7 +2789,9 @@
         return `${lat.toFixed(7)}, ${lng.toFixed(7)}`;
       }
 
-      function migrateFichaToV3(raw, fallbackPuntoId = "", fallbackLat = null, fallbackLng = null, fallbackAlt = null) {
+      /* Completa una ficha con la estructura actual: toda clave que falte toma el valor de
+         createEmptyFicha. No lee ubicaciones antiguas ni convierte formatos. */
+      function normalizeFicha(raw, fallbackPuntoId = "", fallbackLat = null, fallbackLng = null, fallbackAlt = null) {
         const base = createEmptyFicha(
           (raw && raw.puntoId) || fallbackPuntoId,
           raw?.coords?.lat ?? fallbackLat,
@@ -2813,128 +2799,23 @@
           raw?.coords?.alt ?? fallbackAlt
         );
         if (!raw || typeof raw !== "object") return base;
-
-        const idUb = raw.identificacionUbicacion || {};
-        const cfEst = raw.caracteristicasFisicasEstado || {};
-        const dbAb = raw.agentesBioticosAbioticos || {};
-        const bioEst = raw.biomecanicaEstatica || {};
-        const dianas = raw.evaluacionDianas || {};
-        const traq = raw.valoracionTraq || {};
-        const alarp = raw.valoracionAlarp || {};
-        const dict = raw.dictamenActuacion || {};
-
-        const legacyRev = normalizeDateForInput(raw.fechaRevision);
-        const legacyProxima = normalizeDateForInput(dict.proximaRevision);
-        const legacyInspeccion =
-          normalizeDateForInput(idUb.fechaInspeccion) ||
-          normalizeDateForInput(raw.datosGenerales?.fecha) ||
-          base.identificacionUbicacion.fechaInspeccion;
-
-        const defaultCoordText =
-          typeof base.coords.lat === "number" && typeof base.coords.lng === "number"
-            ? `${Number(base.coords.lat).toFixed(7)}, ${Number(base.coords.lng).toFixed(7)}`
-            : "";
-
-        return {
-          schemaVersion: 3,
-          puntoId: raw.puntoId || fallbackPuntoId || base.puntoId,
-          fechaRevision: legacyProxima || legacyRev || "",
-          coords: {
-            lat: raw?.coords?.lat ?? fallbackLat,
-            lng: raw?.coords?.lng ?? fallbackLng,
-            alt: raw?.coords?.alt ?? fallbackAlt
-          },
-          identificacionUbicacion: {
-            direccionEjemplar: idUb.direccionEjemplar || raw.direccionEjemplar || "",
-            municipioEjemplar: idUb.municipioEjemplar || raw.municipioEjemplar || "",
-            inspector: idUb.inspector || "",
-            fechaInspeccion: legacyInspeccion,
-            codigoId: idUb.codigoId || raw.codigoId || raw.puntoId || fallbackPuntoId || "",
-            coordenadasGps: idUb.coordenadasGps || defaultCoordText,
-            especie: idUb.especie || raw.datosGenerales?.especie || "",
-            edadCronologica: idUb.edadCronologica || "",
-            tipoInspeccion: idUb.tipoInspeccion || "",
-            fotografiaEjemplarDataUrl: idUb.fotografiaEjemplarDataUrl || "",
-            fotografiaEjemplarNombre: idUb.fotografiaEjemplarNombre || ""
-          },
-          caracteristicasFisicasEstado: {
-            altura: cfEst.altura || raw.caracteristicasFisicas?.altura || "",
-            perimetroTronco: cfEst.perimetroTronco || raw.caracteristicasFisicas?.perimetroTronco || "",
-            diametroCopa: cfEst.diametroCopa || raw.caracteristicasFisicas?.diametroCopa || "",
-            estadoFisiologico: cfEst.estadoFisiologico || raw.caracteristicasFisicas?.estadoFisiologico || "",
-            vitalidad: cfEst.vitalidad || raw.caracteristicasFisicas?.vitalidad || "",
-            vegetacion: cfEst.vegetacion || raw.caracteristicasFisicas?.densidadCopaCapacidadFotosintetica || "",
-            historialEntorno: cfEst.historialEntorno || raw.caracteristicasFisicas?.historialEntorno || ""
-          },
-          agentesBioticosAbioticos: {
-            agentesBioticosSignosySintomas: dbAb.agentesBioticosSignosySintomas || "",
-            agentesAbioticosSignosySintomas: dbAb.agentesAbioticosSignosySintomas || ""
-          },
-          biomecanicaEstatica: {
-            suelo: bioEst.suelo || raw.biomecanica?.suello || "",
-            cuelloRadicular: bioEst.cuelloRadicular || raw.biomecanica?.cuelloRadicular || "",
-            tronco: bioEst.tronco || raw.biomecanica?.tronco || "",
-            cruz: bioEst.cruz || raw.biomecanica?.cruz || "",
-            copa: bioEst.copa || raw.biomecanica?.copa || "",
-            exposicionViento: bioEst.exposicionViento || raw.estatica?.exposicionViento || "",
-            carga: bioEst.carga || raw.estatica?.carga || "",
-            palanca: bioEst.palanca || raw.estatica?.palanca || "",
-            excentricidad: bioEst.excentricidad || raw.estatica?.excentricidad || "",
-            inclinacionTronco: bioEst.inclinacionTronco || "",
-            inclinacionGrados: bioEst.inclinacionGrados || raw.estatica?.inclinacionGrados || "",
-            corregidaEnCopa: bioEst.corregidaEnCopa || "",
-            cambiosDinamicaViento: bioEst.cambiosDinamicaViento || raw.estatica?.dinamicaViento || ""
-          },
-          evaluacionDianas: {
-            dianasFijas: dianas.dianasFijas || raw.diana?.dianasFijas || "",
-            dianasMovibles: dianas.dianasMovibles || "",
-            dianasMoviles: dianas.dianasMoviles || "",
-            nivelesPermanenciaHumana: dianas.nivelesPermanenciaHumana || raw.diana?.nivelPermanenciaHumana || "",
-            frecuenciaPasoHumano: dianas.frecuenciaPasoHumano || raw.diana?.frecuenciaPasoHumano || "",
-            frecuenciaPasoVehiculos: dianas.frecuenciaPasoVehiculos || raw.diana?.frecuenciaPasoVehiculos || "",
-            equipoEmpleado: Array.isArray(dianas.equipoEmpleado)
-              ? dianas.equipoEmpleado
-              : raw.datosFinales?.equipoEmpleado
-              ? String(raw.datosFinales.equipoEmpleado).split(",").map((s) => s.trim()).filter(Boolean)
-              : [],
-            equipoOtro: dianas.equipoOtro || ""
-          },
-          valoracionTraq: {
-            probabilidadFallo: traq.probabilidadFallo || "",
-            probabilidadImpacto: traq.probabilidadImpacto || "",
-            consecuenciasFallo: traq.consecuenciasFallo || "",
-            nivelRiesgoTraq: traq.nivelRiesgoTraq || ""
-          },
-          valoracionAlarp: {
-            factorDiana: alarp.factorDiana || "",
-            factorTamano: alarp.factorTamano || "",
-            factorFallo: alarp.factorFallo || "",
-            riesgoDanoAlarp: alarp.riesgoDanoAlarp || "",
-            resultadoAlarp: alarp.resultadoAlarp || ""
-          },
-          dictamenActuacion: {
-            nivelRiesgoGlobal: dict.nivelRiesgoGlobal || raw.datosFinales?.valoracionRiesgo || "",
-            riesgoResidual: dict.riesgoResidual || "",
-            actuacionPrescrita:
-              dict.actuacionPrescrita ||
-              raw.datosFinales?.actuacion ||
-              raw.datosGenerales?.actuacion ||
-              "",
-            prioridadEjecucion: dict.prioridadEjecucion || raw.datosFinales?.prioridad || "",
-            proximaRevision: legacyProxima || legacyRev || "",
-            historialTrabajos: dict.historialTrabajos || "",
-            observacionesEspecificaciones:
-              dict.observacionesEspecificaciones ||
-              [raw.datosFinales?.observaciones, raw.datosFinales?.especificaciones].filter(Boolean).join(" — ") ||
-              ""
-          },
-          updatedAt: raw.updatedAt || new Date().toISOString()
-        };
+        const out = { ...base, updatedAt: raw.updatedAt || base.updatedAt };
+        for (const block of Object.keys(base)) {
+          const tpl = base[block];
+          if (block === "coords" || !tpl || typeof tpl !== "object") continue;
+          const src = raw[block] && typeof raw[block] === "object" ? raw[block] : {};
+          const merged = {};
+          for (const k of Object.keys(tpl)) {
+            merged[k] = Array.isArray(tpl[k]) ? (Array.isArray(src[k]) ? src[k] : tpl[k]) : src[k] || tpl[k];
+          }
+          out[block] = merged;
+        }
+        return out;
       }
 
       async function putFichaToIdb(ficha) {
         if (!ficha || !ficha.puntoId) return;
-        const normalized = migrateFichaToV3(ficha, ficha.puntoId);
+        const normalized = normalizeFicha(ficha, ficha.puntoId);
         fichasCache.set(normalized.puntoId, normalized);
         if (!idbInstance) return;
         await new Promise((resolve, reject) => {
@@ -2977,15 +2858,15 @@
           req.onerror = () => reject(req.error);
         });
         fichasCache.clear();
-        const migratedList = [];
+        const fichas = [];
         list.forEach((item) => {
           if (item && item.puntoId) {
-            const mig = migrateFichaToV3(item, item.puntoId);
-            fichasCache.set(mig.puntoId, mig);
-            migratedList.push(mig);
+            const f = normalizeFicha(item, item.puntoId);
+            fichasCache.set(f.puntoId, f);
+            fichas.push(f);
           }
         });
-        return migratedList;
+        return fichas;
       }
 
       function buildFullPackageJsonObject(sourcePoints) {
@@ -2996,9 +2877,8 @@
           : Array.from(fichasCache.values());
         return {
           app: "ARBOLAND",
-          version: 3,
+          version: SCHEMA_VERSION,
           exportedAt: new Date().toISOString(),
-          kml: buildKmlString(pts),
           points: pts.map((p) => ({ ...p, alt: 0 })),
           fichas: fichasSrc.map((f) => {
             const g = { ...f, coords: f && f.coords ? { ...f.coords, alt: 0 } : f.coords };
@@ -3011,20 +2891,6 @@
             return g;
           })
         };
-      }
-
-      async function purgeLegacyPackageDoc() {
-        if (!idbInstance) return;
-        await new Promise((resolve) => {
-          try {
-            const tx = idbInstance.transaction(IDB_STATE_STORE, "readwrite");
-            tx.objectStore(IDB_STATE_STORE).delete(PACKAGE_DOC_KEY);
-            tx.oncomplete = resolve;
-            tx.onerror = resolve;
-          } catch {
-            resolve();
-          }
-        });
       }
 
       async function putFichasBatch(list) {
@@ -3076,16 +2942,6 @@
         });
       }
 
-      async function getPackageDocFromIdb() {
-        if (!idbInstance) return null;
-        return new Promise((resolve, reject) => {
-          const tx = idbInstance.transaction(IDB_STATE_STORE, "readonly");
-          const req = tx.objectStore(IDB_STATE_STORE).get(PACKAGE_DOC_KEY);
-          req.onsuccess = () => resolve(req.result ? req.result.data : null);
-          req.onerror = () => reject(req.error);
-        });
-      }
-
       async function getPointsFromIdb() {
         if (!idbInstance) return [];
         return new Promise((resolve, reject) => {
@@ -3097,39 +2953,15 @@
       }
 
       async function hydrateAllFromIdb() {
-        const legacyPkg = await getPackageDocFromIdb();
-        let idbPoints = await getPointsFromIdb();
-        const idbFichas = await loadAllFichasFromIdb();
+        const idbPoints = await getPointsFromIdb();
+        await loadAllFichasFromIdb();
         let needsPointSync = false;
-
-        if (!idbPoints.length && legacyPkg && Array.isArray(legacyPkg.points) && legacyPkg.points.length) {
-          idbPoints = legacyPkg.points;
-          needsPointSync = true;
-        }
-        if (!idbPoints.length && idbFichas.length) {
-          idbPoints = idbFichas
-            .filter((f) => f && f.coords && typeof f.coords.lat === "number" && typeof f.coords.lng === "number")
-            .map((f, idx) => ({
-              id: "pt_idb_" + f.puntoId + "_" + idx,
-              puntoId: f.puntoId,
-              name: f.identificacionUbicacion?.especie || f.identificacionUbicacion?.codigoId || f.puntoId,
-              description: f.dictamenActuacion?.observacionesEspecificaciones || "",
-              lat: f.coords.lat,
-              lng: f.coords.lng,
-              alt: f.coords.alt ?? null,
-              color: CATEGORIES[0].id,
-              createdAt: f.updatedAt || new Date().toISOString(),
-              updatedAt: f.updatedAt || new Date().toISOString()
-            }));
-          needsPointSync = idbPoints.length > 0;
-        }
 
         points = idbPoints.filter((p) => p && typeof p.lat === "number" && typeof p.lng === "number");
         if (points.some((p) => !p.puntoId)) needsPointSync = true;
         points.forEach(ensurePointHasStableId);
 
         if (needsPointSync) await syncPointsToIdb(points);
-        await purgeLegacyPackageDoc();
       }
 
       function updatePhotoPreviewUi(dataUrl, fileName) {
@@ -3268,7 +3100,7 @@
           if (!line.trim()) return;
           const m = HIST_LINE_RE.exec(line);
           if (m) {
-            const iso = normalizeDateForInput(`${m[1]}/${m[2]}/${m[3]}`);
+            const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
             const d = new Date(iso + "T00:00:00");
             if (iso && !isNaN(d.getTime()) && d.getDate() === Number(m[1])) {
               rows.push({ iso, trabajo: m[4].trim() });
@@ -3361,11 +3193,12 @@
       })();
 
       function fillFichaInputs(ficha, fallbackLat = null, fallbackLng = null) {
-        const f = migrateFichaToV3(ficha, ficha?.puntoId || "", fallbackLat, fallbackLng);
+        const f = normalizeFicha(ficha, ficha?.puntoId || "", fallbackLat, fallbackLng);
         const idUb = f.identificacionUbicacion;
         const cfEst = f.caracteristicasFisicasEstado;
         const dbAb = f.agentesBioticosAbioticos;
-        const bioEst = f.biomecanicaEstatica;
+        const bio = f.biomecanica;
+        const est = f.estatica;
         const dianas = f.evaluacionDianas;
         const traq = f.valoracionTraq;
         const alarp = f.valoracionAlarp;
@@ -3374,7 +3207,7 @@
         document.getElementById("f_direccionEjemplar").value = idUb.direccionEjemplar || "";
         syncMunicipioFieldControl(idUb.municipioEjemplar || "");
         document.getElementById("f_inspector").value = idUb.inspector || "";
-        document.getElementById("f_fechaInspeccion").value = normalizeDateForInput(idUb.fechaInspeccion) || "";
+        document.getElementById("f_fechaInspeccion").value = idUb.fechaInspeccion || "";
         document.getElementById("f_codigoId").value = idUb.codigoId || f.puntoId || "";
         const coordFallback =
           typeof fallbackLat === "number" && typeof fallbackLng === "number"
@@ -3403,19 +3236,19 @@
         document.getElementById("f_agentesBioticosSignosySintomas").value = dbAb.agentesBioticosSignosySintomas || "";
         document.getElementById("f_agentesAbioticosSignosySintomas").value = dbAb.agentesAbioticosSignosySintomas || "";
 
-        document.getElementById("f_suelo").value = bioEst.suelo || "";
-        document.getElementById("f_cuelloRadicular").value = bioEst.cuelloRadicular || "";
-        document.getElementById("f_tronco").value = bioEst.tronco || "";
-        document.getElementById("f_cruz").value = bioEst.cruz || "";
-        document.getElementById("f_copa").value = bioEst.copa || "";
-        document.getElementById("f_exposicionViento").value = bioEst.exposicionViento || "";
-        document.getElementById("f_carga").value = bioEst.carga || "";
-        document.getElementById("f_palanca").value = bioEst.palanca || "";
-        document.getElementById("f_excentricidad").value = bioEst.excentricidad || "";
-        document.getElementById("f_inclinacionTronco").value = bioEst.inclinacionTronco || "";
-        document.getElementById("f_inclinacionGrados").value = bioEst.inclinacionGrados ?? "";
-        document.getElementById("f_corregidaEnCopa").value = bioEst.corregidaEnCopa || "";
-        document.getElementById("f_cambiosDinamicaViento").value = bioEst.cambiosDinamicaViento || "";
+        document.getElementById("f_suelo").value = bio.suelo || "";
+        document.getElementById("f_cuelloRadicular").value = bio.cuelloRadicular || "";
+        document.getElementById("f_tronco").value = bio.tronco || "";
+        document.getElementById("f_cruz").value = bio.cruz || "";
+        document.getElementById("f_copa").value = bio.copa || "";
+        document.getElementById("f_exposicionViento").value = est.exposicionViento || "";
+        document.getElementById("f_carga").value = est.carga || "";
+        document.getElementById("f_palanca").value = est.palanca || "";
+        document.getElementById("f_excentricidad").value = est.excentricidad || "";
+        document.getElementById("f_inclinacionTronco").value = est.inclinacionTronco || "";
+        document.getElementById("f_inclinacionGrados").value = est.inclinacionGrados ?? "";
+        document.getElementById("f_corregidaEnCopa").value = est.corregidaEnCopa || "";
+        document.getElementById("f_cambiosDinamicaViento").value = est.cambiosDinamicaViento || "";
 
         document.getElementById("f_dianasFijas").value = dianas.dianasFijas || "";
         document.getElementById("f_dianasMovibles").value = dianas.dianasMovibles || "";
@@ -3443,8 +3276,7 @@
         document.getElementById("f_riesgoResidual").value = dict.riesgoResidual || "";
         document.getElementById("f_actuacionPrescrita").value = dict.actuacionPrescrita || "";
         document.getElementById("f_prioridadEjecucion").value = dict.prioridadEjecucion || "";
-        document.getElementById("f_proximaRevision").value =
-          normalizeDateForInput(dict.proximaRevision) || normalizeDateForInput(f.fechaRevision) || "";
+        document.getElementById("f_proximaRevision").value = dict.proximaRevision || "";
         histRender(dict.historialTrabajos || "");
         document.getElementById("f_observacionesEspecificaciones").value = dict.observacionesEspecificaciones || "";
       }
@@ -3458,9 +3290,8 @@
             : "";
 
         return {
-          schemaVersion: 3,
+          schemaVersion: SCHEMA_VERSION,
           puntoId,
-          fechaRevision: proximaRevVal,
           coords: { lat, lng, alt },
           identificacionUbicacion: {
             direccionEjemplar: document.getElementById("f_direccionEjemplar").value.trim(),
@@ -3488,12 +3319,14 @@
             agentesBioticosSignosySintomas: document.getElementById("f_agentesBioticosSignosySintomas").value.trim(),
             agentesAbioticosSignosySintomas: document.getElementById("f_agentesAbioticosSignosySintomas").value.trim()
           },
-          biomecanicaEstatica: {
+          biomecanica: {
             suelo: document.getElementById("f_suelo").value.trim(),
             cuelloRadicular: document.getElementById("f_cuelloRadicular").value.trim(),
             tronco: document.getElementById("f_tronco").value.trim(),
             cruz: document.getElementById("f_cruz").value.trim(),
-            copa: document.getElementById("f_copa").value.trim(),
+            copa: document.getElementById("f_copa").value.trim()
+          },
+          estatica: {
             exposicionViento: document.getElementById("f_exposicionViento").value,
             carga: document.getElementById("f_carga").value,
             palanca: document.getElementById("f_palanca").value,
@@ -3684,7 +3517,7 @@
 
       function getFichaReviewDate(ficha) {
         if (!ficha) return "";
-        return ficha.dictamenActuacion?.proximaRevision || ficha.fechaRevision || "";
+        return ficha.dictamenActuacion?.proximaRevision || "";
       }
 
       function checkUpcomingReviewAlerts() {
@@ -3957,9 +3790,7 @@
       // Al importar un punto que ya existe (mismas coordenadas y mismo Código ID) se aplica
       // SIEMPRE lo que sea distinto en el archivo. No se mira ninguna fecha: ni updatedAt ni la
       // fecha del archivo.
-      //   true  -> un campo vacío ("" o []) del archivo también vacía el dato del dispositivo
-      //            (en las fichas solo si el archivo trae schemaVersion >= 3, para que un campo
-      //            que falta en un archivo antiguo no se confunda con uno vaciado a propósito).
+      //   true  -> un campo vacío ("" o []) del archivo también vacía el dato del dispositivo.
       //   false -> los vacíos del archivo nunca borran datos del dispositivo.
       const IMPORT_EMPTY_CLEARS = true;
 
@@ -3977,17 +3808,17 @@
         }
 
         const alt = exPt.alt ?? null;
-        const exN = migrateFichaToV3(exFicha, exPt.puntoId, exPt.lat, exPt.lng, alt);
-        const incN = migrateFichaToV3(
+        const exN = normalizeFicha(exFicha, exPt.puntoId, exPt.lat, exPt.lng, alt);
+        const incN = normalizeFicha(
           { ...incFicha, puntoId: exPt.puntoId, coords: { lat: exPt.lat, lng: exPt.lng, alt } },
           exPt.puntoId,
           exPt.lat,
           exPt.lng,
           alt
         );
-        const overwriteEmpty = IMPORT_EMPTY_CLEARS && Number(incFicha && incFicha.schemaVersion) >= 3;
+        const overwriteEmpty = IMPORT_EMPTY_CLEARS;
         const merged = mergeKeepingExisting(exN, incN, overwriteEmpty);
-        merged.schemaVersion = 3;
+        merged.schemaVersion = SCHEMA_VERSION;
         merged.puntoId = exPt.puntoId;
         merged.coords = exN.coords;
         merged.identificacionUbicacion.codigoId = exN.identificacionUbicacion.codigoId;
@@ -5401,19 +5232,19 @@ ${url}`;
         ["caracteristicasFisicasEstado", "historialEntorno", "Historial y entorno"],
         ["agentesBioticosAbioticos", "agentesBioticosSignosySintomas", "Agentes bióticos: signos y síntomas"],
         ["agentesBioticosAbioticos", "agentesAbioticosSignosySintomas", "Agentes abióticos: signos y síntomas"],
-        ["biomecanicaEstatica", "suelo", "Suelo"],
-        ["biomecanicaEstatica", "cuelloRadicular", "Cuello radicular"],
-        ["biomecanicaEstatica", "tronco", "Tronco"],
-        ["biomecanicaEstatica", "cruz", "Cruz"],
-        ["biomecanicaEstatica", "copa", "Copa"],
-        ["biomecanicaEstatica", "exposicionViento", "Exposición al viento"],
-        ["biomecanicaEstatica", "carga", "Carga"],
-        ["biomecanicaEstatica", "palanca", "Palanca"],
-        ["biomecanicaEstatica", "excentricidad", "Excentricidad"],
-        ["biomecanicaEstatica", "inclinacionTronco", "Inclinación del tronco"],
-        ["biomecanicaEstatica", "inclinacionGrados", "Inclinación: grados"],
-        ["biomecanicaEstatica", "corregidaEnCopa", "¿Corregida en copa?"],
-        ["biomecanicaEstatica", "cambiosDinamicaViento", "Cambios en la dinámica del viento"],
+        ["biomecanica", "suelo", "Suelo"],
+        ["biomecanica", "cuelloRadicular", "Cuello radicular"],
+        ["biomecanica", "tronco", "Tronco"],
+        ["biomecanica", "cruz", "Cruz"],
+        ["biomecanica", "copa", "Copa"],
+        ["estatica", "exposicionViento", "Exposición al viento"],
+        ["estatica", "carga", "Carga"],
+        ["estatica", "palanca", "Palanca"],
+        ["estatica", "excentricidad", "Excentricidad"],
+        ["estatica", "inclinacionTronco", "Inclinación del tronco"],
+        ["estatica", "inclinacionGrados", "Inclinación: grados"],
+        ["estatica", "corregidaEnCopa", "¿Corregida en copa?"],
+        ["estatica", "cambiosDinamicaViento", "Cambios en la dinámica del viento"],
         ["evaluacionDianas", "dianasFijas", "Dianas fijas"],
         ["evaluacionDianas", "dianasMovibles", "Dianas movibles"],
         ["evaluacionDianas", "dianasMoviles", "Dianas móviles"],
@@ -5819,26 +5650,9 @@ ${url}`;
           showToast("No hay datos para exportar");
           return;
         }
-        const bundle = {
-          app: "ARBOLAND",
-          version: 3,
-          exportedAt: new Date().toISOString(),
-          kml: buildKmlString(),
-          points: points.map((p) => ({ ...p, alt: 0 })),
-          fichas: Array.from(fichasCache.values()).map((f) => {
-            const g = { ...f, coords: f && f.coords ? { ...f.coords, alt: 0 } : f.coords };
-            if (g.identificacionUbicacion && g.coords) {
-              g.identificacionUbicacion = {
-                ...g.identificacionUbicacion,
-                coordenadasGps: normalizeCoordText(g.identificacionUbicacion.coordenadasGps, g.coords.lat, g.coords.lng)
-              };
-            }
-            return g;
-          })
-        };
         downloadFile(
           `${dateTimeStamp()}-paquete_arboland.json`,
-          JSON.stringify(bundle),
+          JSON.stringify(buildFullPackageJsonObject()),
           "application/json;charset=utf-8"
         );
         showToast("JSON exportado", "packageOut");
@@ -6010,9 +5824,12 @@ ${url}`;
             const raw = String(ev.target.result || "");
             const data = JSON.parse(raw);
             if (!data || typeof data !== "object" || Array.isArray(data) ||
-                (!Array.isArray(data.points) && !Array.isArray(data.fichas) &&
-                 !(typeof data.kml === "string" && data.kml.trim()))) {
+                (!Array.isArray(data.points) && !Array.isArray(data.fichas))) {
               throw new Error("El JSON no es un paquete de ARBOLAND");
+            }
+            if (data.version !== SCHEMA_VERSION) {
+              showToast(`Formato no compatible: se esperaba la versión ${SCHEMA_VERSION}`, "alert");
+              return;
             }
             // Antes de cualquier actualización en memoria o en IndexedDB.
             if (!await backupBeforeImport()) return;
@@ -6100,7 +5917,7 @@ ${url}`;
             const isAutoCodigo = (c) => /^pt[_-]?\d+$/i.test(c);
             // Código normalizado tal cual (vacío si no hay texto)
             const rawCodigoOfFicha = (f) => {
-              const raw = f?.identificacionUbicacion?.codigoId ?? f?.codigoId;
+              const raw = f?.identificacionUbicacion?.codigoId;
               if (typeof raw !== "string" && typeof raw !== "number") return "";
               const txt = String(raw);
               return txt.trim() !== "" ? normalizeCodigoId(txt) : "";
@@ -6205,14 +6022,14 @@ ${url}`;
               const resolvedFpid = resolveMappedPuntoId(rawFpid);
               const matchedPt = newPtByPid.get(resolvedFpid);
               const rawFichaCodigo = String(
-                ficha?.identificacionUbicacion?.codigoId ?? ficha?.codigoId ?? ""
+                ficha?.identificacionUbicacion?.codigoId ?? ""
               ).trim();
               const fichaIdUb =
                 rawFichaCodigo !== "" && isAutoCodigo(rawFichaCodigo.toLowerCase())
                   ? { ...(ficha.identificacionUbicacion || {}), codigoId: resolvedFpid }
                   : ficha.identificacionUbicacion;
               fichasToPut.push(
-                migrateFichaToV3(
+                normalizeFicha(
                   {
                     ...ficha,
                     ...(fichaIdUb ? { identificacionUbicacion: fichaIdUb } : {}),
@@ -6235,7 +6052,7 @@ ${url}`;
               if (!fichasCache.has(pt.puntoId) && !putPids.has(pt.puntoId)) {
                 putPids.add(pt.puntoId);
                 fichasToPut.push(
-                  migrateFichaToV3(
+                  normalizeFicha(
                     createEmptyFicha(pt.puntoId, pt.lat, pt.lng, pt.alt ?? null),
                     pt.puntoId,
                     pt.lat,
@@ -6249,10 +6066,6 @@ ${url}`;
             await putFichasBatch(fichasToPut);
 
             if (added || updated) updateBadge();
-
-            if (!Array.isArray(data.points) && typeof data.kml === "string" && data.kml.trim()) {
-              await applyImportedKmlText(data.kml, false);
-            }
 
             await syncPointsToIdb(points);
             renderAllMarkers();
@@ -6284,7 +6097,7 @@ ${url}`;
         }
       });
 
-      async function applyImportedKmlText(text, createBackup = true) {
+      async function applyImportedKmlText(text) {
         const parsedKml = parseKmlContent(text);
         const importedPoints = parsedKml.importedPoints;
 
@@ -6293,8 +6106,7 @@ ${url}`;
           return;
         }
 
-        // El JSON con KML embebido ya ha realizado una única copia completa.
-        if (createBackup && !await backupBeforeImport()) return;
+        if (!await backupBeforeImport()) return;
 
         let duplicatesCount = 0;
         const uniqueImportedPoints = [];
@@ -7547,6 +7359,20 @@ ${url}`;
         }
       }
 
+      /* Pide al navegador que no borre los datos del sitio si falta espacio.
+         No se espera su resultado: en algunos navegadores muestra un permiso y no debe
+         retrasar el arranque ni el selector de municipio. */
+      async function requestPersistentStorage() {
+        try {
+          if (!(navigator.storage && navigator.storage.persist && navigator.storage.persisted)) return;
+          if (await navigator.storage.persisted()) return;
+          const granted = await navigator.storage.persist();
+          console.info("Almacenamiento persistente:", granted ? "concedido" : "no concedido");
+        } catch (err) {
+          console.warn("No se pudo solicitar almacenamiento persistente:", err);
+        }
+      }
+
       (async () => {
         try {
           idbInstance = await openArboladoIdb();
@@ -7554,6 +7380,7 @@ ${url}`;
         } catch (err) {
           console.error("Error iniciando IndexedDB:", err);
         }
+        requestPersistentStorage();
         await showMunicipioSelector();
         updateGpsMunicipioPill();
         renderAllMarkers();
