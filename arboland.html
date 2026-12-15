@@ -2430,6 +2430,39 @@
 
   <script>
     (() => {
+      /* Red de seguridad global: errores no capturados (p. ej. fallo de IndexedDB dentro de una
+         función async sin try/catch). Sin esto el fallo solo iría a la consola y el usuario
+         creería que todo se guardó. Se registra lo primero para cubrir también fallos de arranque
+         (p. ej. Leaflet sin cargar por falta de conexión). */
+      let lastGlobalErrorToast = 0;
+      function notifyGlobalError(msg) {
+        const now = Date.now();
+        if (now - lastGlobalErrorToast < 3000) return; // evita avisos en cascada
+        lastGlobalErrorToast = now;
+        try {
+          showToast(msg, "alert", "toast", true);
+        } catch (_) {
+          // showToast aún no está listo (fallo muy temprano): aviso directo en el DOM
+          try {
+            const el = document.getElementById("toast");
+            if (el) {
+              el.classList.add("toast-danger", "show");
+              el.textContent = msg;
+            }
+          } catch (__) {}
+        }
+      }
+      window.addEventListener("unhandledrejection", (e) => {
+        console.error(e.reason);
+        notifyGlobalError("Ha ocurrido un error. Haz una copia de seguridad por si acaso.");
+      });
+      window.addEventListener("error", (e) => {
+        // Aviso benigno de los navegadores, no es un fallo real
+        if (e && typeof e.message === "string" && e.message.indexOf("ResizeObserver loop") === 0) return;
+        console.error(e.error || e.message);
+        notifyGlobalError("Ha ocurrido un error inesperado.");
+      });
+
       const IDB_NAME = "geopgps_arbolado_fichas_db";
       const IDB_VERSION = 4;
       const SCHEMA_VERSION = 4; // estructura de la ficha y del JSON exportado
@@ -4828,9 +4861,12 @@
         }
 
         let touchedPoint = null;
+        let prevPoint = null; // edición: el punto tal como estaba antes de modificarlo
+        let isNewPoint = false;
         if (activeEditingId) {
           const idx = points.findIndex((p) => p.id === activeEditingId);
           if (idx !== -1) {
+            prevPoint = points[idx];
             points[idx] = {
               ...points[idx],
               puntoId: points[idx].puntoId || puntoIdFinal,
@@ -4845,9 +4881,6 @@
             fichaObj.puntoId = points[idx].puntoId;
             touchedPoint = points[idx];
           }
-          await putFichaToIdb(fichaObj);
-          if (savePoints(touchedPoint ? { changed: touchedPoint } : {})) showToast("Punto y ficha guardados", "check");
-          actualizarIndicadorEspacio();
         } else {
           const newPoint = {
             id: "pt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
@@ -4863,36 +4896,95 @@
           };
           points.unshift(newPoint);
           touchedPoint = newPoint;
-          await putFichaToIdb(fichaObj);
-          if (savePoints({ changed: newPoint })) showToast("Punto y ficha guardados", "pins");
-          actualizarIndicadorEspacio();
+          isNewPoint = true;
         }
+        // Ficha anterior (si la había), para poder volver atrás si falla la escritura
+        const prevFicha = fichasCache.get(fichaObj.puntoId) || null;
+
+        try {
+          await putFichaToIdb(fichaObj);
+          if (touchedPoint) await putPointToIdb(touchedPoint);
+          else await syncPointsToIdb(points);
+        } catch (err) {
+          console.error("Error guardando punto/ficha en IndexedDB:", err);
+          // 1) Revertir la memoria (siempre funciona)
+          if (isNewPoint) {
+            points = points.filter((p) => p.id !== touchedPoint.id);
+          } else if (prevPoint) {
+            const j = points.findIndex((p) => p.id === prevPoint.id);
+            if (j !== -1) points[j] = prevPoint;
+          }
+          if (prevFicha) fichasCache.set(prevFicha.puntoId, prevFicha);
+          else fichasCache.delete(fichaObj.puntoId);
+          // 2) Revertir la base de datos (mejor esfuerzo: puede fallar por la misma causa)
+          try {
+            if (prevFicha) await putFichaToIdb(prevFicha);
+            else await deleteFichaFromIdb(fichaObj.puntoId);
+            if (prevPoint) await putPointToIdb(prevPoint);
+            else if (isNewPoint) await deletePointFromIdb(touchedPoint.id);
+          } catch (rbErr) {
+            console.error("No se pudo revertir la base de datos tras el fallo:", rbErr);
+          }
+          showToast(
+            "No se pudo guardar (¿almacenamiento lleno?). No se ha guardado nada. Libera espacio o exporta una copia.",
+            "alert",
+            "toast",
+            true
+          );
+          return; // la hoja sigue abierta para poder reintentar
+        }
+
+        updateBadge();
+        showToast("Punto y ficha guardados", isNewPoint ? "pins" : "check");
+        actualizarIndicadorEspacio();
 
         if (touchedPoint) upsertPointMarker(touchedPoint);
         else renderAllMarkers();
         closeAllSheets();
       });
 
+      let deleteInFlight = false;
       document.getElementById("deletePointBtn").addEventListener("click", async () => {
-        if (!activeEditingId) return;
-        const idToRemove = activeEditingId;
-        const ptFound = points.find((p) => p.id === idToRemove);
-        const pidToRemove = (ptFound && ptFound.puntoId) || activePuntoId;
-        // Copia en memoria para poder deshacer el borrado
-        const removedPoint = ptFound ? { ...ptFound } : null;
-        const removedFicha = pidToRemove && fichasCache.get(pidToRemove) ? fichasCache.get(pidToRemove) : null;
-        activeEditingId = null;
-        activePuntoId = null;
-        points = points.filter((p) => p.id !== idToRemove);
-        if (pidToRemove) {
-          await deleteFichaFromIdb(pidToRemove);
+        if (!activeEditingId || deleteInFlight) return;
+        deleteInFlight = true;
+        try {
+          const idToRemove = activeEditingId;
+          const ptFound = points.find((p) => p.id === idToRemove);
+          const pidToRemove = (ptFound && ptFound.puntoId) || activePuntoId;
+          // Copia en memoria para poder deshacer el borrado
+          const removedPoint = ptFound ? { ...ptFound } : null;
+          const removedFicha = pidToRemove && fichasCache.get(pidToRemove) ? fichasCache.get(pidToRemove) : null;
+
+          // Primero la base de datos: si falla, la memoria no se ha tocado y no hay nada que revertir salvo la caché
+          try {
+            if (pidToRemove) await deleteFichaFromIdb(pidToRemove);
+            await deletePointFromIdb(idToRemove);
+          } catch (err) {
+            console.error("Error eliminando punto/ficha en IndexedDB:", err);
+            if (removedFicha) {
+              fichasCache.set(pidToRemove, removedFicha);
+              try {
+                await putFichaToIdb(removedFicha); // por si la ficha sí llegó a borrarse
+              } catch (rbErr) {
+                console.error("No se pudo restaurar la ficha tras el fallo:", rbErr);
+              }
+            }
+            showToast("No se pudo eliminar el punto. Sigue guardado; inténtalo de nuevo.", "alert", "toast", true);
+            return; // la hoja sigue abierta
+          }
+
+          activeEditingId = null;
+          activePuntoId = null;
+          points = points.filter((p) => p.id !== idToRemove);
+          updateBadge();
+          removePointMarker(idToRemove);
+          actualizarIndicadorEspacio();
+          closeAllSheets();
+          if (removedPoint) pushUndoDelete(removedPoint, removedFicha);
+          else showToast("Punto eliminado", "trash");
+        } finally {
+          deleteInFlight = false;
         }
-        savePoints({ removedId: idToRemove });
-        removePointMarker(idToRemove);
-        actualizarIndicadorEspacio();
-        closeAllSheets();
-        if (removedPoint) pushUndoDelete(removedPoint, removedFicha);
-        else showToast("Punto eliminado", "trash");
       });
 
       /* ---------- Deshacer borrado de un punto ---------- */
