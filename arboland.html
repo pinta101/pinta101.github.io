@@ -1539,6 +1539,13 @@
       color: #757575;
       -webkit-text-fill-color: #757575;
     }
+    #f_codigoId[readonly] {
+      background: #f1f5f9;
+      color: var(--text-main);
+      cursor: default;
+      opacity: 1;
+      font-weight: 700;
+    }
     #f_coordenadasGps[readonly] {
       background: #f1f5f9;
       color: var(--text-main);
@@ -1700,10 +1707,10 @@
 
       <div class="field-group">
         <label class="field-label" for="pointNameInput">
-          <span>Nombre del punto</span>
+          <span>Nombre del punto <span style="color:var(--danger);">*</span></span>
           <span id="pointIdBadge" style="font-family: ui-monospace, monospace; font-size:11px; color:var(--text-muted);"></span>
         </label>
-        <input id="pointNameInput" class="input-control" type="text" placeholder="Ej. Parque Municipal - Ejemplar 1" maxlength="120" />
+        <input id="pointNameInput" class="input-control" type="text" placeholder="Ej. Parque Municipal - Ejemplar 1" maxlength="120" required />
         <div id="lastPointNameHint" class="field-guide" style="display:none; margin-top:4px;"></div>
       </div>
 
@@ -1759,7 +1766,7 @@
 
               <div class="field-group">
                 <label class="field-label" for="f_codigoId">Código ID</label>
-                <input id="f_codigoId" class="input-control input-compact" type="text" placeholder="Se genera con el nombre" />
+                <input id="f_codigoId" class="input-control input-compact" type="text" placeholder="Se genera con el nombre y el municipio" readonly />
               </div>
 
               <div class="field-group">
@@ -4727,29 +4734,15 @@
         return body ? prefix + "-" + body : prefix + "-";
       }
 
-      let codigoIdManual = false; // true si el usuario escribe el Código ID a mano
-
       function syncCodigoFromName() {
         const nameVal = document.getElementById("pointNameInput").value.trim();
         const base = codigoFromName(nameVal) || activePuntoId || "";
         document.getElementById("f_codigoId").value = ensureCodigoIdMunicipioPrefix(base);
       }
 
-      document.getElementById("pointNameInput").addEventListener("input", () => {
-        codigoIdManual = false;
-        syncCodigoFromName();
-      });
-      document.getElementById("f_codigoId").addEventListener("input", () => {
-        codigoIdManual = true;
-      });
-      // Si en modo TODOS cambia el municipio del desplegable, actualizar prefijo del código (si no es manual)
-      document.getElementById("f_municipioEjemplar").addEventListener("change", () => {
-        if (!codigoIdManual) syncCodigoFromName();
-        else {
-          const el = document.getElementById("f_codigoId");
-          if (el && el.value.trim()) el.value = ensureCodigoIdMunicipioPrefix(el.value);
-        }
-      });
+      // El Código ID es de solo lectura: siempre se calcula con el nombre y el municipio
+      document.getElementById("pointNameInput").addEventListener("input", syncCodigoFromName);
+      document.getElementById("f_municipioEjemplar").addEventListener("change", syncCodigoFromName);
 
       function updateCoordsUi(lat, lng, alt) {
         const latFixed = Number(lat).toFixed(7);
@@ -4771,7 +4764,7 @@
 
         document.getElementById("pointSheetTitle").textContent = "Nuevo punto";
         document.getElementById("pointIdBadge").textContent = activePuntoId;
-        document.getElementById("pointNameInput").value = defaultPointName();
+        document.getElementById("pointNameInput").value = "";
         document.getElementById("pointDescInput").value = "";
         document.getElementById("deletePointBtn").style.display = "none";
         fillFichaInputs(
@@ -4780,7 +4773,6 @@
           draftCoords.lng
         );
         applySelectedMunicipioToForm();
-        codigoIdManual = false;
         syncCodigoFromName();
         updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
         updateLastPointNameHint(true);
@@ -4816,7 +4808,6 @@
             applySelectedMunicipioToForm();
           }
         }
-        codigoIdManual = false;
         syncCodigoFromName();
 
         updateCoordsUi(draftCoords.lat, draftCoords.lng, draftCoords.alt);
@@ -4832,17 +4823,18 @@
         if (isMovingDraftPoint) {
           exitMovePointMode(true);
         }
-        const nameVal = document.getElementById("pointNameInput").value.trim() || defaultPointName();
+        const nameInputEl = document.getElementById("pointNameInput");
+        const nameVal = nameInputEl.value.trim();
+        if (!nameVal) {
+          showToast("El nombre del punto es obligatorio", "alert", "toast", true);
+          nameInputEl.focus();
+          return;
+        }
         const descVal = document.getElementById("pointDescInput").value.trim();
         const puntoIdFinal = activePuntoId || getNextPuntoId();
         draftCoords.alt = 0; // se guarda siempre con altitud 0
         const codigoInputEl = document.getElementById("f_codigoId");
-        if (!codigoIdManual || !codigoInputEl.value.trim()) {
-          codigoInputEl.value = ensureCodigoIdMunicipioPrefix(codigoFromName(nameVal) || puntoIdFinal);
-        } else {
-          // Edición / manual: mantener el código pero forzar prefijo MUNICIPIO-
-          codigoInputEl.value = ensureCodigoIdMunicipioPrefix(codigoInputEl.value);
-        }
+        codigoInputEl.value = ensureCodigoIdMunicipioPrefix(codigoFromName(nameVal) || puntoIdFinal);
         const fichaObj = readFichaFromInputs(puntoIdFinal, draftCoords.lat, draftCoords.lng, draftCoords.alt);
 
         const codigoIdVal = fichaObj.identificacionUbicacion.codigoId;
