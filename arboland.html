@@ -1052,13 +1052,13 @@
     }
 
 
-    /* Sin municipio: anillo ámbar discontinuo; sin ficha: anillo azul discontinuo */
-    .custom-pin.ring-amber {
-      outline: 2px dashed #f59e0b;
+    /* Sin municipio: anillo gris discontinuo; sin ficha: anillo negro discontinuo */
+    .custom-pin.ring-gray {
+      outline: 2px dashed #6b7280;
       outline-offset: 2px;
     }
-    .custom-pin.ring-blue {
-      outline: 2px dashed #2563eb;
+    .custom-pin.ring-black {
+      outline: 2px dashed #000000;
       outline-offset: 2px;
     }
     .custom-pin.moving-active {
@@ -1710,7 +1710,7 @@
           <span>Nombre del punto <span style="color:var(--danger);">*</span></span>
           <span id="pointIdBadge" style="font-family: ui-monospace, monospace; font-size:11px; color:var(--text-muted);"></span>
         </label>
-        <input id="pointNameInput" class="input-control" type="text" placeholder="Ej. Parque Municipal - Ejemplar 1" maxlength="120" required />
+        <input id="pointNameInput" class="input-control" type="text" placeholder="Código y nombre (Ejemplo: CP-06-R33 Morus alba)" maxlength="120" required />
         <div id="lastPointNameHint" class="field-guide" style="display:none; margin-top:4px;"></div>
       </div>
 
@@ -1718,7 +1718,7 @@
         <div class="field-label">
           <label for="pointDescInput">Descripción / Notas rápidas</label>
         </div>
-        <textarea id="pointDescInput" class="textarea-control" placeholder="Escribe o dicta observaciones rápidas..."></textarea>
+        <textarea id="pointDescInput" class="textarea-control" placeholder="Descripción o notas rápidas... (no sale en informes)"></textarea>
       </div>
 
       <div class="field-group">
@@ -1755,7 +1755,7 @@
               </div>
 
               <div class="field-group ficha-span-2">
-                <div class="field-label"><label for="f_inspector">Inspector</label></div>
+                <div class="field-label"><label for="f_inspector">Inspector <span style="color:var(--danger);">*</span></label></div>
                 <input id="f_inspector" class="input-control input-compact" type="text" placeholder="Nombre del inspector" />
               </div>
 
@@ -1775,7 +1775,7 @@
               </div>
 
               <div class="field-group">
-                <div class="field-label"><label for="f_especie">Especie</label></div>
+                <div class="field-label"><label for="f_especie">Especie <span style="color:var(--danger);">*</span></label></div>
                 <input id="f_especie" class="input-control input-compact" type="text" placeholder="Nombre científico / común" />
                 <span class="field-guide">Nombre científico / común</span>
               </div>
@@ -2511,7 +2511,7 @@
         return (ficha && ficha.identificacionUbicacion && ficha.identificacionUbicacion.municipioEjemplar) || "";
       }
 
-      /** "none" | "noficha" (anillo azul) | "nomun" (anillo ámbar). */
+      /** "none" | "noficha" (anillo negro) | "nomun" (anillo gris). */
       function pointMapRingKind(pt) {
         if (!pt || !pt.puntoId) return "noficha";
         if (!fichasCache.has(pt.puntoId)) return "noficha";
@@ -4059,8 +4059,8 @@
         if (icon) return icon;
         const classes = ["custom-pin"];
         if (highlighted) classes.push("moving-active");
-        if (ringKind === "noficha") classes.push("ring-blue");
-        else if (ringKind === "nomun") classes.push("ring-amber");
+        if (ringKind === "noficha") classes.push("ring-black");
+        else if (ringKind === "nomun") classes.push("ring-gray");
         icon = L.divIcon({
           className: "",
           html: `<div class="${classes.join(" ")}" style="background:${cat.color}"><div class="custom-pin-inner">${treeIconSvg("#ffffff")}</div></div>`,
@@ -4076,8 +4076,8 @@
       function createPointPhotoIcon(colorId, ringKind, photoUrl, size) {
         const cat = getCategory(colorId);
         const classes = ["custom-pin"];
-        if (ringKind === "noficha") classes.push("ring-blue");
-        else if (ringKind === "nomun") classes.push("ring-amber");
+        if (ringKind === "noficha") classes.push("ring-black");
+        else if (ringKind === "nomun") classes.push("ring-gray");
         const safeUrl = String(photoUrl).replace(/"/g, "&quot;");
         return L.divIcon({
           className: "",
@@ -4829,6 +4829,20 @@
           showToast("El nombre del punto es obligatorio", "alert", "toast", true);
           nameInputEl.focus();
           return;
+        }
+        for (const [fieldId, label] of [["f_inspector", "El nombre del inspector"], ["f_especie", "La especie"]]) {
+          const fieldEl = document.getElementById(fieldId);
+          if (!fieldEl.value.trim()) {
+            const content = document.getElementById("fichaArboladoContent");
+            if (content && !content.classList.contains("open")) {
+              content.classList.add("open");
+              const icon = document.getElementById("fichaToggleIcon");
+              if (icon) icon.classList.remove("collapsed");
+            }
+            showToast(`${label} es obligatorio`, "alert", "toast", true);
+            fieldEl.focus();
+            return;
+          }
         }
         const descVal = document.getElementById("pointDescInput").value.trim();
         const puntoIdFinal = activePuntoId || getNextPuntoId();
